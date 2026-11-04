@@ -19,9 +19,23 @@ Uma **skill de edição de vídeo completa**: a partir de uma narração (`.wav`
 | 7c. Biblioteca de imagens | Colheita da Wikipédia/Commons de **431 assuntos** (versões do Windows/Mac/Android, distros Linux, BSD, apps, empresas, pessoas, hardware) com várias proporções por assunto, catálogo com fonte/licença e busca | `scripts/images/`, `database/image_catalog.json` |
 | 7e. Tipo Webdoc com rounds | Comparativo A × B em estilo ringue/versus: cartela de round, duelo com foco, selo de vencedor, barras de dados, cartas de perfil + resumo, placar final | `template/src/lib/rounds.tsx`, `scripts/tests/test_rounds.py`, `examples/plan_data_template_webdoc_rounds.py` |
 | 7d. Tipo NEWS (só cortes) | "faça o news NN": funde o áudio tratado no vídeo bruto (GCC-PHAT, loudnorm), transcreve, decide os cortes (regravação, falso começo, comando, explicação refeita, pausas, início/fim) com revisão do agente, gera projeto CapCut de UMA trilha, prévia `PRONTO_auto.mp4` e `cortes.md`; validação de sincronia/corte limpo/repetido/perdido/tela; calibração contra cortes reais | `scripts/news/`, `scripts/tests/test_news.py` |
+| 9. Painel admin | App local (Electron + React + FastAPI, **porta 9123**, login `admin`/`admin`) para administrar imagens, assuntos de coleta, banco, skills, projetos, tarefas e Git sem terminal | `admin/` |
 | 8. Memória | Banco SQLite de logos/ícones/variações de lista; transcrições e vídeos ficam só no banco local | `database/`, `scripts/assets_db.py` |
 
 Tipos de vídeo suportados: **Lista sem B-roll · Webdoc sem B-roll · Lista de argumentos sem B-roll · Lista com B-roll · Webdoc com B-roll**, mais um catálogo de **14 estilos de lista** (pódio, terminal `ls`, metrô, tier list…).
+
+## Painel admin (porta 9123)
+
+Painel local no estilo laravel-admin para administrar a skill: biblioteca de imagens (buscar, filtrar, enviar, baixar por URL, editar, renomear, excluir, lote, duplicatas), assuntos de coleta, banco de dados (inclui console SQL só de leitura), skills (editor com histórico e diff), projetos de vídeo, tarefas com log ao vivo, Git/publicação, usuários, auditoria e configurações.
+
+```bash
+cd admin
+bash setup.sh   # uma vez: venv Python, dependências, build do front e Electron
+bash run.sh     # servidor em http://127.0.0.1:9123  (login padrão: admin / admin)
+npm start       # ou a janela Electron
+```
+
+Roda só em `127.0.0.1`, sem comando livre (só tarefas pré-definidas) e grava nos mesmos arquivos que os scripts usam. Detalhes em [`admin/README.md`](admin/README.md); teste: `admin/backend/venv/bin/python scripts/tests/test_admin_api.py`.
 
 ## Instalar
 
