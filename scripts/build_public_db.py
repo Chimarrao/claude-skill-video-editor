@@ -13,6 +13,33 @@ SRC = os.path.join(DBDIR, "assets.db")
 DST = os.path.join(DBDIR, "assets.publico.db")
 PUB = os.path.join(DBDIR, "public_images")
 TMP = "/tmp/_assets_pub.db"
+MAX_PUBLIC = 200_000  # bytes por imagem pública (depois de reduzir)
+MAX_SIDE = 600  # lado maior das logos públicas (px)
+
+
+def shrink(data, ext):
+    """Reduz logos raster grandes para <= MAX_SIDE px (PNG otimizado / JPEG q85); SVG e arquivos pequenos ficam como estão."""
+    if ext in ("svg", "gif") or len(data) <= 60_000:
+        return data
+    try:
+        import io
+        from PIL import Image
+
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        if max(im.size) > MAX_SIDE:
+            im.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
+        out = io.BytesIO()
+        if ext in ("jpg", "jpeg"):
+            im.convert("RGB").save(out, "JPEG", quality=85, optimize=True)
+        elif ext == "webp":
+            im.save(out, "WEBP", quality=85)
+        else:
+            im.save(out, "PNG", optimize=True)
+        return out.getvalue() if len(out.getvalue()) < len(data) else data
+    except Exception:
+        return data
+
 
 if not os.path.exists(SRC):
     print("build_public_db: sem database/assets.db (nada a fazer)")
@@ -25,7 +52,7 @@ c = sqlite3.connect(TMP)
 c.execute("DELETE FROM transcripts")
 c.execute("DROP TABLE IF EXISTS videos")
 c.execute(
-    "DELETE FROM assets WHERE category IN ('person','screen','object','photo') OR bytes > 100000 "
+    "DELETE FROM assets WHERE category IN ('person','screen','object','photo') "
     "OR COALESCE(quality,'ok') != 'ok' OR COALESCE(nonfree,0) = 1"
 )
 shutil.rmtree(PUB, ignore_errors=True)
@@ -34,6 +61,11 @@ n = miss = 0
 for name, ext, b64, ref in c.execute("SELECT name, ext, base64, file FROM assets").fetchall():
     data = assets_db.read_asset(name, ext, b64, ref)
     if data is None:
+        miss += 1
+        c.execute("DELETE FROM assets WHERE name=?", (name,))
+        continue
+    data = shrink(data, ext)  # logos grandes são reduzidas só na cópia pública (o original privado fica intacto)
+    if len(data) > MAX_PUBLIC:
         miss += 1
         c.execute("DELETE FROM assets WHERE name=?", (name,))
         continue
