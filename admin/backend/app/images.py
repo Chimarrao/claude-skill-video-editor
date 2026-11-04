@@ -46,6 +46,8 @@ def view(name: str, e: dict) -> dict:
         bytes=e.get("bytes"),
         aspect=e.get("aspect"),
         tags=e.get("tags", []),
+        description=e.get("description", ""),
+        description_by=e.get("description_by", ""),
         file=e.get("file"),
         public=catalog.is_public(e),
     )
@@ -61,6 +63,7 @@ def list_images(
     subject: str = "",
     public: str = "",
     missing: str = "",
+    desc: str = "",
     sort: str = "name",
     order: str = "asc",
     page: int = 1,
@@ -85,8 +88,12 @@ def list_images(
             continue
         if missing == "1" and catalog.file_of(e).exists():
             continue
+        if desc == "none" and e.get("description"):
+            continue
+        if desc in ("auto", "visual", "manual") and e.get("description_by") != desc:
+            continue
         if words:
-            hay = f"{n} {e.get('subject','')} {' '.join(e.get('tags', []))} {e.get('license','')} {e.get('artist','')} {e.get('source_url','')}".lower()
+            hay = f"{n} {e.get('description','')} {e.get('subject','')} {' '.join(e.get('tags', []))} {e.get('license','')} {e.get('artist','')} {e.get('source_url','')}".lower()
             if not all(w in hay for w in words):
                 continue
         out.append((n, e))
@@ -217,6 +224,10 @@ def _apply_fields(e: dict, body: dict) -> dict:
         if k in body and body[k] != e.get(k):
             e[k] = body[k]
             changed[k] = body[k]
+    if "description" in body and str(body["description"]).strip() != e.get("description", ""):
+        e["description"] = str(body["description"]).strip()
+        e["description_by"] = "manual" if e["description"] else ""
+        changed["description"] = e["description"]
     if "quality" in body and body["quality"] != e.get("quality"):
         e["quality"] = body["quality"]
         changed["quality"] = body["quality"]
@@ -245,7 +256,9 @@ def edit(name: str, body: dict = Body(...), user=Depends(auth.editor)):
     if changed:
         catalog.recount_subjects(data, {old_subject, e.get("subject")})
         catalog.save(data)
-        catalog.db_update_meta(name, {k: (int(v) if k == "nonfree" else v) for k, v in changed.items() if k in ("quality", "license", "nonfree", "subject", "kind", "source_url")})
+        catalog.db_update_meta(name, {k: (int(v) if k == "nonfree" else v) for k, v in changed.items() if k in ("quality", "license", "nonfree", "subject", "kind", "source_url", "description")})
+        if "description" in changed:
+            catalog.db_update_meta(name, dict(description_by=e.get("description_by")))
         audit.log(user["username"], "imagem.editar", name, str(changed))
     return dict(ok=True, changed=changed, entry=e)
 

@@ -48,7 +48,7 @@ for name, v in cat["images"].items():
         continue
     if v["width"] < a.min_width:
         continue
-    hay = " ".join([v["subject"].replace("_", " "), name.replace("_", " "), " ".join(v.get("tags", []))]).lower()
+    hay = " ".join([v["subject"].replace("_", " "), name.replace("_", " "), " ".join(v.get("tags", [])), v.get("description", "")]).lower()
     if all(t in hay for t in toks):
         res.append(v)
 res.sort(key=lambda v: (v["subject"], v["kind"], v["name"]))
