@@ -37,6 +37,8 @@ import {
   vanish,
   titleItem,
   roundCard,
+  fpsChart,
+  gallery,
   duel,
   verdictBadge,
   barsChart,
@@ -104,6 +106,8 @@ interface PieceJson {
     | 'screen'
     | 'round'
     | 'duel'
+    | 'fps'
+    | 'gallery'
     | 'verdict'
     | 'bars'
     | 'profile'
@@ -298,7 +302,11 @@ function build(p: PieceJson): {piece: Piece; reveal?: () => any} {
       };
     }
     case 'round':
-      return {piece: roundCard(a.n, a.title, a.sub ?? '', {...a.a, logo: img(a.a.logo)}, {...a.b, logo: img(a.b.logo)})};
+      return {piece: roundCard(a.n, a.title, a.sub ?? '', {...a.a, logo: img(a.a.logo)}, {...a.b, logo: img(a.b.logo)}, a.word ?? 'ROUND')};
+    case 'gallery':
+      return {piece: gallery(a.items.map((i: any) => ({...i, img: img(i.img)})), a.title ?? '')};
+    case 'fps':
+      return {piece: fpsChart(a.title, a.hw ?? '', {...a.a, logo: img(a.a.logo)}, {...a.b, logo: img(a.b.logo)}, a.games.map((g: any) => ({...g, img: img(g.img)})), a.avg ?? null, a.unit ?? 'FPS')};
     case 'duel':
       return {piece: duel({...a.a, logo: img(a.a.logo)}, {...a.b, logo: img(a.b.logo)}, a.focus ?? 'both')};
     case 'verdict':
@@ -317,7 +325,7 @@ function build(p: PieceJson): {piece: Piece; reveal?: () => any} {
     case 'profiles':
       return {piece: profileRow(a.profiles.map((p: any) => ({...p, logo: img(p.logo)})))};
     case 'scorestrip':
-      return {piece: scoreStrip(a.results)};
+      return {piece: scoreStrip(a.results, a.word ?? 'ROUND')};
     default:
       throw new Error('peca desconhecida ' + p.kind);
   }

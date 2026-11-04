@@ -190,12 +190,27 @@ def cuts_per_minute(file, start, end):
     return count * 60.0 / max(1.0, end - start)
 
 
+def _allowed():
+    """Categorias liberadas pelo plano: `BROLL_ALLOW = ("game", "text_edited")` no plan_data.py (webdoc de JOGOS/BENCHMARKS: gameplay e overlays
+    de FPS/tabelas SÃO o conteúdo; pessoa/preto/câmera-filmando-monitor continuam reprovando)."""
+    import re
+
+    try:
+        m = re.search(r"^BROLL_ALLOW\s*=\s*[\(\[]([^\)\]]*)[\)\]]", open("plan_data.py", encoding="utf8").read(), re.M)
+        return {x.strip(" \"'") for x in m.group(1).split(",") if x.strip()} if m else set()
+    except OSError:
+        return set()
+
+
+ALLOW = _allowed()
+
+
 def should_reject(fractions, cpm=0.0):
-    """Regra de reprovação: jogo/pessoa > 15%, texto editado > 25%, câmera filmando monitor > 40%, preto > 30% ou > 14 cortes/min."""
+    """Regra de reprovação: jogo/pessoa > 15%, texto editado > 25%, câmera filmando monitor > 40%, preto > 30% ou > 14 cortes/min (BROLL_ALLOW libera categorias)."""
     return (
-        fractions["game"] > 0.15
+        (fractions["game"] > 0.15 and "game" not in ALLOW)
         or fractions["person"] > 0.15
-        or fractions["text_edited"] > 0.25
+        or (fractions["text_edited"] > 0.25 and "text_edited" not in ALLOW)
         or fractions["camera_monitor"] > 0.40
         or fractions["black"] > 0.3
         or cpm > 14  # mais de ~14 cortes/min = vídeo super editado

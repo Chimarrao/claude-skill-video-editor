@@ -60,12 +60,30 @@ function plate(logo: string | null | undefined, asp = 1, w = 190, h = 130, pad =
   );
 }
 
+/** Placa branca QUADRADA de tamanho fixo (logo contido, mantendo a proporção): lados de um comparativo SEMPRE com blocos e placas iguais. */
+function plateSquare(logo: string | null | undefined, asp = 1, size = 190) {
+  const inner = size * 0.72;
+  const iw = asp >= 1 ? inner : inner * asp;
+  const ih = asp >= 1 ? inner / asp : inner;
+  return (
+    <Rect size={size} radius={30} fill="#ffffff" alignItems="center" justifyContent="center" {...SHADOW}>
+      {logo ? <Img src={logo} width={iw} height={ih} /> : null}
+    </Rect>
+  );
+}
+
+/** Imagem "cover" dentro de uma caixa w×h (preenche e corta o excesso, sem distorcer): a caixa deve ter `clip`. */
+function cover(src: string, asp: number, w: number, h: number) {
+  const byH = asp >= w / h; // imagem mais larga que a caixa → ajusta pela altura
+  return byH ? <Img src={src} height={h} /> : <Img src={src} width={w} />;
+}
+
 const txt = (text: string, size: number, fill: string, weight = 800, extra: any = {}) => (
   <Txt text={text} fontFamily={FONT} fontWeight={weight} fontSize={size} fill={fill} {...extra} />
 );
 
 /** Cartela "ROUND N": os dois lados nas pontas, o número grande no meio e o tema embaixo. */
-export function roundCard(n: string, title: string, sub: string, a: DuelSide, b: DuelSide): Piece {
+export function roundCard(n: string, title: string, sub: string, a: DuelSide, b: DuelSide, word = 'ROUND'): Piece {
   const left = createRef<Rect>();
   const right = createRef<Rect>();
   const mid = createRef<Rect>();
@@ -93,7 +111,7 @@ export function roundCard(n: string, title: string, sub: string, a: DuelSide, b:
     <Rect layout direction="row" alignItems="center" gap={34}>
       {side(a, left)}
       <Rect ref={mid} layout direction="column" alignItems="center" gap={6} width={520} paddingTop={26} paddingBottom={26} radius={34} fill={PANEL} stroke={EDGE} lineWidth={3} {...SHADOW}>
-        {txt('ROUND', 52, 'rgba(255,255,255,0.75)', 800, {letterSpacing: 14})}
+        {txt(word, 52, 'rgba(255,255,255,0.75)', 800, {letterSpacing: 14})}
         {txt(n, 250, WHITE, 900, {shadowColor: 'rgba(0,0,0,0.7)', shadowBlur: 24, shadowOffset: [0, 8]})}
         {txt(title, 54, WHITE, 800, {textWrap: true, width: 500, textAlign: 'center', ...SHADOW_TEXT})}
         {sub ? txt(sub, 34, 'rgba(255,255,255,0.7)', 600, {textWrap: true, width: 500, textAlign: 'center'}) : null}
@@ -161,7 +179,7 @@ export function duel(a: DuelSide, b: DuelSide, focus: 'A' | 'B' | 'both' | 'winA
           {txt('VENCE', 40, '#0b0b10', 900, {letterSpacing: 8})}
         </Rect>
         <Rect ref={bodies[i]} layout direction="column" alignItems="center" gap={22} opacity={t.dim ? 0.38 : 1}>
-          {plate(s.logo, s.asp ?? 1, 210, 140)}
+          {plateSquare(s.logo, s.asp ?? 1, 190)}
           {txt(s.name, 62, s.color, 900)}
           <Rect layout direction="column" gap={12} alignItems="start" width={560}>
             {(s.chips ?? []).map(c => (
@@ -181,7 +199,7 @@ export function duel(a: DuelSide, b: DuelSide, focus: 'A' | 'B' | 'both' | 'winA
     </Rect>
   );
   const no = (
-    <Rect layout direction="row" alignItems="center" gap={60}>
+    <Rect layout direction="row" alignItems="stretch" gap={60}>
       {card(a, 0)}
       {card(b, 1)}
     </Rect>
@@ -219,6 +237,149 @@ export function duel(a: DuelSide, b: DuelSide, focus: 'A' | 'B' | 'both' | 'winA
       yield* all(no.opacity(0, 0.3), no.scale(0.97, 0.3));
     },
   } as Piece;
+}
+
+export interface FpsGame {
+  name: string;
+  a: number | null; // null = não abre / sem resultado
+  b: number | null;
+  tag?: string; // ex.: "2×"
+  img?: string | null; // capa/arte do jogo (miniatura ao lado do nome)
+  imgAsp?: number;
+}
+/**
+ * Benchmark de jogos A × B (ex.: Windows × CachyOS na mesma placa): uma linha por jogo com duas barras (cor de cada lado) e o FPS na ponta;
+ * a barra do vencedor da linha fica cheia, a outra mais suave. A última linha pode ser a MÉDIA (destaque). Largura real ≈ 1345 (fora da zona do avatar).
+ */
+export function fpsChart(title: string, hw: string, a: DuelSide, b: DuelSide, games: FpsGame[], avg: {a: number; b: number} | null, unit = 'FPS'): Piece {
+  const W = 1160; // largura real do painel ≈ W + 185 (padding, tag e margens): borda direita em +670 < zona do avatar (x > 720)
+  const NAME_W = 430;
+  const BAR_W = W - NAME_W - 220;
+  const rows = avg ? [...games, {name: 'MÉDIA', a: avg.a, b: avg.b, tag: ''} as FpsGame] : games;
+  const max = Math.max(...rows.flatMap(g => [g.a ?? 0, g.b ?? 0])) * 1.08;
+  const barsA = rows.map(() => createRef<Rect>());
+  const barsB = rows.map(() => createRef<Rect>());
+  const valsA = rows.map(() => createRef<Txt>());
+  const valsB = rows.map(() => createRef<Txt>());
+  const tagRefs = rows.map(() => createRef<Rect>());
+  const fmt = (v: number | null) => (v == null ? 'NÃO ABRE' : Number.isInteger(v) ? String(v) : v.toFixed(1).replace('.', ','));
+  const row = (g: FpsGame, k: number) => {
+    const last = avg != null && k === rows.length - 1;
+    const winA = (g.a ?? 0) > (g.b ?? 0);
+    const line = (ref: any, vref: any, v: number | null, side: DuelSide, win: boolean) => (
+      <Rect layout direction="row" alignItems="center" gap={18} height={36} width={BAR_W + 190}>
+        <Rect ref={ref} height={36} radius={10} fill={side.color} width={4} opacity={win || last ? 1 : 0.55} />
+        <Txt ref={vref} text={fmt(v)} fontFamily={FONT} fontWeight={900} fontSize={v == null ? 30 : 38} fill={v == null ? '#ff5c5c' : WHITE} opacity={0} {...SHADOW_TEXT} />
+      </Rect>
+    );
+    return (
+      <Rect layout direction="row" alignItems="center" gap={24} paddingTop={last ? 14 : 0} stroke={last ? undefined : undefined}>
+        <Rect layout width={NAME_W} direction="row" alignItems="center" justifyContent="end" gap={16}>
+          {txt(g.name, last ? 46 : 36, last ? WHITE : 'rgba(255,255,255,0.92)', last ? 900 : 700, {textAlign: 'right', textWrap: true, width: g.img ? NAME_W - 120 : NAME_W})}
+          {g.img ? (
+            <Rect width={104} height={80} radius={12} clip alignItems="center" justifyContent="center">
+              {cover(g.img, g.imgAsp ?? 1.3, 104, 80)}
+            </Rect>
+          ) : null}
+        </Rect>
+        <Rect layout direction="column" gap={8}>
+          {line(barsA[k], valsA[k], g.a, a, winA, )}
+          {line(barsB[k], valsB[k], g.b, b, !winA)}
+        </Rect>
+        {g.tag ? (
+          <Rect ref={tagRefs[k]} layout paddingLeft={16} paddingRight={16} paddingTop={4} paddingBottom={4} radius={16} fill={winA ? a.color : b.color} opacity={0}>
+            {txt(g.tag, 34, '#0b0b10', 900)}
+          </Rect>
+        ) : null}
+      </Rect>
+    );
+  };
+  const no = (
+    <Rect layout direction="column" gap={16} paddingTop={40} paddingBottom={36} paddingLeft={48} paddingRight={48} radius={36} fill={PANEL} stroke={EDGE} lineWidth={3} alignItems="start" {...SHADOW}>
+      <Rect layout direction="row" alignItems="center" gap={28} width={W - 96}>
+        {txt(title, 52, WHITE, 900)}
+        {txt(hw, 36, 'rgba(255,255,255,0.65)', 600)}
+        <Rect layout grow={1} />
+        <Rect layout direction="row" alignItems="center" gap={10}>
+          <Circle size={22} fill={a.color} />
+          {txt(a.name, 34, a.color, 800)}
+        </Rect>
+        <Rect layout direction="row" alignItems="center" gap={10}>
+          <Circle size={22} fill={b.color} />
+          {txt(b.name, 34, b.color, 800)}
+        </Rect>
+      </Rect>
+      {rows.map((g, k) => row(g, k))}
+    </Rect>
+  ) as Rect;
+  no.opacity(0);
+  return {
+    no,
+    *enter() {
+      no.scale(0.95);
+      yield* all(no.opacity(1, 0.35), no.scale(1, 0.45, easeOutCubic));
+      yield* sequence(
+        0.45,
+        ...rows.map((g, k) =>
+          (function* () {
+            yield* all(
+              barsA[k]().width(Math.max(8, ((g.a ?? 0) / max) * BAR_W), 0.8, easeOutCubic),
+              barsB[k]().width(Math.max(8, ((g.b ?? 0) / max) * BAR_W), 0.8, easeOutCubic),
+            );
+            yield* all(valsA[k]().opacity(1, 0.2), valsB[k]().opacity(1, 0.2), ...(g.tag ? [tagRefs[k]().opacity(1, 0.25)] : []));
+          })(),
+        ),
+      );
+      yield* waitFor(0.1);
+    },
+    *exit() {
+      yield* all(no.opacity(0, 0.3), no.scale(0.97, 0.3));
+    },
+  };
+}
+
+export interface GalleryItem {
+  img: string | null;
+  caption: string;
+  asp?: number; // largura/altura da imagem
+  color?: string;
+}
+/**
+ * Galeria de imagens (capas de jogos, telas de sistemas, logos): 2–5 cartões do MESMO tamanho (altura fixa 520, largura pela proporção da maior),
+ * imagem preenchendo o cartão (corte "cover"), legenda embaixo e aro da cor do item. Entram um a um. Substitui listas de ícones: IMAGEM no lugar de texto.
+ */
+export function gallery(items: GalleryItem[], title = ''): Piece {
+  const n = items.length;
+  const H = n <= 3 ? 560 : 500;
+  const wide = items.every(i => (i.asp ?? 1) >= 1.2);
+  const CW = wide ? Math.min(560, Math.floor(1500 / n)) : Math.min(360, Math.floor(1500 / n));
+  const IH = wide ? Math.round(CW * 0.58) : H - 110;
+  const cards = items.map(() => createRef<Rect>());
+  const no = (
+    <Rect layout direction="column" alignItems="center" gap={26}>
+      {title ? txt(title, 52, WHITE, 900, {...SHADOW_TEXT}) : null}
+      <Rect layout direction="row" gap={32} alignItems="start">
+        {items.map((it, k) => (
+          <Rect ref={cards[k]} layout direction="column" alignItems="center" gap={16} width={CW} paddingBottom={20} radius={28} fill={PANEL} stroke={it.color ?? EDGE} lineWidth={5} clip opacity={0} {...SHADOW}>
+            <Rect width={CW} height={IH} clip alignItems="center" justifyContent="center">{it.img ? cover(it.img, it.asp ?? 1, CW, IH) : null}</Rect>
+            {txt(it.caption, 36, it.color ?? WHITE, 800, {textWrap: true, width: CW - 30, textAlign: 'center'})}
+          </Rect>
+        ))}
+      </Rect>
+    </Rect>
+  ) as Rect;
+  no.opacity(0);
+  return {
+    no,
+    *enter() {
+      no.opacity(1);
+      cards.forEach(c => c().y(40));
+      yield* sequence(0.3, ...cards.map(c => all(c().opacity(1, 0.35), c().y(0, 0.45, easeOutCubic))));
+    },
+    *exit() {
+      yield* all(...cards.map(c => c().opacity(0, 0.25)), no.opacity(0, 0.3));
+    },
+  };
 }
 
 /** Selo de vencedor do round (carimbo): "XFCE VENCE", "EMPATE", "DEPENDE DO PERFIL". */
@@ -438,7 +599,7 @@ export function profileRow(profiles: ProfileData[]): Piece {
 }
 
 /** Placar final: um cartão por round com o resultado (sem somar pontos). */
-export function scoreStrip(results: RoundResult[]): Piece {
+export function scoreStrip(results: RoundResult[], word = 'ROUND'): Piece {
   const n = results.length;
   const w = Math.min(560, (1700 - 34 * (n - 1)) / n);
   const cards = results.map(() => createRef<Rect>());
@@ -459,7 +620,7 @@ export function scoreStrip(results: RoundResult[]): Piece {
           lineWidth={7}
           {...SHADOW}
         >
-          {txt(`ROUND ${k + 1}`, 36, 'rgba(255,255,255,0.7)', 800, {letterSpacing: 8})}
+          {txt(`${word} ${k + 1}`, 36, 'rgba(255,255,255,0.7)', 800, {letterSpacing: 8})}
           {txt(r.label, 50, WHITE, 900, {textWrap: true, width: w - 72, textAlign: 'center'})}
           <Rect layout width={w - 72} height={6} radius={3} fill={r.color} />
           {txt(r.result, 54, r.color, 900, {textWrap: true, width: w - 72, textAlign: 'center'})}
