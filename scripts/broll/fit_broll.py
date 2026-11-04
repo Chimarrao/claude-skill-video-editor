@@ -13,6 +13,9 @@ import broll_spec as S  # noqa: E402
 
 plan = json.load(open("plan.json"))["windows"]
 GAP = 0.06  # folga no fim da janela (a saída da cena é 0,3 s antes da próxima)
+# APRENDIZADO (edição do usuário no CapCut, webdoc de jogos): ele ESTICA cada clipe 0,3 s para trás (cobre a saída da animação anterior) e 0,3 s para a
+# frente (até a entrada da próxima cena), ficando sem micro-vãos entre clipes e animações. EXTEND=0.3 faz isso (0 desliga).
+EXTEND = float(os.environ.get("BROLL_EXTEND", "0.3"))
 
 
 def duration(f):
@@ -26,8 +29,8 @@ for win, clips in S.CLIPS.items():
         problems.append(f"janela '{win}' não existe no plano")
         continue
     a, b, kind = plan[win]
-    t = math.ceil(a * 100) / 100
-    end = b - GAP
+    t = max(0.0, math.ceil(a * 100) / 100 - EXTEND)  # começa 0,3 s antes (cobre a saída da cena anterior)
+    end = b + EXTEND  # termina na entrada da próxima cena
     for k, c in enumerate(clips):
         f = S.FILES[c[0]]
         i0 = c[1]

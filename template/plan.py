@@ -1749,8 +1749,8 @@ if __name__ == "__main__":
                 t0 >= begin + _piso - 0.05
             ), f"BROLL {item}: comeca antes do fim da cartela/animação inicial ({begin + _piso:.1f}s)"
         else:
-            assert t0 >= begin - 0.05, f"BROLL {item}: comeca antes da janela ({begin:.1f}s)"
-        assert t0 + dur_tl <= end + 0.05, f"BROLL {item}: passa do fim do item ({end:.1f}s)"
+            assert t0 >= begin - (0.35 if webdoc else 0.05), f"BROLL {item}: comeca antes da janela ({begin:.1f}s)"  # webdoc: clipe pode cobrir a saída da cena anterior (0,3 s)
+        assert t0 + dur_tl <= end + (0.35 if webdoc else 0.05), f"BROLL {item}: passa do fim do item ({end:.1f}s)"
         assert (
             1.0 <= speed <= 2.0
         ), f"BROLL {item}: velocidade {speed} (entre 1.0 e 2.0; o usuário estica o clipe com 1.3-1.9x ao remover animações)"
