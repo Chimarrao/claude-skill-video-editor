@@ -1,0 +1,495 @@
+"""API da biblioteca de imagens: listar/filtrar, detalhar, editar metadados, enviar, baixar por URL, excluir, ações em lote, duplicatas e miniaturas."""
+
+import importlib.util
+import io
+import mimetypes
+import re
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import List, Optional
+
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse, Response
+from PIL import Image
+
+from . import audit, auth, catalog, config
+
+router = APIRouter(prefix="/api/images", tags=["images"])
+KINDS = ("logo", "tela", "foto", "obj")
+QUALITIES = ("ok", "check", "low")
+
+_adb = None
+
+
+def assets_db():
+    """Carrega scripts/assets_db.py (compactação e gravação do banco privado) sem rodar o CLI."""
+    global _adb
+    if _adb is None:
+        spec = importlib.util.spec_from_file_location("assets_db_skill", config.SKILL_ROOT / "scripts" / "assets_db.py")
+        _adb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_adb)
+    return _adb
+
+
+def view(name: str, e: dict) -> dict:
+    return dict(
+        name=name,
+        kind=e.get("kind"),
+        subject=e.get("subject"),
+        quality=e.get("quality", "ok"),
+        license=e.get("license"),
+        nonfree=bool(e.get("nonfree")),
+        width=e.get("width"),
+        height=e.get("height"),
+        bytes=e.get("bytes"),
+        aspect=e.get("aspect"),
+        tags=e.get("tags", []),
+        file=e.get("file"),
+        public=catalog.is_public(e),
+    )
+
+
+@router.get("")
+def list_images(
+    q: str = "",
+    kind: str = "",
+    quality: str = "",
+    nonfree: str = "",
+    license: str = "",
+    subject: str = "",
+    public: str = "",
+    missing: str = "",
+    sort: str = "name",
+    order: str = "asc",
+    page: int = 1,
+    size: int = 60,
+    user=Depends(auth.current_user),
+):
+    imgs = catalog.images()
+    words = [w for w in q.lower().split() if w]
+    out = []
+    for n, e in imgs.items():
+        if kind and e.get("kind") != kind:
+            continue
+        if quality and (e.get("quality") or "ok").split(":")[0] != quality:
+            continue
+        if nonfree in ("1", "0") and bool(e.get("nonfree")) != (nonfree == "1"):
+            continue
+        if license and license.lower() not in (e.get("license") or "").lower():
+            continue
+        if subject and e.get("subject") != subject:
+            continue
+        if public in ("1", "0") and catalog.is_public(e) != (public == "1"):
+            continue
+        if missing == "1" and catalog.file_of(e).exists():
+            continue
+        if words:
+            hay = f"{n} {e.get('subject','')} {' '.join(e.get('tags', []))} {e.get('license','')} {e.get('artist','')} {e.get('source_url','')}".lower()
+            if not all(w in hay for w in words):
+                continue
+        out.append((n, e))
+    keyf = dict(
+        name=lambda t: t[0],
+        bytes=lambda t: t[1].get("bytes") or 0,
+        width=lambda t: t[1].get("width") or 0,
+        subject=lambda t: (t[1].get("subject") or "", t[0]),
+        kind=lambda t: (t[1].get("kind") or "", t[0]),
+        quality=lambda t: (t[1].get("quality") or "", t[0]),
+    ).get(sort, lambda t: t[0])
+    out.sort(key=keyf, reverse=(order == "desc"))
+    total = len(out)
+    size = max(1, min(size, 300))
+    page = max(1, page)
+    items = [view(n, e) for n, e in out[(page - 1) * size : page * size]]
+    return dict(total=total, page=page, size=size, pages=(total + size - 1) // size, items=items)
+
+
+@router.get("/facets")
+def facets(user=Depends(auth.current_user)):
+    imgs = catalog.images()
+    kinds, quals, lic, subs = {}, {}, {}, {}
+    nonfree = pub = 0
+    for e in imgs.values():
+        kinds[e.get("kind")] = kinds.get(e.get("kind"), 0) + 1
+        qk = (e.get("quality") or "ok").split(":")[0]
+        quals[qk] = quals.get(qk, 0) + 1
+        l = (e.get("license") or "?").split(" ")[0] or "?"
+        lic[l] = lic.get(l, 0) + 1
+        subs[e.get("subject")] = subs.get(e.get("subject"), 0) + 1
+        nonfree += bool(e.get("nonfree"))
+        pub += catalog.is_public(e)
+    top = lambda d, n: sorted(d.items(), key=lambda kv: -kv[1])[:n]
+    return dict(total=len(imgs), kinds=kinds, qualities=quals, licenses=top(lic, 12), subjects=top(subs, 40), nonfree=nonfree, public=pub)
+
+
+@router.get("/subjects")
+def subject_names(user=Depends(auth.current_user)):
+    return sorted({e.get("subject") for e in catalog.images().values() if e.get("subject")})
+
+
+@router.get("/duplicates")
+def duplicates(user=Depends(auth.current_user)):
+    by = {}
+    for n, e in catalog.images().items():
+        if e.get("sha1"):
+            by.setdefault(e["sha1"], []).append(n)
+    groups = [sorted(v) for v in by.values() if len(v) > 1]
+    groups.sort(key=lambda g: -len(g))
+    return dict(groups=groups[:300], total_groups=len(groups))
+
+
+def _find_usages(name: str, limit: int = 30) -> list:
+    """Procura o nome da imagem nos plan_data.py dos projetos (para avisar antes de excluir/renomear)."""
+    hits = []
+    pat = re.compile(r"[\"']" + re.escape(name) + r"[\"']")
+    for root in config.settings().get("projects_roots", []):
+        r = Path(root)
+        if not r.exists():
+            continue
+        for pd in list(r.glob("*/animacao/plan_data.py")) + list(r.glob("*/*/animacao/plan_data.py")):
+            try:
+                if pat.search(pd.read_text(encoding="utf8", errors="ignore")):
+                    hits.append(str(pd.parent.parent.relative_to(r)))
+            except Exception:
+                pass
+            if len(hits) >= limit:
+                return hits
+    return hits
+
+
+@router.get("/{name}")
+def detail(name: str, user=Depends(auth.current_user)):
+    e = catalog.images().get(name)
+    if not e:
+        raise HTTPException(404, "Imagem não está no catálogo")
+    f = catalog.file_of(e)
+    return dict(
+        name=name,
+        entry=e,
+        file_exists=f.exists(),
+        file_bytes=f.stat().st_size if f.exists() else None,
+        public=catalog.is_public(e),
+        public_reason=catalog.public_reason(e),
+        db=catalog.db_row(name),
+        usages=_find_usages(name),
+        public_copy=any((config.PUBLIC_IMG / f"{name}.{x}").exists() for x in catalog.EXTS),
+    )
+
+
+@router.get("/{name}/file")
+def raw_file(name: str, user=Depends(auth.current_user)):
+    e = catalog.images().get(name)
+    if not e or not catalog.file_of(e).exists():
+        raise HTTPException(404, "Arquivo não encontrado")
+    f = catalog.file_of(e)
+    return FileResponse(f, media_type=mimetypes.guess_type(f.name)[0] or "application/octet-stream", headers={"Cache-Control": "private, max-age=300"})
+
+
+@router.get("/{name}/thumb")
+def thumb(name: str, w: int = 320, user=Depends(auth.current_user)):
+    e = catalog.images().get(name)
+    if not e:
+        raise HTTPException(404)
+    f = catalog.file_of(e)
+    if not f.exists():
+        raise HTTPException(404, "Arquivo ausente")
+    w = max(48, min(w, 1600))
+    if f.suffix.lower() == ".svg":
+        return FileResponse(f, media_type="image/svg+xml")
+    out = config.THUMBS / f"{name}_{w}_{int(f.stat().st_mtime)}.png"
+    if not out.exists():
+        try:
+            im = Image.open(f)
+            im.load()
+            im.thumbnail((w, w * 2), Image.LANCZOS)
+            im = im.convert("RGBA") if im.mode in ("P", "LA", "RGBA") else im.convert("RGB")
+            im.save(out, "PNG", optimize=False)
+        except Exception:
+            return FileResponse(f)
+    return FileResponse(out, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _apply_fields(e: dict, body: dict) -> dict:
+    changed = {}
+    for k in ("subject", "license", "source_url", "artist"):
+        if k in body and body[k] != e.get(k):
+            e[k] = body[k]
+            changed[k] = body[k]
+    if "quality" in body and body["quality"] != e.get("quality"):
+        e["quality"] = body["quality"]
+        changed["quality"] = body["quality"]
+    if "nonfree" in body and bool(body["nonfree"]) != bool(e.get("nonfree")):
+        e["nonfree"] = bool(body["nonfree"])
+        changed["nonfree"] = e["nonfree"]
+    if "kind" in body and body["kind"] in KINDS and body["kind"] != e.get("kind"):
+        e["kind"] = body["kind"]
+        changed["kind"] = e["kind"]
+    if "tags" in body:
+        tags = body["tags"] if isinstance(body["tags"], list) else [t.strip() for t in str(body["tags"]).split(",") if t.strip()]
+        if tags != e.get("tags", []):
+            e["tags"] = tags
+            changed["tags"] = tags
+    return changed
+
+
+@router.patch("/{name}")
+def edit(name: str, body: dict = Body(...), user=Depends(auth.editor)):
+    data = catalog.load()
+    e = data["images"].get(name)
+    if not e:
+        raise HTTPException(404)
+    old_subject = e.get("subject")
+    changed = _apply_fields(e, body)
+    if changed:
+        catalog.recount_subjects(data, {old_subject, e.get("subject")})
+        catalog.save(data)
+        catalog.db_update_meta(name, {k: (int(v) if k == "nonfree" else v) for k, v in changed.items() if k in ("quality", "license", "nonfree", "subject", "kind", "source_url")})
+        audit.log(user["username"], "imagem.editar", name, str(changed))
+    return dict(ok=True, changed=changed, entry=e)
+
+
+def _remove_files(name: str, e: dict) -> list:
+    removed = []
+    cand = [catalog.file_of(e)]
+    cand += [config.IMG_DIR / f"{name}.{x}" for x in catalog.EXTS]
+    cand += [config.PUBLIC_IMG / f"{name}.{x}" for x in catalog.EXTS]
+    for p in cand:
+        if p.exists() and (config.inside(p, config.LIB) or config.inside(p, config.DB_DIR)):
+            p.unlink()
+            removed.append(str(p.relative_to(config.SKILL_ROOT)))
+    for t in config.THUMBS.glob(f"{name}_*.png"):
+        t.unlink()
+    return removed
+
+
+def delete_one(name: str, user: dict, data: dict) -> dict:
+    e = data["images"].pop(name, None)
+    if e is None:
+        return dict(name=name, ok=False)
+    removed = _remove_files(name, e)
+    catalog.db_delete(name)
+    audit.log(user["username"], "imagem.excluir", name, ", ".join(removed))
+    return dict(name=name, ok=True, removed=removed)
+
+
+@router.delete("/{name}")
+def delete(name: str, user=Depends(auth.editor)):
+    data = catalog.load()
+    if name not in data["images"]:
+        raise HTTPException(404)
+    subj = data["images"][name].get("subject")
+    r = delete_one(name, user, data)
+    catalog.recount_subjects(data, {subj})
+    catalog.save(data)
+    return r
+
+
+@router.post("/{name}/rename")
+def rename(name: str, body: dict = Body(...), user=Depends(auth.editor)):
+    new = re.sub(r"[^a-z0-9_]", "_", str(body.get("new", "")).lower()).strip("_")
+    data = catalog.load()
+    e = data["images"].get(name)
+    if not e:
+        raise HTTPException(404)
+    if not new or new in data["images"]:
+        raise HTTPException(400, "Nome vazio ou já existe")
+    usages = _find_usages(name)
+    f = catalog.file_of(e)
+    ext = f.suffix
+    if f.exists():
+        f.rename(config.LIB / f"{new}{ext}")
+    for src, dst in ((config.IMG_DIR, config.IMG_DIR), (config.PUBLIC_IMG, config.PUBLIC_IMG)):
+        p = src / f"{name}{ext}"
+        if p.exists():
+            p.rename(dst / f"{new}{ext}")
+    data["images"].pop(name)
+    e["name"], e["file"] = new, f"{new}{ext}"
+    data["images"][new] = e
+    c = catalog.db()
+    if c:
+        try:
+            c.execute("UPDATE assets SET name=?, file=? WHERE name=?", (new, f"images/{new}{ext}", name))
+            c.commit()
+        finally:
+            c.close()
+    catalog.save(data)
+    audit.log(user["username"], "imagem.renomear", name, f"-> {new}")
+    return dict(ok=True, new=new, warn_usages=usages)
+
+
+def _new_name(kind: str, subject: str, data: dict) -> str:
+    base = f"{kind}_{re.sub(r'[^a-z0-9]+', '_', subject.lower()).strip('_') or 'sem_assunto'}"
+    n, k = base, 1
+    while n in data["images"]:
+        k += 1
+        n = f"{base}_{k}"
+    return n
+
+
+def _register(raw: bytes, kind: str, subject: str, license: str, nonfree: bool, tags: list, source_url: str, name: Optional[str], artist: str, user: dict) -> dict:
+    data = catalog.load()
+    try:
+        im = Image.open(io.BytesIO(raw))
+        im.load()
+        fmt = (im.format or "PNG").lower()
+    except Exception:
+        if raw.lstrip()[:5] in (b"<?xml", b"<svg ") or b"<svg" in raw[:400]:
+            fmt, im = "svg", None
+        else:
+            raise HTTPException(400, "Arquivo não é uma imagem válida")
+    ext = {"jpeg": "jpg"}.get(fmt, fmt)
+    if ext not in catalog.EXTS:
+        raise HTTPException(400, f"Formato não suportado: {ext}")
+    if name:
+        name = re.sub(r"[^a-z0-9_]", "_", name.lower()).strip("_")
+        if name in data["images"]:
+            raise HTTPException(409, f"Já existe uma imagem chamada {name}")
+    else:
+        name = _new_name(kind, subject, data)
+    config.LIB.mkdir(exist_ok=True)
+    path = config.LIB / f"{name}.{ext}"
+    path.write_bytes(raw)
+    w, h = im.size if im else (None, None)
+    sha = catalog.sha1_of(path)
+    dup = next((n for n, e in data["images"].items() if e.get("sha1") == sha), None)
+    entry = dict(
+        name=name, file=path.name, kind=kind, subject=subject, tags=tags, license=license or "?", nonfree=nonfree, quality="ok", width=w, height=h,
+        aspect=round(w / h, 3) if w and h else None, aspect_class=None, bytes=len(raw), sha1=sha, source_url=source_url, source_key=source_url or "upload manual (painel)",
+        artist=artist,
+    )
+    if entry["aspect"]:
+        a = entry["aspect"]
+        entry["aspect_class"] = "tall" if a < 0.8 else "square" if a < 1.25 else "wide" if a < 2.2 else "ultrawide"
+    data["images"][name] = entry
+    catalog.recount_subjects(data, {subject})
+    catalog.save(data)
+    # banco privado: arquivo compactado em database/images + linha em assets
+    try:
+        adb = assets_db()
+        config.IMG_DIR.mkdir(exist_ok=True)
+        packed = adb.compact_for_db(str(path), ext)
+        (config.IMG_DIR / f"{name}.{ext}").write_bytes(packed)
+        c = adb.connect()
+        c.execute(
+            "INSERT OR REPLACE INTO assets(name, ext, mime, bytes, width, height, category, origin, added, file, subject, kind, tags, license, source_url, aspect, nonfree, quality) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (name, ext, mimetypes.guess_type(path.name)[0] or "image/" + ext, len(packed), w, h, catalog.KIND_CATEGORY.get(kind, "object"), "painel", time.strftime("%Y-%m-%d"), f"images/{name}.{ext}", subject, kind, " ".join(tags), license, source_url, entry["aspect"], int(nonfree), "ok"),
+        )
+        c.commit()
+        c.close()
+    except Exception as ex:  # o catálogo/arquivo já estão gravados; o `sync` na aba Banco corrige depois
+        audit.log(user["username"], "imagem.db_falhou", name, str(ex))
+    audit.log(user["username"], "imagem.adicionar", name, f"{kind}/{subject} {len(raw)//1024} KB")
+    return dict(ok=True, name=name, duplicate_of=dup, entry=entry)
+
+
+@router.post("")
+async def upload(
+    files: List[UploadFile] = File(...),
+    kind: str = Form("tela"),
+    subject: str = Form(""),
+    license: str = Form(""),
+    nonfree: bool = Form(False),
+    tags: str = Form(""),
+    source_url: str = Form(""),
+    artist: str = Form(""),
+    name: str = Form(""),
+    user=Depends(auth.editor),
+):
+    if kind not in KINDS:
+        raise HTTPException(400, "kind inválido")
+    out = []
+    for i, up in enumerate(files):
+        raw = await up.read()
+        if len(raw) > 40 * 1024 * 1024:
+            out.append(dict(file=up.filename, error="maior que 40 MB"))
+            continue
+        try:
+            out.append(_register(raw, kind, subject, license, nonfree, [t.strip() for t in tags.split(",") if t.strip()], source_url, name if len(files) == 1 and name else None, artist, user))
+        except HTTPException as ex:
+            out.append(dict(file=up.filename, error=ex.detail))
+    return dict(results=out)
+
+
+@router.post("/from-url")
+def from_url(body: dict = Body(...), user=Depends(auth.editor)):
+    url = str(body.get("url", "")).strip()
+    if not url.lower().startswith(("http://", "https://")):
+        raise HTTPException(400, "URL inválida")
+    req = urllib.request.Request(url, headers={"User-Agent": "animacao-narracao-admin/1.0 (ilustracao editorial)"})
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r:
+            raw = r.read(40 * 1024 * 1024 + 1)
+    except Exception as ex:
+        raise HTTPException(400, f"Falha ao baixar: {ex}")
+    if len(raw) > 40 * 1024 * 1024:
+        raise HTTPException(400, "Arquivo maior que 40 MB")
+    kind = body.get("kind", "tela")
+    if kind not in KINDS:
+        raise HTTPException(400, "kind inválido")
+    return _register(raw, kind, body.get("subject", ""), body.get("license", ""), bool(body.get("nonfree")), body.get("tags", []) or [], url, body.get("name") or None, body.get("artist", ""), user)
+
+
+@router.post("/bulk")
+def bulk(body: dict = Body(...), user=Depends(auth.editor)):
+    names = body.get("names") or []
+    action = body.get("action")
+    value = body.get("value")
+    data = catalog.load()
+    done, missing, touched = [], [], set()
+    for n in names:
+        e = data["images"].get(n)
+        if not e:
+            missing.append(n)
+            continue
+        touched.add(e.get("subject"))
+        if action == "delete":
+            delete_one(n, user, data)
+        elif action == "set_quality" and value in QUALITIES:
+            e["quality"] = value
+            catalog.db_update_meta(n, dict(quality=value))
+        elif action == "set_subject":
+            e["subject"] = value
+            touched.add(value)
+            catalog.db_update_meta(n, dict(subject=value))
+        elif action == "set_license":
+            e["license"] = value
+            catalog.db_update_meta(n, dict(license=value))
+        elif action == "set_nonfree":
+            e["nonfree"] = bool(value)
+            catalog.db_update_meta(n, dict(nonfree=int(bool(value))))
+        elif action == "add_tag" and value:
+            e["tags"] = sorted(set(e.get("tags", [])) | {str(value)})
+        elif action == "remove_tag" and value:
+            e["tags"] = [t for t in e.get("tags", []) if t != value]
+        else:
+            raise HTTPException(400, "Ação inválida")
+        done.append(n)
+    catalog.recount_subjects(data, touched)
+    catalog.save(data)
+    if action != "delete":
+        audit.log(user["username"], f"imagem.lote.{action}", f"{len(done)} imagens", str(value))
+    return dict(ok=True, done=len(done), missing=missing)
+
+
+@router.post("/export")
+def export_zip(body: dict = Body(...), user=Depends(auth.current_user)):
+    names = body.get("names") or []
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+        for n in names[:500]:
+            e = catalog.images().get(n)
+            if e and catalog.file_of(e).exists():
+                z.write(catalog.file_of(e), catalog.file_of(e).name)
+    return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": 'attachment; filename="imagens.zip"'})
+
+
+@router.post("/check-files")
+def check_files(user=Depends(auth.current_user)):
+    """Confere catálogo × disco: entradas sem arquivo e arquivos soltos na library/ sem entrada no catálogo."""
+    imgs = catalog.images()
+    missing = [n for n, e in imgs.items() if not catalog.file_of(e).exists()]
+    known = {e.get("file") for e in imgs.values()}
+    orphans = sorted(p.name for p in config.LIB.glob("*") if p.is_file() and p.name not in known and not p.name.startswith("."))
+    return dict(missing=missing[:500], missing_total=len(missing), orphans=orphans[:500], orphans_total=len(orphans))

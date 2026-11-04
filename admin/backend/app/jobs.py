@@ -1,0 +1,190 @@
+"""Tarefas em segundo plano (coleta de imagens, curadoria, sync do banco, testes, publicação…) com log ao vivo. Só PRESETS conhecidos rodam: nada de comando livre."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+
+from . import audit, auth, config
+
+router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+PY = sys.executable
+S = config.SKILL_ROOT
+JOBS: dict = {}
+PROCS: dict = {}
+_lock = threading.Lock()
+
+
+def _tests() -> list:
+    return sorted(p.name for p in (S / "scripts" / "tests").glob("test_*.py"))
+
+
+def presets() -> dict:
+    """Catálogo de tarefas: nome → título, descrição, parâmetros e o que é perigoso (exige confirmação no painel)."""
+    return {
+        "harvest": dict(title="Colher imagens (Wikipédia/Commons)", desc="Baixa imagens dos assuntos de subjects.py que ainda não foram colhidos (ou só os informados).", params=[dict(name="only", label="Assuntos (slugs separados por vírgula; vazio = todos os pendentes)", required=False)]),
+        "steam_art": dict(title="Arte oficial de jogos (Steam)", desc="Baixa capa, hero e banner pela CDN da Steam. Formato: slug:appid slug:appid", params=[dict(name="items", label="slug:appid …", required=True)]),
+        "curate": dict(title="Curadoria automática (marca imagens ruins)", desc="Marca como low: lisas, transparentes, banners, pequenas e quase-duplicatas.", params=[]),
+        "sync_library": dict(title="Sincronizar library → banco privado", desc="Importa para o assets.db as imagens novas da library/ (arquivos em database/images).", params=[]),
+        "externalize": dict(title="Externalizar banco (base64 → arquivos)", desc="Converte um banco antigo (imagens em base64) para arquivos. Uso raro.", params=[]),
+        "build_public": dict(title="Gerar banco público", desc="Regenera assets.publico.db e database/public_images (só logos livres, reduzidas).", params=[]),
+        "git_commit": dict(title="Commit (sem push)", desc="git add -A e commit local.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
+        "publish": dict(title="Publicar (commit + push)", desc="scripts/publish.sh: regenera o banco público, commita e ENVIA para o GitHub.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
+        "test": dict(title="Rodar um teste da skill", desc="Executa scripts/tests/<arquivo>. Alguns testes precisam rodar dentro de um projeto (animacao/).", params=[dict(name="file", label="Arquivo", required=True, options=_tests()), dict(name="cwd", label="Pasta de execução (opcional: caminho do projeto animacao/)", required=False)]),
+    }
+
+
+def _cmd(preset: str, p: dict):
+    if preset == "harvest":
+        a = [PY, str(S / "scripts/images/harvest_images.py")]
+        if p.get("only"):
+            a += ["--only", str(p["only"]).replace(" ", "")]
+        return a, S
+    if preset == "steam_art":
+        items = [x for x in str(p.get("items", "")).split() if ":" in x]
+        if not items:
+            raise HTTPException(400, "Informe slug:appid")
+        return [PY, str(S / "scripts/images/steam_art.py")] + items, S
+    if preset == "curate":
+        return [PY, str(S / "scripts/images/curate_images.py")], S
+    if preset == "sync_library":
+        return [PY, str(S / "scripts/assets_db.py"), "sync", str(config.LIB)], S
+    if preset == "externalize":
+        return [PY, str(S / "scripts/assets_db.py"), "externalize"], S
+    if preset == "build_public":
+        return [PY, str(S / "scripts/build_public_db.py")], S
+    if preset == "git_commit":
+        msg = str(p.get("message", "")).strip()
+        if not msg:
+            raise HTTPException(400, "Mensagem obrigatória")
+        return ["bash", "-c", 'git add -A && git commit -m "$0" && git log --oneline -1', msg], S
+    if preset == "publish":
+        msg = str(p.get("message", "")).strip()
+        if not msg:
+            raise HTTPException(400, "Mensagem obrigatória")
+        return ["bash", str(S / "scripts/publish.sh"), msg], S
+    if preset == "test":
+        f = str(p.get("file", ""))
+        if f not in _tests():
+            raise HTTPException(400, "Teste desconhecido")
+        cwd = Path(p["cwd"]) if p.get("cwd") else S
+        if not cwd.exists():
+            raise HTTPException(400, "Pasta de execução não existe")
+        return [PY, str(S / "scripts/tests" / f)], cwd
+    raise HTTPException(404, "Preset desconhecido")
+
+
+def _run(job: dict, cmd: list, cwd: Path):
+    log = Path(job["log"])
+    env = dict(os.environ, PYTHONUNBUFFERED="1")
+    with log.open("wb") as lf:
+        try:
+            proc = subprocess.Popen(cmd, cwd=str(cwd), stdout=lf, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        except Exception as ex:
+            lf.write(f"falha ao iniciar: {ex}\n".encode())
+            job.update(status="error", ended=time.time(), code=-1)
+            return
+        PROCS[job["id"]] = proc
+        job["pid"] = proc.pid
+        code = proc.wait()
+    job.update(status="done" if code == 0 else ("cancelled" if job.get("cancel") else "error"), ended=time.time(), code=code)
+    PROCS.pop(job["id"], None)
+    _persist(job)
+
+
+def _persist(job: dict):
+    (config.JOBS_DIR / f"{job['id']}.json").write_text(json.dumps({k: v for k, v in job.items() if k != "pid"}, ensure_ascii=False), encoding="utf8")
+
+
+def start(preset: str, params: dict, user: str) -> dict:
+    cmd, cwd = _cmd(preset, params)
+    jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
+    job = dict(id=jid, preset=preset, title=presets()[preset]["title"], params=params, user=user, status="running", started=time.time(), ended=None, code=None, log=str(config.JOBS_DIR / f"{jid}.log"), cmd=" ".join(map(str, cmd))[:300])
+    with _lock:
+        JOBS[jid] = job
+    _persist(job)
+    threading.Thread(target=_run, args=(job, cmd, cwd), daemon=True).start()
+    audit.log(user, f"tarefa.{preset}", jid, json.dumps(params, ensure_ascii=False)[:300])
+    return job
+
+
+def _load_old():
+    for f in sorted(config.JOBS_DIR.glob("*.json")):
+        try:
+            j = json.loads(f.read_text(encoding="utf8"))
+        except Exception:
+            continue
+        if j["id"] not in JOBS:
+            if j.get("status") == "running":
+                j["status"] = "interrupted"
+            JOBS[j["id"]] = j
+
+
+_load_old()
+
+
+@router.get("/presets")
+def get_presets(user=Depends(auth.current_user)):
+    return presets()
+
+
+@router.get("")
+def list_jobs(user=Depends(auth.current_user)):
+    return sorted(JOBS.values(), key=lambda j: j["started"], reverse=True)[:100]
+
+
+@router.post("/run")
+def run(body: dict = Body(...), user=Depends(auth.editor)):
+    preset = body.get("preset")
+    if preset in ("publish", "git_commit", "externalize") and user["role"] != "admin":
+        raise HTTPException(403, "Somente admin")
+    if any(j["status"] == "running" and j["preset"] == preset for j in JOBS.values()):
+        raise HTTPException(409, "Já existe uma tarefa deste tipo rodando")
+    return start(preset, body.get("params") or {}, user["username"])
+
+
+@router.get("/{jid}")
+def get_job(jid: str, offset: int = 0, user=Depends(auth.current_user)):
+    j = JOBS.get(jid)
+    if not j:
+        raise HTTPException(404)
+    log = Path(j["log"])
+    text, size = "", 0
+    if log.exists():
+        size = log.stat().st_size
+        with log.open("rb") as f:
+            f.seek(offset)
+            text = f.read(200_000).decode("utf8", errors="replace")
+    return dict(job=j, text=text, offset=offset + len(text.encode()), size=size)
+
+
+@router.post("/{jid}/cancel")
+def cancel(jid: str, user=Depends(auth.editor)):
+    j, p = JOBS.get(jid), PROCS.get(jid)
+    if not j or not p:
+        raise HTTPException(404, "Tarefa não está rodando")
+    j["cancel"] = True
+    try:
+        os.killpg(os.getpgid(p.pid), signal.SIGTERM)
+    except Exception:
+        p.terminate()
+    audit.log(user["username"], "tarefa.cancelar", jid)
+    return dict(ok=True)
+
+
+@router.delete("/{jid}")
+def delete_job(jid: str, user=Depends(auth.editor)):
+    j = JOBS.get(jid)
+    if not j or j["status"] == "running":
+        raise HTTPException(400, "Não existe ou está rodando")
+    JOBS.pop(jid)
+    for ext in ("json", "log"):
+        (config.JOBS_DIR / f"{jid}.{ext}").unlink(missing_ok=True)
+    return dict(ok=True)

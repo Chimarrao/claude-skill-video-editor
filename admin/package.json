@@ -1,0 +1,17 @@
+{
+  "name": "painel-skill",
+  "version": "1.0.0",
+  "description": "Painel de administração local da skill animacao-narracao (Electron + React + Python/FastAPI, porta 9123)",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "setup": "bash setup.sh",
+    "build": "npm --prefix frontend run build",
+    "server": "backend/venv/bin/python -m app.main",
+    "start": "electron .",
+    "dev": "npm --prefix frontend run dev"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}
