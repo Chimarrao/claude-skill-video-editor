@@ -172,6 +172,22 @@ def resolve_phrase(phrase, after):
     raise SystemExit(f"frase nao encontrada apos {after:.1f}s: '{phrase}'")
 
 
+def At(word, phrase, nth=1):
+    """Âncora ROBUSTA para peças/itens: ("palavra", segundos) onde segundos = tempo real da `nth`-ésima ocorrência de `word` a partir do início da
+    frase `phrase` (sem números chutados: sobrevive a trocas de áudio). Uso: Stat(..., at=At("27%", "Em um desses testes"))."""
+    t0 = resolve_phrase(phrase, 0.0)
+    p = norm(word)
+    k = 0
+    for w in WORDS:
+        if w["start"] + 0.05 < t0:
+            continue
+        if norm(w["word"]).startswith(p):
+            k += 1
+            if k == nth:
+                return (word, round(w["start"], 2))
+    raise SystemExit(f"At: palavra '{word}' nao encontrada depois de '{phrase}'")
+
+
 # --- peças das cenas compostas (item de lista / seção / linha do tempo) ---
 def Logo(logo, name, year, color, acronym=None, at=None):
     """Peça de logo com nome, ano e cor (ou sigla quando não há logo oficial)."""
@@ -274,11 +290,37 @@ def Side(name, logo=None, color=COR_A, chips=()):
     return dict(name=name, logo=logo, asp=round(aspect(logo), 3) if logo else 1, color=color, chips=list(chips))
 
 
-def Round(n, title, a, b, sub="", at=None):
+def Round(n, title, a, b, sub="", at=None, word="ROUND"):
     """Cartela "ROUND N": os dois lados (Side) nas pontas, o número grande no meio, o tema embaixo. Vai para o centro e substitui a peça anterior."""
     if len(title) > 34 or len(sub) > 60:
         raise SystemExit(f"Round {n}: título <= 34 e sub <= 60 caracteres")
-    return dict(slot="center", kind="round", at=at, props=dict(n=str(n), title=title, sub=sub, a=a, b=b))
+    return dict(slot="center", kind="round", at=at, props=dict(n=str(n), title=title, sub=sub, a=a, b=b, word=word))
+
+
+def FpsChart(title, a, b, games, hw="", avg=None, unit="FPS", at=None):
+    """Benchmark de jogos A × B (ex.: Windows × CachyOS na mesma placa). games = [(jogo, fps_a, fps_b[, tag])] (fps None = não abre); avg = (média_a, média_b) opcional.
+    2 a 7 jogos; nome do jogo <= 30 caracteres; tag curta ("2×"). Largura 1400 (fora da zona do avatar)."""
+    if not 2 <= len(games) <= 7:
+        raise SystemExit("FpsChart: 2 a 7 jogos")
+    gl = []
+    for g in games:
+        if len(g[0]) > 30:
+            raise SystemExit(f"FpsChart: nome do jogo '{g[0]}' > 30 caracteres")
+        gl.append(dict(name=g[0], a=g[1], b=g[2], tag=(g[3] if len(g) > 3 else ""), img=(g[4] if len(g) > 4 else None), imgAsp=(round(aspect(g[4]), 3) if len(g) > 4 and g[4] else 1.3)))
+    return dict(slot="center", kind="fps", at=at, props=dict(title=title, hw=hw, a=a, b=b, games=gl, avg=(dict(a=avg[0], b=avg[1]) if avg else None), unit=unit))
+
+
+def Gallery(items, title="", at=None):
+    """Galeria de 2–5 IMAGENS iguais (capas de jogos, telas, logos) com legenda curta: use no lugar de listas de ícones.
+    items = [(imagem, legenda ≤ 28 caracteres[, cor])]; a proporção (largura/altura) é medida do arquivo."""
+    if not 2 <= len(items) <= 5:
+        raise SystemExit("Gallery: 2 a 5 imagens")
+    out = []
+    for it in items:
+        if len(it[1]) > 28:
+            raise SystemExit(f"Gallery: legenda '{it[1]}' > 28 caracteres")
+        out.append(dict(img=it[0], caption=it[1], asp=round(aspect(it[0]), 3), color=(it[2] if len(it) > 2 else None)))
+    return dict(slot="center", kind="gallery", at=at, props=dict(title=title, items=out))
 
 
 def Duel(a, b, focus="both", at=None):
@@ -329,9 +371,9 @@ def ProfileRow(profiles, at=None):
     return dict(slot="center", kind="profiles", at=at, props=dict(profiles=[p["props"]["profile"] for p in profiles]))
 
 
-def ScoreStrip(results, at=None):
+def ScoreStrip(results, at=None, word="ROUND"):
     """Placar final sem somar pontos: results = [(tema, resultado, cor)] — um cartão por round."""
-    return dict(slot="center", kind="scorestrip", at=at, props=dict(results=[dict(label=a, result=b, winner="", color=c) for a, b, c in results]))
+    return dict(slot="center", kind="scorestrip", at=at, props=dict(word=word, results=[dict(label=a, result=b, winner="", color=c) for a, b, c in results]))
 
 
 def Title(lines, dur=3.2, tag="", at=None):

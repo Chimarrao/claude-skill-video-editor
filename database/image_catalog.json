@@ -7066,6 +7066,71 @@
    ],
    "width": 1280
   },
+  "foto_game_007_first_light": {
+   "artist": "JaceMerlyn",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 237632,
+   "file": "foto_game_007_first_light.jpg",
+   "height": 1920,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_game_007_first_light",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "28b29255d0217923d2efaf40956ff3d78617eb8e",
+   "source_key": "en.wikipedia.org:File:Patrick Gibson at MCM Brum 2026 01.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Patrick_Gibson_at_MCM_Brum_2026_01.jpg",
+   "subject": "game_007_first_light",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_007_first_light_2": {
+   "artist": "Raph_PH",
+   "aspect": 0.709,
+   "aspect_class": "tall",
+   "bytes": 1404931,
+   "file": "foto_game_007_first_light_2.jpg",
+   "height": 2437,
+   "kind": "foto",
+   "license": "CC BY 2.0",
+   "name": "foto_game_007_first_light_2",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "4f2fdac6a8f9ffa296a7840aea4862abce168489",
+   "source_key": "en.wikipedia.org:File:LanaDRPrimavera310524 (32 of 147) (53765476960) (cropped).jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:LanaDRPrimavera310524_(32_of_147)_(53765476960)_(cropped).jpg",
+   "subject": "game_007_first_light",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1727
+  },
+  "foto_game_batman_arkham_knight_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 47943,
+   "file": "foto_game_batman_arkham_knight_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_batman_arkham_knight_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "ec837d6342206dc0d66750e96d7ea975c79ef99c",
+   "source_key": "https://store.steampowered.com/app/208650",
+   "source_url": "https://store.steampowered.com/app/208650",
+   "subject": "game_batman_arkham_knight",
+   "tags": [
+    "jogo",
+    "batman_arkham_knight",
+    "steam"
+   ],
+   "width": 460
+  },
   "foto_game_boy": {
    "artist": "Bontempi1953",
    "aspect": 1.219,
@@ -7111,6 +7176,402 @@
     "jogos"
    ],
    "width": 1280
+  },
+  "foto_game_company_of_heroes_3_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 32662,
+   "file": "foto_game_company_of_heroes_3_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_company_of_heroes_3_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "c408a37f58f513cdc4bf1064b1b9fb7c2815e169",
+   "source_key": "https://store.steampowered.com/app/1677280",
+   "source_url": "https://store.steampowered.com/app/1677280",
+   "subject": "game_company_of_heroes_3",
+   "tags": [
+    "jogo",
+    "company_of_heroes_3",
+    "steam"
+   ],
+   "width": 460
+  },
+  "foto_game_crimson_desert_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 18105,
+   "file": "foto_game_crimson_desert_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_crimson_desert_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "9d3dcf64a4bfd24e9daec6145505fe706fd11dce",
+   "source_key": "https://store.steampowered.com/app/3321460",
+   "source_url": "https://store.steampowered.com/app/3321460",
+   "subject": "game_crimson_desert",
+   "tags": [
+    "jogo",
+    "crimson_desert",
+    "steam"
+   ],
+   "width": 460
+  },
+  "foto_game_cs2_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 34296,
+   "file": "foto_game_cs2_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_cs2_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "c9f6868ac237770c63dce472ccec0c8fc648b9cf",
+   "source_key": "https://store.steampowered.com/app/730",
+   "source_url": "https://store.steampowered.com/app/730",
+   "subject": "game_cs2",
+   "tags": [
+    "jogo",
+    "cs2",
+    "steam"
+   ],
+   "width": 460
+  },
+  "foto_game_cyberpunk_2077": {
+   "artist": "LostplanetKD73",
+   "aspect": 0.75,
+   "aspect_class": "tall",
+   "bytes": 834208,
+   "file": "foto_game_cyberpunk_2077.jpg",
+   "height": 1707,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_game_cyberpunk_2077",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "e5081adb1257806adf6b94b76cd8319f1cfb3a81",
+   "source_key": "en.wikipedia.org:File:2023 NYCC Cosplay of Adam Smasher and V from Cyberpunk 2077.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:2023_NYCC_Cosplay_of_Adam_Smasher_and_V_from_Cyberpunk_2077.jpg",
+   "subject": "game_cyberpunk_2077",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_cyberpunk_2077_2": {
+   "artist": "John Manard for Super Festivals from Ft. Lauderdale, USA",
+   "aspect": 0.749,
+   "aspect_class": "tall",
+   "bytes": 302990,
+   "file": "foto_game_cyberpunk_2077_2.jpg",
+   "height": 1708,
+   "kind": "foto",
+   "license": "CC BY 2.0",
+   "name": "foto_game_cyberpunk_2077_2",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "3eaaebe7bb554b3ffb7bc46b43542ddf3e92212e",
+   "source_key": "en.wikipedia.org:File:Cherami Leigh (54089925582).jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Cherami_Leigh_(54089925582).jpg",
+   "subject": "game_cyberpunk_2077",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_cyberpunk_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 34342,
+   "file": "foto_game_cyberpunk_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_cyberpunk_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "7102998e5387beddf2e186f93b1a740db23a378a",
+   "source_key": "https://store.steampowered.com/app/1091500",
+   "source_url": "https://store.steampowered.com/app/1091500",
+   "subject": "game_cyberpunk",
+   "tags": [
+    "jogo",
+    "cyberpunk",
+    "steam"
+   ],
+   "width": 460
+  },
+  "foto_game_horizon_zero_dawn_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 61997,
+   "file": "foto_game_horizon_zero_dawn_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_horizon_zero_dawn_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "3934776ff4edf60577d44f65e454345bbd429b09",
+   "source_key": "https://store.steampowered.com/app/2561580",
+   "source_url": "https://store.steampowered.com/app/2561580",
+   "subject": "game_horizon_zero_dawn",
+   "tags": [
+    "jogo",
+    "horizon_zero_dawn",
+    "steam"
+   ],
+   "width": 460
+  },
+  "foto_game_indiana_jones_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 59703,
+   "file": "foto_game_indiana_jones_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_indiana_jones_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "47bc8d8db449e6523e80c60f85c362c6e7280309",
+   "source_key": "https://store.steampowered.com/app/2677660",
+   "source_url": "https://store.steampowered.com/app/2677660",
+   "subject": "game_indiana_jones",
+   "tags": [
+    "jogo",
+    "indiana_jones",
+    "steam"
+   ],
+   "width": 460
+  },
+  "foto_game_indiana_jones_great_circle": {
+   "artist": "John Manard",
+   "aspect": 0.749,
+   "aspect_class": "tall",
+   "bytes": 261900,
+   "file": "foto_game_indiana_jones_great_circle.jpg",
+   "height": 1708,
+   "kind": "foto",
+   "license": "CC BY-SA 2.0",
+   "name": "foto_game_indiana_jones_great_circle",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "ac4d8ccbecf66200e6e4b6581d246c156ebffff1",
+   "source_key": "en.wikipedia.org:File:Troy Baker Q&A (cropped).jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Troy_Baker_Q%26A_(cropped).jpg",
+   "subject": "game_indiana_jones_great_circle",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_indiana_jones_great_circle_2": {
+   "artist": "Alfc ita",
+   "aspect": 0.666,
+   "aspect_class": "tall",
+   "bytes": 475443,
+   "file": "foto_game_indiana_jones_great_circle_2.jpg",
+   "height": 1923,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_game_indiana_jones_great_circle_2",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "43696a6a121bbbc6443a9829632f7ab7f4f8e9d4",
+   "source_key": "en.wikipedia.org:File:Alessandra-Mastronardi-LAllieva-Spettacolo-Italiano-Alberto-Fuschi.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Alessandra-Mastronardi-LAllieva-Spettacolo-Italiano-Alberto-Fuschi.jpg",
+   "subject": "game_indiana_jones_great_circle",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_rdr2_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 51987,
+   "file": "foto_game_rdr2_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_rdr2_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "87aebc1286f25aa2b275fc92841198a0d59ad3b6",
+   "source_key": "https://store.steampowered.com/app/1174180",
+   "source_url": "https://store.steampowered.com/app/1174180",
+   "subject": "game_rdr2",
+   "tags": [
+    "jogo",
+    "rdr2",
+    "steam"
+   ],
+   "width": 460
+  },
+  "foto_game_red_dead_2": {
+   "artist": "Tdorante10",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 590234,
+   "file": "foto_game_red_dead_2.jpg",
+   "height": 1920,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_game_red_dead_2",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "ebef83544106f5750e2b0df045b3cebea86bd86f",
+   "source_key": "en.wikipedia.org:File:Broome Thompson Watts Sts td (2019-01-11) 23 - 40 Thompson Street.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Broome_Thompson_Watts_Sts_td_(2019-01-11)_23_-_40_Thompson_Street.jpg",
+   "subject": "game_red_dead_2",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_resident_evil_requiem": {
+   "artist": "Capcom France",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 135450,
+   "file": "foto_game_resident_evil_requiem.jpg",
+   "height": 720,
+   "kind": "foto",
+   "license": "CC BY 4.0",
+   "name": "foto_game_resident_evil_requiem",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "a0f90f45f36e39393355f76d80110b49807032ce",
+   "source_key": "en.wikipedia.org:File:Resident Evil Requiem graphics.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Resident_Evil_Requiem_graphics.jpg",
+   "subject": "game_resident_evil_requiem",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_resident_evil_requiem_2": {
+   "artist": "Capcom France",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 120440,
+   "file": "foto_game_resident_evil_requiem_2.jpg",
+   "height": 720,
+   "kind": "foto",
+   "license": "CC BY 4.0",
+   "name": "foto_game_resident_evil_requiem_2",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "299a6dcf08774619467d4f123e8f4a10f5ddebc6",
+   "source_key": "commons.wikimedia.org:File:Resident Evil Requiem gameplay.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Resident_Evil_Requiem_gameplay.jpg",
+   "subject": "game_resident_evil_requiem",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_titanfall_2_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 58017,
+   "file": "foto_game_titanfall_2_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_titanfall_2_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "56cfc67d7e51241e674581e8bb56fd8168a3a517",
+   "source_key": "https://store.steampowered.com/app/1237970",
+   "source_url": "https://store.steampowered.com/app/1237970",
+   "subject": "game_titanfall_2",
+   "tags": [
+    "jogo",
+    "titanfall_2",
+    "steam"
+   ],
+   "width": 460
+  },
+  "foto_game_witcher_3": {
+   "artist": "DavidPMaynard",
+   "aspect": 0.75,
+   "aspect_class": "tall",
+   "bytes": 388669,
+   "file": "foto_game_witcher_3.jpg",
+   "height": 1707,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_game_witcher_3",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "938051d5d31625af3cf0d1a2749ea47f7a3e7eca",
+   "source_key": "en.wikipedia.org:File:Doug Cockle at MCM Comic Con London, May 2025.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Doug_Cockle_at_MCM_Comic_Con_London,_May_2025.jpg",
+   "subject": "game_witcher_3",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "foto_game_witcher_3_2": {
+   "artist": "Richie S from Brooklyn, NY, United States",
+   "aspect": 1.11,
+   "aspect_class": "square",
+   "bytes": 246440,
+   "file": "foto_game_witcher_3_2.jpg",
+   "height": 1278,
+   "kind": "foto",
+   "license": "CC BY 2.0",
+   "name": "foto_game_witcher_3_2",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "b71936d835a208d5a50ea0e4b2e9777299ef3b41",
+   "source_key": "en.wikipedia.org:File:New York Comic Con 2016 - Imlerith (30193791266).jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:New_York_Comic_Con_2016_-_Imlerith_(30193791266).jpg",
+   "subject": "game_witcher_3",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1419
+  },
+  "foto_game_witcher_3_banner": {
+   "artist": "Steam",
+   "aspect": 2.14,
+   "aspect_class": "wide",
+   "bytes": 39618,
+   "file": "foto_game_witcher_3_banner.jpg",
+   "height": 215,
+   "kind": "foto",
+   "license": "arte oficial (uso editorial)",
+   "name": "foto_game_witcher_3_banner",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "277ee86056e96ea12ff889775727cdaa0cfb0d90",
+   "source_key": "https://store.steampowered.com/app/292030",
+   "source_url": "https://store.steampowered.com/app/292030",
+   "subject": "game_witcher_3",
+   "tags": [
+    "jogo",
+    "witcher_3",
+    "steam"
+   ],
+   "width": 460
   },
   "foto_gateway": {
    "artist": "Rodhullandemu",
@@ -17691,6 +18152,50 @@
    ],
    "width": 2560
   },
+  "foto_ryzen": {
+   "artist": "Smial ( talk )",
+   "aspect": 1.0,
+   "aspect_class": "square",
+   "bytes": 596084,
+   "file": "foto_ryzen.jpg",
+   "height": 1280,
+   "kind": "foto",
+   "license": "FAL",
+   "name": "foto_ryzen",
+   "nonfree": false,
+   "sha1": "956c30366b577b1feb4f1a12752b33971bc6c43c",
+   "source_key": "en.wikipedia.org:File:AMD Ryzen 7 3700X top IMGP3165 smial wp.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Ryzen_7_3700X_top_IMGP3165_smial_wp.jpg",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
+   ],
+   "width": 1280
+  },
+  "foto_ryzen_2": {
+   "artist": "Smial ( talk )",
+   "aspect": 1.0,
+   "aspect_class": "square",
+   "bytes": 848255,
+   "file": "foto_ryzen_2.jpg",
+   "height": 1280,
+   "kind": "foto",
+   "license": "FAL",
+   "name": "foto_ryzen_2",
+   "nonfree": false,
+   "sha1": "28247f43bc4cd8bffda268780ba579bbff38e7a6",
+   "source_key": "en.wikipedia.org:File:AMD Ryzen 7 3700X pins IMGP3168 smial wp.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Ryzen_7_3700X_pins_IMGP3168_smial_wp.jpg",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
+   ],
+   "width": 1280
+  },
   "foto_safari_logo": {
    "artist": "Pietro Zanarini",
    "aspect": 1.52,
@@ -18929,6 +19434,27 @@
    "sha1": "10453fbbf9e0afbb5dd372417a16cab0080e335d",
    "source_key": "commons.wikimedia.org:File:AMD@7nmTSMC@DAPU VanGogh@Zen2 RDNA2@Valve Steamdeck LCD@100-000000405 2242SSY 9KP1485V20241 DSC07651-DSC07772-DSC07651-DSC07772.jpg",
    "source_url": "https://commons.wikimedia.org/wiki/File:AMD@7nmTSMC@DAPU_VanGogh@Zen2_RDNA2@Valve_Steamdeck_LCD@100-000000405_2242SSY_9KP1485V20241_DSC07651-DSC07772-DSC07651-DSC07772.jpg",
+   "subject": "steam_deck",
+   "tags": [
+    "valve",
+    "hardware"
+   ],
+   "width": 1280
+  },
+  "foto_steam_deck_6": {
+   "artist": "FritzchensFritz",
+   "aspect": 1.095,
+   "aspect_class": "square",
+   "bytes": 836105,
+   "file": "foto_steam_deck_6.jpg",
+   "height": 1169,
+   "kind": "foto",
+   "license": "CC0",
+   "name": "foto_steam_deck_6",
+   "nonfree": false,
+   "sha1": "ea3b0bf20b824b11254094cc619798739b4d08ec",
+   "source_key": "commons.wikimedia.org:File:AMD@7nmTSMC@DAPU VanGogh@Zen2 RDNA2@Valve Steamdeck LCD@100-000000405 2242SSY 9KP1485V20241 DSCx14 poly@5xEXT.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD@7nmTSMC@DAPU_VanGogh@Zen2_RDNA2@Valve_Steamdeck_LCD@100-000000405_2242SSY_9KP1485V20241_DSCx14_poly@5xEXT.jpg",
    "subject": "steam_deck",
    "tags": [
     "valve",
@@ -21610,6 +22136,48 @@
     "distro"
    ],
    "width": 945
+  },
+  "foto_vulkan": {
+   "artist": "August Geyler",
+   "aspect": 1.501,
+   "aspect_class": "wide",
+   "bytes": 219445,
+   "file": "foto_vulkan.jpg",
+   "height": 853,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_vulkan",
+   "nonfree": false,
+   "sha1": "2e690e08a6cee36c3c3f4d8c90bd8215b0b06c31",
+   "source_key": "commons.wikimedia.org:File:M019F001 Deckenlicht im Vulkan im Wörlitzer Park.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:M019F001_Deckenlicht_im_Vulkan_im_W%C3%B6rlitzer_Park.jpg",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 1280
+  },
+  "foto_vulkan_2": {
+   "artist": "Anton-kurt",
+   "aspect": 1.501,
+   "aspect_class": "wide",
+   "bytes": 277547,
+   "file": "foto_vulkan_2.jpg",
+   "height": 853,
+   "kind": "foto",
+   "license": "CC BY-SA 3.0",
+   "name": "foto_vulkan_2",
+   "nonfree": false,
+   "sha1": "9acdaa673763e26aede3750f98b3c26912655804",
+   "source_key": "commons.wikimedia.org:File:Vulkan Amikejo EFWachau 2017 01.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Vulkan_Amikejo_EFWachau_2017_01.jpg",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 1280
   },
   "foto_vxworks": {
    "artist": "NASA",
@@ -27675,6 +28243,72 @@
    ],
    "width": 1280
   },
+  "logo_bazzite": {
+   "artist": "Universal Blue",
+   "aspect": 3.224,
+   "aspect_class": "ultrawide",
+   "bytes": 33160,
+   "file": "logo_bazzite.png",
+   "height": 397,
+   "kind": "logo",
+   "license": "Apache License 2.0",
+   "name": "logo_bazzite",
+   "nonfree": false,
+   "sha1": "c869007896e52aa49884c344cfc2d5b7e42e3273",
+   "source_key": "en.wikipedia.org:File:Bazzite logo with light text.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Bazzite_logo_with_light_text.svg",
+   "subject": "bazzite",
+   "tags": [
+    "linux",
+    "jogos",
+    "imutavel"
+   ],
+   "width": 1280
+  },
+  "logo_bazzite_2": {
+   "artist": "Universal Blue",
+   "aspect": 3.224,
+   "aspect_class": "ultrawide",
+   "bytes": 37785,
+   "file": "logo_bazzite_2.png",
+   "height": 397,
+   "kind": "logo",
+   "license": "Apache License 2.0",
+   "name": "logo_bazzite_2",
+   "nonfree": false,
+   "sha1": "e0cdabb87f41beb826850f5d4f295c8a08d4eef6",
+   "source_key": "en.wikipedia.org:File:Bazzite Color Long Light BG.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Bazzite_Color_Long_Light_BG.svg",
+   "subject": "bazzite",
+   "tags": [
+    "linux",
+    "jogos",
+    "imutavel"
+   ],
+   "width": 1280
+  },
+  "logo_bazzite_icon": {
+   "artist": "Nobara Project",
+   "aspect": 1.0,
+   "aspect_class": "wide",
+   "bytes": 193935,
+   "file": "logo_bazzite_icon.png",
+   "height": 1024,
+   "kind": "logo",
+   "license": "CC BY-SA",
+   "name": "logo_bazzite_icon",
+   "nonfree": false,
+   "quality": "ok",
+   "sha1": "d389f5ef9249a165c9f7d81582edbf27c4191703",
+   "source_key": "ícone recortado de logo_bazzite_2 (sem texto)",
+   "source_url": "ícone recortado de logo_bazzite_2 (sem texto)",
+   "subject": "bazzite",
+   "tags": [
+    "bazzite",
+    "icone"
+   ],
+   "width": 1024
+  },
   "logo_be_inc": {
    "artist": "Be Inc.",
    "aspect": 1.246,
@@ -28823,6 +29457,28 @@
    "subject": "c_language",
    "tags": [
     "linguagem"
+   ],
+   "width": 1280
+  },
+  "logo_cachyos": {
+   "artist": "ptr1337",
+   "aspect": 1.0,
+   "aspect_class": "square",
+   "bytes": 107392,
+   "file": "logo_cachyos.png",
+   "height": 1280,
+   "kind": "logo",
+   "license": "GPL",
+   "name": "logo_cachyos",
+   "nonfree": false,
+   "sha1": "99eef0cdcd6b857470894cb5f5775922b338e631",
+   "source_key": "en.wikipedia.org:File:CachyOS Logo.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:CachyOS_Logo.svg",
+   "subject": "cachyos",
+   "tags": [
+    "linux",
+    "arch",
+    "jogos"
    ],
    "width": 1280
   },
@@ -31271,6 +31927,24 @@
    ],
    "width": 1280
   },
+  "logo_distrowatch": {
+   "artist": "Distrowatch",
+   "aspect": 7.8,
+   "aspect_class": "ultrawide",
+   "bytes": 9954,
+   "file": "logo_distrowatch.png",
+   "height": 60,
+   "kind": "logo",
+   "license": "CC BY 4.0",
+   "name": "logo_distrowatch",
+   "nonfree": false,
+   "sha1": "cd72035f744ccfda95c94560eb6d8b6b177a7b94",
+   "source_key": "commons.wikimedia.org:File:Distrowatch-logo.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Distrowatch-logo.png",
+   "subject": "distrowatch",
+   "tags": [],
+   "width": 468
+  },
   "logo_docker": {
    "artist": "vscode-icons",
    "aspect": 1.0,
@@ -33292,6 +33966,26 @@
    ],
    "width": 1280
   },
+  "logo_game_ac_black_flag": {
+   "artist": "Poeticbent",
+   "aspect": 1.036,
+   "aspect_class": "square",
+   "bytes": 68719,
+   "file": "logo_game_ac_black_flag.png",
+   "height": 1235,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_game_ac_black_flag",
+   "nonfree": false,
+   "sha1": "a5315327e6f3fbe6131a9085c8b5c0b83d02080b",
+   "source_key": "en.wikipedia.org:File:Skull & crossbones.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Skull_%26_crossbones.svg",
+   "subject": "game_ac_black_flag",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
   "logo_game_boy": {
    "artist": "Nintendo",
    "aspect": 9.143,
@@ -33358,6 +34052,108 @@
    "tags": [
     "hardware",
     "jogos"
+   ],
+   "width": 1280
+  },
+  "logo_game_cyberpunk_2077": {
+   "artist": "OpenClipartVectors",
+   "aspect": 0.967,
+   "aspect_class": "square",
+   "bytes": 45566,
+   "file": "logo_game_cyberpunk_2077.png",
+   "height": 1324,
+   "kind": "logo",
+   "license": "CC0",
+   "name": "logo_game_cyberpunk_2077",
+   "nonfree": false,
+   "sha1": "dfde1cf4f5d242cf64d251c934440a88794b47e8",
+   "source_key": "en.wikipedia.org:File:Dragon-149393.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Dragon-149393.svg",
+   "subject": "game_cyberpunk_2077",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "logo_game_forza_horizon_6": {
+   "artist": "Xbox Game Studios (Microsoft Corporation)",
+   "aspect": 1.639,
+   "aspect_class": "wide",
+   "bytes": 25486,
+   "file": "logo_game_forza_horizon_6.png",
+   "height": 781,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_game_forza_horizon_6",
+   "nonfree": false,
+   "sha1": "e3ad14a55158ce5c67b4382cf3ae305ff9a337cf",
+   "source_key": "en.wikipedia.org:File:Forza logo 2020.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Forza_logo_2020.svg",
+   "subject": "game_forza_horizon_6",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "logo_game_red_dead_2": {
+   "artist": "Sherrinford",
+   "aspect": 0.533,
+   "aspect_class": "tall",
+   "bytes": 21895,
+   "file": "logo_game_red_dead_2.png",
+   "height": 2400,
+   "kind": "logo",
+   "license": "CC BY 3.0",
+   "name": "logo_game_red_dead_2",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "d16f2e4e476e4a95900c8bac8f7fd6f9e11e5de8",
+   "source_key": "en.wikipedia.org:File:Noun-smartphone-apps-432831.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Noun-smartphone-apps-432831.svg",
+   "subject": "game_red_dead_2",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "logo_game_resident_evil_requiem": {
+   "artist": "User:Conti",
+   "aspect": 0.982,
+   "aspect_class": "square",
+   "bytes": 60288,
+   "file": "logo_game_resident_evil_requiem.png",
+   "height": 1304,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_game_resident_evil_requiem",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "73f40e726db86e936cb6e2e4bdcc7282ef40f235",
+   "source_key": "en.wikipedia.org:File:Star half.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Star_half.svg",
+   "subject": "game_resident_evil_requiem",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1280
+  },
+  "logo_game_witcher_3": {
+   "artist": "Liftarn",
+   "aspect": 1.274,
+   "aspect_class": "wide",
+   "bytes": 74237,
+   "file": "logo_game_witcher_3.png",
+   "height": 1005,
+   "kind": "logo",
+   "license": "CC0",
+   "name": "logo_game_witcher_3",
+   "nonfree": false,
+   "sha1": "962f3f01ecbbc0c69308f38e4bc37a4359f3a8ae",
+   "source_key": "en.wikipedia.org:File:Masked man.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Masked_man.svg",
+   "subject": "game_witcher_3",
+   "tags": [
+    "jogo"
    ],
    "width": 1280
   },
@@ -33496,6 +34292,24 @@
    "tags": [
     "compilador"
    ],
+   "width": 1280
+  },
+  "logo_geforce_rtx_3060": {
+   "artist": "Nvidia",
+   "aspect": 3.184,
+   "aspect_class": "ultrawide",
+   "bytes": 30805,
+   "file": "logo_geforce_rtx_3060.png",
+   "height": 402,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_geforce_rtx_3060",
+   "nonfree": false,
+   "sha1": "3cb9452d6a88c233ae959be02617e3b58ac6e088",
+   "source_key": "commons.wikimedia.org:File:GeForce (2022).svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:GeForce_(2022).svg",
+   "subject": "geforce_rtx_3060",
+   "tags": [],
    "width": 1280
   },
   "logo_gentoo": {
@@ -42267,6 +43081,28 @@
    ],
    "width": 128
   },
+  "logo_mesa_3d": {
+   "artist": "ScotXW",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 120763,
+   "file": "logo_mesa_3d.png",
+   "height": 720,
+   "kind": "logo",
+   "license": "CC0",
+   "name": "logo_mesa_3d",
+   "nonfree": false,
+   "sha1": "c430942b2df1bd98075cb81c1095bbdc651e51f5",
+   "source_key": "en.wikipedia.org:File:Mesa layers of crap 2014.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Mesa_layers_of_crap_2014.svg",
+   "subject": "mesa_3d",
+   "tags": [
+    "driver",
+    "graficos",
+    "linux"
+   ],
+   "width": 1280
+  },
   "logo_meta": {
    "artist": "Meta Platforms, Inc.",
    "aspect": 1.0,
@@ -45393,6 +46229,46 @@
    ],
    "width": 1280
   },
+  "logo_nj_tech": {
+   "artist": "",
+   "aspect": 3.557,
+   "aspect_class": "wide",
+   "bytes": 13537,
+   "file": "logo_nj_tech.jpg",
+   "height": 131,
+   "kind": "logo",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "logo_nj_tech",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "86cb4cce86cf6620095f2d99b4c8fe2bdda63bfb",
+   "source_key": "Windows 11 vs CachyOS on RX 580 - (Linux 7.2.2, MESA 26.2.1 Test).mp4",
+   "source_url": "",
+   "subject": "nj_tech",
+   "tags": [
+    "frame",
+    "nj_tech"
+   ],
+   "width": 466
+  },
+  "logo_nobara": {
+   "artist": "Nobara Project",
+   "aspect": 4.324,
+   "aspect_class": "ultrawide",
+   "bytes": 21907,
+   "file": "logo_nobara.png",
+   "height": 296,
+   "kind": "logo",
+   "license": "CC BY-SA 4.0",
+   "name": "logo_nobara",
+   "nonfree": false,
+   "sha1": "eeac43289502cbc4bdc947f0ad2d693dec985559",
+   "source_key": "commons.wikimedia.org:File:Nobara logotype.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Nobara_logotype.png",
+   "subject": "nobara",
+   "tags": [],
+   "width": 1280
+  },
   "logo_nodejs": {
    "artist": "OpenJS Foundation",
    "aspect": 0.871,
@@ -47427,6 +48303,46 @@
    ],
    "width": 1280
   },
+  "logo_phazer_tech": {
+   "artist": "",
+   "aspect": 1.255,
+   "aspect_class": "wide",
+   "bytes": 125604,
+   "file": "logo_phazer_tech.jpg",
+   "height": 1224,
+   "kind": "logo",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "logo_phazer_tech",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "fee5ab5d2d7ac57d7b76832c671e0558422843ea",
+   "source_key": "Bazzite vs CachyOS vs Windows 11 - Quad-core CPU Benchmarks.mp4",
+   "source_url": "",
+   "subject": "phazer_tech",
+   "tags": [
+    "frame",
+    "phazer_tech"
+   ],
+   "width": 1536
+  },
+  "logo_phoronix": {
+   "artist": "Aaron Muir Hamilton <aaron@correspondwith.me> ( talk ) (xorgy on Github), derived from official logo and integrated by o",
+   "aspect": 1.899,
+   "aspect_class": "wide",
+   "bytes": 14733,
+   "file": "logo_phoronix.png",
+   "height": 674,
+   "kind": "logo",
+   "license": "GPLv3",
+   "name": "logo_phoronix",
+   "nonfree": false,
+   "sha1": "3b80ad10542c1a9752047aaa4d1458953c190c7e",
+   "source_key": "commons.wikimedia.org:File:Pts-logo.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Pts-logo.svg",
+   "subject": "phoronix",
+   "tags": [],
+   "width": 1280
+  },
   "logo_photoshop": {
    "artist": "Adobe Systems",
    "aspect": 1.026,
@@ -48826,6 +49742,48 @@
    ],
    "width": 1280
   },
+  "logo_radeon_rx_580": {
+   "artist": "Cautilus",
+   "aspect": 3.677,
+   "aspect_class": "ultrawide",
+   "bytes": 10231,
+   "file": "logo_radeon_rx_580.png",
+   "height": 130,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_radeon_rx_580",
+   "nonfree": false,
+   "sha1": "e8f23a82edcd4a6bd0bd3f2bc471f989aedc6afa",
+   "source_key": "commons.wikimedia.org:File:AMD Radeon RX 500 Series logo.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Radeon_RX_500_Series_logo.png",
+   "subject": "radeon_rx_580",
+   "tags": [],
+   "width": 478
+  },
+  "logo_radeon_rx_6600": {
+   "artist": "Advanced Micro Devices, Inc.",
+   "aspect": 1.961,
+   "aspect_class": "wide",
+   "bytes": 8374,
+   "file": "logo_radeon_rx_6600.png",
+   "height": 153,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_radeon_rx_6600",
+   "nonfree": false,
+   "sha1": "10b7923fec4d573ab8b9aa804858b2262c3f8ffe",
+   "source_key": "en.wikipedia.org:File:AMD Radeon RX 6000 series wordmark.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Radeon_RX_6000_series_wordmark.png",
+   "subject": "radeon_rx_6600",
+   "tags": [
+    "gpu",
+    "amd",
+    "placa",
+    "de",
+    "video"
+   ],
+   "width": 300
+  },
   "logo_ram": {
    "artist": "Guy-Manuel de Homem-Christo",
    "aspect": 1.385,
@@ -49024,6 +49982,25 @@
     "distro"
    ],
    "width": 1280
+  },
+  "logo_razer_blade": {
+   "artist": "Ertyea",
+   "aspect": 1.434,
+   "aspect_class": "wide",
+   "bytes": 898593,
+   "file": "logo_razer_blade.png",
+   "height": 627,
+   "kind": "logo",
+   "license": "CC BY-SA 4.0",
+   "name": "logo_razer_blade",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "bee85400e45048101e5c430f6d9eae24c5e78251",
+   "source_key": "commons.wikimedia.org:File:RazerHQSG.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:RazerHQSG.png",
+   "subject": "razer_blade",
+   "tags": [],
+   "width": 899
   },
   "logo_react": {
    "artist": "Ionic Team ( https://github.com/ionic-team / http://ionic.io/ ) Archive link: https://web.archive.org/web/20230423134841",
@@ -49816,6 +50793,72 @@
    "subject": "rust",
    "tags": [
     "linguagem"
+   ],
+   "width": 1280
+  },
+  "logo_ryzen": {
+   "artist": "Advanced Micro Devices, Inc. (AMD)",
+   "aspect": 1.839,
+   "aspect_class": "wide",
+   "bytes": 24482,
+   "file": "logo_ryzen.png",
+   "height": 696,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_ryzen",
+   "nonfree": false,
+   "sha1": "c4a7c5f2aefbf0dc3946d73b2694f0b3d33097b1",
+   "source_key": "commons.wikimedia.org:File:AMD Ryzen logo.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Ryzen_logo.svg",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
+   ],
+   "width": 1280
+  },
+  "logo_ryzen_2": {
+   "artist": "Advanced Micro Devices",
+   "aspect": 2.379,
+   "aspect_class": "ultrawide",
+   "bytes": 18526,
+   "file": "logo_ryzen_2.png",
+   "height": 538,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_ryzen_2",
+   "nonfree": false,
+   "sha1": "40a6cb37bef4e0ba0da9d9ef63568e5978b636b4",
+   "source_key": "commons.wikimedia.org:File:232027135-A AMD EPYC Ryzen Lockup RGB Blk.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:232027135-A_AMD_EPYC_Ryzen_Lockup_RGB_Blk.svg",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
+   ],
+   "width": 1280
+  },
+  "logo_ryzen_3": {
+   "artist": "Advanced Micro Devices",
+   "aspect": 2.379,
+   "aspect_class": "ultrawide",
+   "bytes": 19760,
+   "file": "logo_ryzen_3.png",
+   "height": 538,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_ryzen_3",
+   "nonfree": false,
+   "sha1": "31ba65753766819156959616c26945a2bc9d63cb",
+   "source_key": "commons.wikimedia.org:File:232027135-A AMD EPYC Ryzen Lockup RGB Wht.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:232027135-A_AMD_EPYC_Ryzen_Lockup_RGB_Wht.svg",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
    ],
    "width": 1280
   },
@@ -55008,6 +56051,69 @@
    ],
    "width": 1280
   },
+  "logo_vulkan": {
+   "artist": "Unknown author Unknown author",
+   "aspect": 0.996,
+   "aspect_class": "square",
+   "bytes": 93686,
+   "file": "logo_vulkan.png",
+   "height": 1285,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_vulkan",
+   "nonfree": false,
+   "sha1": "8ce0f59f3b5bdbf7d840d6410cb91e56fabb639b",
+   "source_key": "commons.wikimedia.org:File:VULKAN Gruppe Logo.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:VULKAN_Gruppe_Logo.svg",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 1280
+  },
+  "logo_vulkan_2": {
+   "artist": "™/®Khronos Group",
+   "aspect": 1.242,
+   "aspect_class": "wide",
+   "bytes": 52724,
+   "file": "logo_vulkan_2.png",
+   "height": 1031,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_vulkan_2",
+   "nonfree": false,
+   "sha1": "ecdb96613d568b2bafd7c970c86c746e310c17ba",
+   "source_key": "commons.wikimedia.org:File:Vulkan Logo (Bug).svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Vulkan_Logo_(Bug).svg",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 1280
+  },
+  "logo_vulkan_3": {
+   "artist": "Alexander Overvoorde",
+   "aspect": 0.457,
+   "aspect_class": "tall",
+   "bytes": 158336,
+   "file": "logo_vulkan_3.png",
+   "height": 2800,
+   "kind": "logo",
+   "license": "CC BY-SA 4.0",
+   "name": "logo_vulkan_3",
+   "nonfree": false,
+   "sha1": "24d0298e490eccaf4343a85791dde1910c58ebcb",
+   "source_key": "commons.wikimedia.org:File:Vulkan simplified pipeline.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Vulkan_simplified_pipeline.svg",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 1280
+  },
   "logo_vxworks": {
    "artist": "™/® Wind River Systems, Inc.",
    "aspect": 1.162,
@@ -55884,6 +56990,29 @@
     "desktop"
    ],
    "width": 1280
+  },
+  "logo_windows_11_icon": {
+   "artist": "Nobara Project",
+   "aspect": 1.0,
+   "aspect_class": "wide",
+   "bytes": 6428,
+   "file": "logo_windows_11_icon.png",
+   "height": 1024,
+   "kind": "logo",
+   "license": "geometria simples",
+   "name": "logo_windows_11_icon",
+   "nonfree": false,
+   "quality": "ok",
+   "sha1": "7ee8ef79616052a55ad039ff12ae2511be9291a0",
+   "source_key": "logo de 4 quadrados desenhado (cor oficial #0078D4)",
+   "source_url": "logo de 4 quadrados desenhado (cor oficial #0078D4)",
+   "subject": "windows_11",
+   "tags": [
+    "windows",
+    "icone",
+    "azul"
+   ],
+   "width": 1024
   },
   "logo_windows_1_0": {
    "artist": "Microsoft Corporation",
@@ -61727,6 +62856,73 @@
    ],
    "width": 480
   },
+  "obj_game_ac_black_flag": {
+   "artist": "",
+   "aspect": 0.714,
+   "aspect_class": "tall",
+   "bytes": 164131,
+   "file": "obj_game_ac_black_flag.jpg",
+   "height": 1023,
+   "kind": "obj",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "obj_game_ac_black_flag",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "b71f820d9da34f2bc3059a1f72d488571706f6d5",
+   "source_key": "Windows 11 vs CachyOS on RX 580 - (Linux 7.2.2, MESA 26.2.1 Test).mp4",
+   "source_url": "",
+   "subject": "game_ac_black_flag",
+   "tags": [
+    "frame",
+    "game_ac_black_flag"
+   ],
+   "width": 730
+  },
+  "obj_game_alan_wake_2": {
+   "artist": "",
+   "aspect": 0.714,
+   "aspect_class": "tall",
+   "bytes": 76247,
+   "file": "obj_game_alan_wake_2.jpg",
+   "height": 1023,
+   "kind": "obj",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "obj_game_alan_wake_2",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "1d84ff4e13efef2f867fd06dd66621b17a60f3f6",
+   "source_key": "Windows 11 vs CachyOS on RX 580 - (Linux 7.2.2, MESA 26.2.1 Test).mp4",
+   "source_url": "",
+   "subject": "game_alan_wake_2",
+   "tags": [
+    "frame",
+    "game_alan_wake_2"
+   ],
+   "width": 730
+  },
+  "obj_game_batman_arkham_knight": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 67733,
+   "file": "obj_game_batman_arkham_knight.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_batman_arkham_knight",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "bef290dd7751ef5643cfd1ad2f97b925a8cf4aee",
+   "source_key": "https://store.steampowered.com/app/208650",
+   "source_url": "https://store.steampowered.com/app/208650",
+   "subject": "game_batman_arkham_knight",
+   "tags": [
+    "jogo",
+    "batman_arkham_knight",
+    "steam"
+   ],
+   "width": 300
+  },
   "obj_game_boy": {
    "artist": "Evan-Amos",
    "aspect": 0.61,
@@ -61772,6 +62968,235 @@
     "jogos"
    ],
    "width": 1280
+  },
+  "obj_game_company_of_heroes_3": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 48075,
+   "file": "obj_game_company_of_heroes_3.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_company_of_heroes_3",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "3f0d576ab71029831c9837c023abe83aa73f8ab7",
+   "source_key": "https://store.steampowered.com/app/1677280",
+   "source_url": "https://store.steampowered.com/app/1677280",
+   "subject": "game_company_of_heroes_3",
+   "tags": [
+    "jogo",
+    "company_of_heroes_3",
+    "steam"
+   ],
+   "width": 300
+  },
+  "obj_game_control_resonant": {
+   "artist": "",
+   "aspect": 0.692,
+   "aspect_class": "tall",
+   "bytes": 59418,
+   "file": "obj_game_control_resonant.jpg",
+   "height": 1469,
+   "kind": "obj",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "obj_game_control_resonant",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "33de2d11822b66c7b89a5c00c94bba54d7b6a0cf",
+   "source_key": "Windows 11 vs Linux CachyOS (RTX 3060) - Drivers 617.42 vs 615.78.08.mp4",
+   "source_url": "",
+   "subject": "game_control_resonant",
+   "tags": [
+    "frame",
+    "game_control_resonant"
+   ],
+   "width": 1017
+  },
+  "obj_game_crimson_desert": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 42498,
+   "file": "obj_game_crimson_desert.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_crimson_desert",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "3909b3f208ae2a9a60faa554b3db5db32b807ac5",
+   "source_key": "https://store.steampowered.com/app/3321460",
+   "source_url": "https://store.steampowered.com/app/3321460",
+   "subject": "game_crimson_desert",
+   "tags": [
+    "jogo",
+    "crimson_desert",
+    "steam"
+   ],
+   "width": 300
+  },
+  "obj_game_cs2": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 38081,
+   "file": "obj_game_cs2.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_cs2",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "43cb839dc39142572157c106005235efd1f5a7f4",
+   "source_key": "https://store.steampowered.com/app/730",
+   "source_url": "https://store.steampowered.com/app/730",
+   "subject": "game_cs2",
+   "tags": [
+    "jogo",
+    "cs2",
+    "steam"
+   ],
+   "width": 300
+  },
+  "obj_game_cyberpunk": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 54176,
+   "file": "obj_game_cyberpunk.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_cyberpunk",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "fc9dcfb0fac209f192a4f2e60bc3a6d875d443d2",
+   "source_key": "https://store.steampowered.com/app/1091500",
+   "source_url": "https://store.steampowered.com/app/1091500",
+   "subject": "game_cyberpunk",
+   "tags": [
+    "jogo",
+    "cyberpunk",
+    "steam"
+   ],
+   "width": 300
+  },
+  "obj_game_horizon_zero_dawn": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 82572,
+   "file": "obj_game_horizon_zero_dawn.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_horizon_zero_dawn",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "df2a0e4c317826af90202e051ec882066cdb3aca",
+   "source_key": "https://store.steampowered.com/app/2561580",
+   "source_url": "https://store.steampowered.com/app/2561580",
+   "subject": "game_horizon_zero_dawn",
+   "tags": [
+    "jogo",
+    "horizon_zero_dawn",
+    "steam"
+   ],
+   "width": 300
+  },
+  "obj_game_indiana_jones": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 84915,
+   "file": "obj_game_indiana_jones.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_indiana_jones",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "f66bda636055452a8936158fc84c4e8529469803",
+   "source_key": "https://store.steampowered.com/app/2677660",
+   "source_url": "https://store.steampowered.com/app/2677660",
+   "subject": "game_indiana_jones",
+   "tags": [
+    "jogo",
+    "indiana_jones",
+    "steam"
+   ],
+   "width": 300
+  },
+  "obj_game_rdr2": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 75653,
+   "file": "obj_game_rdr2.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_rdr2",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "fcddeb197afad761a4bda8059ecd02d18d307299",
+   "source_key": "https://store.steampowered.com/app/1174180",
+   "source_url": "https://store.steampowered.com/app/1174180",
+   "subject": "game_rdr2",
+   "tags": [
+    "jogo",
+    "rdr2",
+    "steam"
+   ],
+   "width": 300
+  },
+  "obj_game_titanfall_2": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 53659,
+   "file": "obj_game_titanfall_2.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_titanfall_2",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "f3542ec3680d443067a57764f3378dd8d63edde7",
+   "source_key": "https://store.steampowered.com/app/1237970",
+   "source_url": "https://store.steampowered.com/app/1237970",
+   "subject": "game_titanfall_2",
+   "tags": [
+    "jogo",
+    "titanfall_2",
+    "steam"
+   ],
+   "width": 300
+  },
+  "obj_game_witcher_3": {
+   "artist": "Steam",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 55823,
+   "file": "obj_game_witcher_3.jpg",
+   "height": 450,
+   "kind": "obj",
+   "license": "arte oficial (uso editorial)",
+   "name": "obj_game_witcher_3",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "3e3871e0007b108607806559d07196fbb2ff1b57",
+   "source_key": "https://store.steampowered.com/app/292030",
+   "source_url": "https://store.steampowered.com/app/292030",
+   "subject": "game_witcher_3",
+   "tags": [
+    "jogo",
+    "witcher_3",
+    "steam"
+   ],
+   "width": 300
   },
   "obj_gateway": {
    "artist": "DigitalIceAge",
@@ -72508,6 +73933,94 @@
    ],
    "width": 1280
   },
+  "tela_bazzite": {
+   "artist": "The Bazzite Team",
+   "aspect": 1.479,
+   "aspect_class": "wide",
+   "bytes": 994273,
+   "file": "tela_bazzite.png",
+   "height": 992,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_bazzite",
+   "nonfree": false,
+   "sha1": "0029fbf1d95f766dcbb93021c9dce9bffa208657",
+   "source_key": "en.wikipedia.org:File:Bazzite 42 GNOME default desktop - English.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Bazzite_42_GNOME_default_desktop_-_English.png",
+   "subject": "bazzite",
+   "tags": [
+    "linux",
+    "jogos",
+    "imutavel"
+   ],
+   "width": 1467
+  },
+  "tela_bazzite_2": {
+   "artist": "The Bazzite Team",
+   "aspect": 1.479,
+   "aspect_class": "wide",
+   "bytes": 343478,
+   "file": "tela_bazzite_2.png",
+   "height": 992,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_bazzite_2",
+   "nonfree": false,
+   "sha1": "00de0347dd1f150e5a62f055cc7b57b616a05519",
+   "source_key": "commons.wikimedia.org:File:Bazzite 42 GNOME about - English.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Bazzite_42_GNOME_about_-_English.png",
+   "subject": "bazzite",
+   "tags": [
+    "linux",
+    "jogos",
+    "imutavel"
+   ],
+   "width": 1467
+  },
+  "tela_bazzite_3": {
+   "artist": "The Bazzite Team",
+   "aspect": 1.479,
+   "aspect_class": "wide",
+   "bytes": 370986,
+   "file": "tela_bazzite_3.png",
+   "height": 992,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_bazzite_3",
+   "nonfree": false,
+   "sha1": "d84ffbb42a5572a325a42e2fab373c8cb9e6fc96",
+   "source_key": "commons.wikimedia.org:File:Bazzite 42 GNOME system details - English.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Bazzite_42_GNOME_system_details_-_English.png",
+   "subject": "bazzite",
+   "tags": [
+    "linux",
+    "jogos",
+    "imutavel"
+   ],
+   "width": 1467
+  },
+  "tela_bazzite_4": {
+   "artist": "The Bazzite Team",
+   "aspect": 1.486,
+   "aspect_class": "wide",
+   "bytes": 549518,
+   "file": "tela_bazzite_4.png",
+   "height": 988,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_bazzite_4",
+   "nonfree": false,
+   "sha1": "81ffedb6f8ebfd5ad745e78cee3e3cec8c801344",
+   "source_key": "commons.wikimedia.org:File:Bazzite 42 KDE about - English.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Bazzite_42_KDE_about_-_English.png",
+   "subject": "bazzite",
+   "tags": [
+    "linux",
+    "jogos",
+    "imutavel"
+   ],
+   "width": 1468
+  },
   "tela_bell_labs": {
    "artist": "",
    "aspect": 2.025,
@@ -72573,6 +74086,116 @@
     "empresa"
    ],
    "width": 640
+  },
+  "tela_bench_media_4nucleos": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 261278,
+   "file": "tela_bench_media_4nucleos.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_bench_media_4nucleos",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "d11ffeb26bbc6347b2b4ebb263242c4941f1a9dc",
+   "source_key": "Bazzite vs CachyOS vs Windows 11 - Quad-core CPU Benchmarks.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_bench_media_rtx3060": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 308648,
+   "file": "tela_bench_media_rtx3060.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_bench_media_rtx3060",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "96ced38d3cd408696d0348ae3148972b58d7514d",
+   "source_key": "Windows 11 vs Linux CachyOS (RTX 3060) - Drivers 617.42 vs 615.78.08.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_bench_media_rx580": {
+   "artist": "",
+   "aspect": 1.802,
+   "aspect_class": "wide",
+   "bytes": 220150,
+   "file": "tela_bench_media_rx580.jpg",
+   "height": 888,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_bench_media_rx580",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "67c49d24ecc8b6edf1e505ac9eef47c366155bcf",
+   "source_key": "Windows 11 vs CachyOS on RX 580 - (Linux 7.2.2, MESA 26.2.1 Test).mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_bench_specs_rtx3060": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 191584,
+   "file": "tela_bench_specs_rtx3060.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_bench_specs_rtx3060",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "bae3f67e91f0f16798b90b2951700b28f1df49cd",
+   "source_key": "Windows 11 vs Linux CachyOS (RTX 3060) - Drivers 617.42 vs 615.78.08.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_bench_specs_rx580": {
+   "artist": "",
+   "aspect": 1.802,
+   "aspect_class": "wide",
+   "bytes": 264894,
+   "file": "tela_bench_specs_rx580.jpg",
+   "height": 888,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_bench_specs_rx580",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "287a7d3812fe108cb43746619aef840381692417",
+   "source_key": "Windows 11 vs CachyOS on RX 580 - (Linux 7.2.2, MESA 26.2.1 Test).mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
   },
   "tela_beos": {
    "artist": "Bill Hayden",
@@ -74529,6 +76152,380 @@
     "linguagem"
    ],
    "width": 794
+  },
+  "tela_cachyos": {
+   "artist": "CachyOS Team",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 748329,
+   "file": "tela_cachyos.png",
+   "height": 1080,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_cachyos",
+   "nonfree": false,
+   "sha1": "6d9559323d71c86e92f952842228344809406d5c",
+   "source_key": "en.wikipedia.org:File:CachyOS 2024.03.16 KDE welcome - English.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:CachyOS_2024.03.16_KDE_welcome_-_English.png",
+   "subject": "cachyos",
+   "tags": [
+    "linux",
+    "arch",
+    "jogos"
+   ],
+   "width": 1920
+  },
+  "tela_cachyos_2": {
+   "artist": "ptr1337",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 318997,
+   "file": "tela_cachyos_2.png",
+   "height": 1080,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_cachyos_2",
+   "nonfree": false,
+   "sha1": "83ee11b676afa004a40f06186a120f7580d94e4c",
+   "source_key": "commons.wikimedia.org:File:CachyOS Nord Theme KDE.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:CachyOS_Nord_Theme_KDE.png",
+   "subject": "cachyos",
+   "tags": [
+    "linux",
+    "arch",
+    "jogos"
+   ],
+   "width": 1920
+  },
+  "tela_cachyos_3": {
+   "artist": "ptr1337",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 365188,
+   "file": "tela_cachyos_3.png",
+   "height": 1080,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_cachyos_3",
+   "nonfree": false,
+   "sha1": "09e1cd72fc0f20aba620bb24618f647463bac3ae",
+   "source_key": "commons.wikimedia.org:File:CachyOS XFCE.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:CachyOS_XFCE.png",
+   "subject": "cachyos",
+   "tags": [
+    "linux",
+    "arch",
+    "jogos"
+   ],
+   "width": 1920
+  },
+  "tela_cachyos_4": {
+   "artist": "CachyOS Team",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 1015380,
+   "file": "tela_cachyos_4.png",
+   "height": 1080,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_cachyos_4",
+   "nonfree": false,
+   "sha1": "c4e22028d3e9195fd703d09dc445909a090fdff8",
+   "source_key": "commons.wikimedia.org:File:CachyOS 2024.03.16 KDE menu - English.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:CachyOS_2024.03.16_KDE_menu_-_English.png",
+   "subject": "cachyos",
+   "tags": [
+    "linux",
+    "arch",
+    "jogos"
+   ],
+   "width": 1920
+  },
+  "tela_cachyos_central_software": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 65735,
+   "file": "tela_cachyos_central_software.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_central_software",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "8ea681482953e908df2ce677f70f00c5d2a26cb9",
+   "source_key": "CachyOS Linux Full Review_ What Makes It Different_.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_fastfetch": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 228269,
+   "file": "tela_cachyos_fastfetch.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_fastfetch",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "37e0c60780c5a7b96f93c82dc9c843ee59c26c5d",
+   "source_key": "CachyOS realmente percebi melhora no Desempenho!.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_hello": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 151340,
+   "file": "tela_cachyos_hello.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_hello",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "adbebab88c7464f37a6c922ada6b2b5cdc1f8863",
+   "source_key": "CachyOS realmente percebi melhora no Desempenho!.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_instalador": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 102546,
+   "file": "tela_cachyos_instalador.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_instalador",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "c63e9ecca691dba4ee1e0763d0c0805a3037da17",
+   "source_key": "CachyOS Linux Full Review_ What Makes It Different_.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_kernel": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 228396,
+   "file": "tela_cachyos_kernel.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_kernel",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "7a5eae9e4fbf14859fd08ff5d2af1eeea9d2ad7f",
+   "source_key": "CachyOS realmente percebi melhora no Desempenho!.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_nvidia": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 187691,
+   "file": "tela_cachyos_nvidia.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_nvidia",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "05261fb407e4004f8e149af020705b8a21e3cb81",
+   "source_key": "CachyOS vs Nobara Linux Gaming Benchmark FPS Test.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_pacman_repos": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 192897,
+   "file": "tela_cachyos_pacman_repos.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_pacman_repos",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "d2f0b56ab3b2a8cdb5a7c333adeffd5c82eb52a1",
+   "source_key": "CachyOS Linux Full Review_ What Makes It Different_.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_pacotes_desktop": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 216022,
+   "file": "tela_cachyos_pacotes_desktop.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_pacotes_desktop",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "4c85ea580cc29db504a1c07a6cda84fda83bc98e",
+   "source_key": "CachyOS Linux Full Review_ What Makes It Different_.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_site": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 143333,
+   "file": "tela_cachyos_site.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_site",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "b54ff4e4e04a5ca15b812ec16700262ac65fea03",
+   "source_key": "CachyOS realmente percebi melhora no Desempenho!.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_sobre": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 117170,
+   "file": "tela_cachyos_sobre.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_sobre",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "1cc8f84c3996270ba0e06b4ed5c9f7ec8c1446bd",
+   "source_key": "CachyOS vs Nobara Linux Gaming Benchmark FPS Test.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_steam_biblioteca": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 183287,
+   "file": "tela_cachyos_steam_biblioteca.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_steam_biblioteca",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "a9aa694ea0d9b8b9f2eba8a7d21d09f6da8ef733",
+   "source_key": "CachyOS realmente percebi melhora no Desempenho!.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_steam_loja": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 144578,
+   "file": "tela_cachyos_steam_loja.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_steam_loja",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "7c7f8e3d25c70c615c1085284f12f0de4d5fe248",
+   "source_key": "CachyOS Linux Full Review_ What Makes It Different_.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
+  },
+  "tela_cachyos_wiki_settings": {
+   "artist": "",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 183597,
+   "file": "tela_cachyos_wiki_settings.jpg",
+   "height": 900,
+   "kind": "tela",
+   "license": "quadro de vídeo de terceiros (ilustração)",
+   "name": "tela_cachyos_wiki_settings",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "2a44de13f6f0bc63ca5d964d8ef101bc508dd83f",
+   "source_key": "CachyOS Linux Full Review_ What Makes It Different_.mp4",
+   "source_url": "",
+   "subject": "cachyos",
+   "tags": [
+    "frame",
+    "cachyos"
+   ],
+   "width": 1600
   },
   "tela_calculator": {
    "artist": "App: Microsoft Original screenshot: Himanis Das at English Wikipedia Screenshot retaken in 16:9: RazDum",
@@ -80602,6 +82599,52 @@
    ],
    "width": 1280
   },
+  "tela_game_batman_arkham_knight": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 303407,
+   "file": "tela_game_batman_arkham_knight.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_batman_arkham_knight",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "06582422cf93905ff55e9dff1f28a1d0bc9e89d5",
+   "source_key": "https://store.steampowered.com/app/208650",
+   "source_url": "https://store.steampowered.com/app/208650",
+   "subject": "game_batman_arkham_knight",
+   "tags": [
+    "jogo",
+    "batman_arkham_knight",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_bond_007": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 196830,
+   "file": "tela_game_bond_007.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_bond_007",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "97f477c42f8ff75913b0e9170f5616d0d057b5be",
+   "source_key": "https://store.steampowered.com/app/3768760",
+   "source_url": "https://store.steampowered.com/app/3768760",
+   "subject": "game_bond_007",
+   "tags": [
+    "jogo",
+    "bond_007",
+    "steam"
+   ],
+   "width": 1920
+  },
   "tela_game_boy": {
    "artist": "Evan-Amos",
    "aspect": 0.839,
@@ -80693,6 +82736,280 @@
     "jogos"
    ],
    "width": 1139
+  },
+  "tela_game_company_of_heroes_3": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 176597,
+   "file": "tela_game_company_of_heroes_3.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_company_of_heroes_3",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "2efa91d9df0fb737b46637520d7365b1a8ae5418",
+   "source_key": "https://store.steampowered.com/app/1677280",
+   "source_url": "https://store.steampowered.com/app/1677280",
+   "subject": "game_company_of_heroes_3",
+   "tags": [
+    "jogo",
+    "company_of_heroes_3",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_crimson_desert": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 326230,
+   "file": "tela_game_crimson_desert.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_crimson_desert",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "29408dfca27a989b112cbfa06604c368be5866a9",
+   "source_key": "https://store.steampowered.com/app/3321460",
+   "source_url": "https://store.steampowered.com/app/3321460",
+   "subject": "game_crimson_desert",
+   "tags": [
+    "jogo",
+    "crimson_desert",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_cs2": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 247991,
+   "file": "tela_game_cs2.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_cs2",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "a53536961e0bf9bd58103b200a2fce5e044aa52a",
+   "source_key": "https://store.steampowered.com/app/730",
+   "source_url": "https://store.steampowered.com/app/730",
+   "subject": "game_cs2",
+   "tags": [
+    "jogo",
+    "cs2",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_cyberpunk": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 222935,
+   "file": "tela_game_cyberpunk.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_cyberpunk",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "c977fdb725cf5773d0db8868d3f196b91ea2e52e",
+   "source_key": "https://store.steampowered.com/app/1091500",
+   "source_url": "https://store.steampowered.com/app/1091500",
+   "subject": "game_cyberpunk",
+   "tags": [
+    "jogo",
+    "cyberpunk",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_forza_horizon_6": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 250836,
+   "file": "tela_game_forza_horizon_6.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_forza_horizon_6",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "88ca616d9ca0ed5adb66b48b10cf9f5862aa88d9",
+   "source_key": "https://store.steampowered.com/app/2483190",
+   "source_url": "https://store.steampowered.com/app/2483190",
+   "subject": "game_forza_horizon_6",
+   "tags": [
+    "jogo",
+    "forza_horizon_6",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_horizon_zero_dawn": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 615556,
+   "file": "tela_game_horizon_zero_dawn.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_horizon_zero_dawn",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "48c11ded9abb9290fd3bd798690d56029bdbd975",
+   "source_key": "https://store.steampowered.com/app/2561580",
+   "source_url": "https://store.steampowered.com/app/2561580",
+   "subject": "game_horizon_zero_dawn",
+   "tags": [
+    "jogo",
+    "horizon_zero_dawn",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_indiana_jones": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 493948,
+   "file": "tela_game_indiana_jones.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_indiana_jones",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "a40fc801e3ac029af52942c86250d840ddb29da7",
+   "source_key": "https://store.steampowered.com/app/2677660",
+   "source_url": "https://store.steampowered.com/app/2677660",
+   "subject": "game_indiana_jones",
+   "tags": [
+    "jogo",
+    "indiana_jones",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_rdr2": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 370310,
+   "file": "tela_game_rdr2.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_rdr2",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "a106513258ac42ca8b5940db1aaaf7a83fce00bf",
+   "source_key": "https://store.steampowered.com/app/1174180",
+   "source_url": "https://store.steampowered.com/app/1174180",
+   "subject": "game_rdr2",
+   "tags": [
+    "jogo",
+    "rdr2",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_re_requiem": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 254398,
+   "file": "tela_game_re_requiem.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_re_requiem",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "6914f08e04442c07058e177e028e93680e0bdbde",
+   "source_key": "https://store.steampowered.com/app/3764200",
+   "source_url": "https://store.steampowered.com/app/3764200",
+   "subject": "game_re_requiem",
+   "tags": [
+    "jogo",
+    "re_requiem",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_red_dead_2": {
+   "artist": "Rhain",
+   "aspect": 0.667,
+   "aspect_class": "tall",
+   "bytes": 6048198,
+   "file": "tela_game_red_dead_2.png",
+   "height": 2576,
+   "kind": "tela",
+   "license": "CC BY-SA 4.0",
+   "name": "tela_game_red_dead_2",
+   "nonfree": false,
+   "quality": "low",
+   "sha1": "2c3b8aeecd9fe34e17807c7eadc2d33533408fd6",
+   "source_key": "en.wikipedia.org:File:Red Dead Redemption 2 bus advertisement – Brisbane, Queensland.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Red_Dead_Redemption_2_bus_advertisement_%E2%80%93_Brisbane,_Queensland.png",
+   "subject": "game_red_dead_2",
+   "tags": [
+    "jogo"
+   ],
+   "width": 1717
+  },
+  "tela_game_titanfall_2": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 417429,
+   "file": "tela_game_titanfall_2.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_titanfall_2",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "da20bd13d9c5c80155c06d5b21a7fdca296dbeb7",
+   "source_key": "https://store.steampowered.com/app/1237970",
+   "source_url": "https://store.steampowered.com/app/1237970",
+   "subject": "game_titanfall_2",
+   "tags": [
+    "jogo",
+    "titanfall_2",
+    "steam"
+   ],
+   "width": 1920
+  },
+  "tela_game_witcher_3": {
+   "artist": "Steam",
+   "aspect": 3.097,
+   "aspect_class": "wide",
+   "bytes": 385684,
+   "file": "tela_game_witcher_3.jpg",
+   "height": 620,
+   "kind": "tela",
+   "license": "arte oficial (uso editorial)",
+   "name": "tela_game_witcher_3",
+   "nonfree": true,
+   "quality": "ok",
+   "sha1": "e70bcbae2488cc13cd5fdcb0fd91ea8401c4709d",
+   "source_key": "https://store.steampowered.com/app/292030",
+   "source_url": "https://store.steampowered.com/app/292030",
+   "subject": "game_witcher_3",
+   "tags": [
+    "jogo",
+    "witcher_3",
+    "steam"
+   ],
+   "width": 1920
   },
   "tela_garuda_linux": {
    "artist": "Garuda Linux Team",
@@ -95552,6 +97869,28 @@
    ],
    "width": 800
   },
+  "tela_mesa_3d": {
+   "artist": "Software: KDE, Mesa developers, and Linux kernel developers Screenshot: VulcanSphere",
+   "aspect": 1.386,
+   "aspect_class": "wide",
+   "bytes": 26467,
+   "file": "tela_mesa_3d.png",
+   "height": 603,
+   "kind": "tela",
+   "license": "MIT",
+   "name": "tela_mesa_3d",
+   "nonfree": false,
+   "sha1": "8d522a00481c25da74ae2310bf67f7d67809c471",
+   "source_key": "en.wikipedia.org:File:Glxinfo with glxgears screenshot.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Glxinfo_with_glxgears_screenshot.png",
+   "subject": "mesa_3d",
+   "tags": [
+    "driver",
+    "graficos",
+    "linux"
+   ],
+   "width": 836
+  },
   "tela_meta": {
    "artist": "InvadingInvader",
    "aspect": 1.85,
@@ -99457,6 +101796,27 @@
     "distro"
    ],
    "width": 1920
+  },
+  "tela_nobara": {
+   "artist": "Nobara Project",
+   "aspect": 1.333,
+   "aspect_class": "wide",
+   "bytes": 315414,
+   "file": "tela_nobara.png",
+   "height": 768,
+   "kind": "tela",
+   "license": "GPL",
+   "name": "tela_nobara",
+   "nonfree": false,
+   "sha1": "e311661c316219115d7580a257273f51dc2767e5",
+   "source_key": "commons.wikimedia.org:File:Desktop Nobara.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Desktop_Nobara.png",
+   "subject": "nobara",
+   "tags": [
+    "linux",
+    "jogos"
+   ],
+   "width": 1024
   },
   "tela_nokia": {
    "artist": "Stalbaum",
@@ -106419,6 +108779,94 @@
     "linguagem"
    ],
    "width": 1448
+  },
+  "tela_ryzen": {
+   "artist": "PantheraLeo1359531",
+   "aspect": 1.06,
+   "aspect_class": "square",
+   "bytes": 7244594,
+   "file": "tela_ryzen.png",
+   "height": 1207,
+   "kind": "tela",
+   "license": "CC BY 4.0",
+   "name": "tela_ryzen",
+   "nonfree": false,
+   "sha1": "5bcf0c2a11f81482865f9a61b0f0600f5c0dd551",
+   "source_key": "commons.wikimedia.org:File:AMD Ryzen Threadripper 7970X 20240406 HOF1692 RAW-Export 000111.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Ryzen_Threadripper_7970X_20240406_HOF1692_RAW-Export_000111.png",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
+   ],
+   "width": 1280
+  },
+  "tela_ryzen_2": {
+   "artist": "PantheraLeo1359531",
+   "aspect": 1.36,
+   "aspect_class": "wide",
+   "bytes": 5615595,
+   "file": "tela_ryzen_2.png",
+   "height": 941,
+   "kind": "tela",
+   "license": "CC BY 4.0",
+   "name": "tela_ryzen_2",
+   "nonfree": false,
+   "sha1": "7f866b55c4a6beffbe2d20df69c4d4494b577cc8",
+   "source_key": "commons.wikimedia.org:File:AMD Ryzen Threadripper 7970X 20240406 HOF1718 RAW-Export 000117cens.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Ryzen_Threadripper_7970X_20240406_HOF1718_RAW-Export_000117cens.png",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
+   ],
+   "width": 1280
+  },
+  "tela_ryzen_3": {
+   "artist": "PantheraLeo1359531",
+   "aspect": 0.995,
+   "aspect_class": "square",
+   "bytes": 8257946,
+   "file": "tela_ryzen_3.png",
+   "height": 1286,
+   "kind": "tela",
+   "license": "CC BY 4.0",
+   "name": "tela_ryzen_3",
+   "nonfree": false,
+   "sha1": "14ea5a0d4798ac0ed3d6e3dbb10a809b7b0ed040",
+   "source_key": "commons.wikimedia.org:File:AMD Ryzen Threadripper 7970X 20240406 HOF1767 RAW-Export 000128.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Ryzen_Threadripper_7970X_20240406_HOF1767_RAW-Export_000128.png",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
+   ],
+   "width": 1280
+  },
+  "tela_ryzen_4": {
+   "artist": "PantheraLeo1359531",
+   "aspect": 1.66,
+   "aspect_class": "wide",
+   "bytes": 1757976,
+   "file": "tela_ryzen_4.png",
+   "height": 771,
+   "kind": "tela",
+   "license": "CC BY 4.0",
+   "name": "tela_ryzen_4",
+   "nonfree": false,
+   "sha1": "4707bd11cf4a027740661a3312e23ffcadee9188",
+   "source_key": "commons.wikimedia.org:File:AMD Ryzen Threadripper 7970X 20240406 HOF1758 RAW-Export 000126.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:AMD_Ryzen_Threadripper_7970X_20240406_HOF1758_RAW-Export_000126.png",
+   "subject": "ryzen",
+   "tags": [
+    "cpu",
+    "amd",
+    "processador"
+   ],
+   "width": 1280
   },
   "tela_safari_2": {
    "artist": "Wikipedia home page: Wikimedia Foundation Safari: Apple Inc.",
@@ -114960,6 +117408,90 @@
    ],
    "width": 1920
   },
+  "tela_vulkan": {
+   "artist": "CMD.exe by Microsoft Corp., Real-ESRGAN-ncnn-vulkan by xinntao (Xintao Wang)",
+   "aspect": 2.5,
+   "aspect_class": "ultrawide",
+   "bytes": 102726,
+   "file": "tela_vulkan.png",
+   "height": 512,
+   "kind": "tela",
+   "license": "BSD",
+   "name": "tela_vulkan",
+   "nonfree": false,
+   "sha1": "a01a7fcc82fb31ad7b94612e8bfd6cc10d6d3221",
+   "source_key": "commons.wikimedia.org:File:Real-ESRGAN-ncnn-vulkan 001.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Real-ESRGAN-ncnn-vulkan_001.png",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 1280
+  },
+  "tela_vulkan_2": {
+   "artist": "Software: Arun Sivaraman Screenshot: VulcanSphere",
+   "aspect": 1.302,
+   "aspect_class": "wide",
+   "bytes": 133969,
+   "file": "tela_vulkan_2.png",
+   "height": 1060,
+   "kind": "tela",
+   "license": "GPLv3",
+   "name": "tela_vulkan_2",
+   "nonfree": false,
+   "sha1": "e4f774120fea3e17bdc834bed87c0250d667350b",
+   "source_key": "commons.wikimedia.org:File:GPU-VIEWER Vulkan screenshot.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:GPU-VIEWER_Vulkan_screenshot.png",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 1380
+  },
+  "tela_vulkan_3": {
+   "artist": "Software: KDE, Khronos Group, and LunarG Screenshot: VulcanSphere",
+   "aspect": 1.468,
+   "aspect_class": "wide",
+   "bytes": 104885,
+   "file": "tela_vulkan_3.png",
+   "height": 630,
+   "kind": "tela",
+   "license": "Apache License 2.0",
+   "name": "tela_vulkan_3",
+   "nonfree": false,
+   "sha1": "968017b6b4db47d328a684236a5a77bf90c0b1b0",
+   "source_key": "en.wikipedia.org:File:Vulkaninfo with vkcube screenshot.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Vulkaninfo_with_vkcube_screenshot.png",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 925
+  },
+  "tela_vulkan_4": {
+   "artist": "Software: Khronos Group Screenshot: VulcanSphere",
+   "aspect": 0.815,
+   "aspect_class": "tall",
+   "bytes": 96691,
+   "file": "tela_vulkan_4.png",
+   "height": 713,
+   "kind": "tela",
+   "license": "Public domain",
+   "name": "tela_vulkan_4",
+   "nonfree": false,
+   "sha1": "ecf843274591de42d70a6ec132a79654b1ce0cd3",
+   "source_key": "commons.wikimedia.org:File:Vulkaninfo screenshot.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Vulkaninfo_screenshot.png",
+   "subject": "vulkan",
+   "tags": [
+    "api",
+    "graficos"
+   ],
+   "width": 581
+  },
   "tela_vxworks": {
    "artist": "Wind River",
    "aspect": 0.856,
@@ -122395,6 +124927,10 @@
    "done": "2026-10-16",
    "images": 4
   },
+  "bazzite": {
+   "done": "2026-11-03",
+   "images": 6
+  },
   "be_inc": {
    "done": "2026-10-16",
    "images": 8
@@ -122490,6 +125026,10 @@
   "c_language": {
    "done": "2026-10-16",
    "images": 7
+  },
+  "cachyos": {
+   "done": "2026-11-03",
+   "images": 5
   },
   "calculator": {
    "done": "2026-10-16",
@@ -122655,6 +125195,10 @@
    "done": "2026-10-16",
    "images": 9
   },
+  "distrowatch": {
+   "done": "2026-11-03",
+   "images": 1
+  },
   "docker": {
    "done": "2026-10-16",
    "images": 7
@@ -122791,9 +125335,57 @@
    "done": "2026-10-16",
    "images": 10
   },
+  "game_007_first_light": {
+   "done": "2026-11-03",
+   "images": 2
+  },
+  "game_ac_black_flag": {
+   "done": "2026-11-03",
+   "images": 1
+  },
+  "game_alan_wake_2": {
+   "done": "2026-11-03",
+   "images": 0
+  },
   "game_boy": {
    "done": "2026-10-16",
    "images": 11
+  },
+  "game_control_resonant": {
+   "done": "2026-11-03",
+   "images": 0
+  },
+  "game_counter_strike_2": {
+   "done": "2026-11-03",
+   "images": 0
+  },
+  "game_crimson_desert": {
+   "done": "2026-11-03",
+   "images": 0
+  },
+  "game_cyberpunk_2077": {
+   "done": "2026-11-03",
+   "images": 3
+  },
+  "game_forza_horizon_6": {
+   "done": "2026-11-03",
+   "images": 1
+  },
+  "game_indiana_jones_great_circle": {
+   "done": "2026-11-03",
+   "images": 2
+  },
+  "game_red_dead_2": {
+   "done": "2026-11-03",
+   "images": 3
+  },
+  "game_resident_evil_requiem": {
+   "done": "2026-11-03",
+   "images": 3
+  },
+  "game_witcher_3": {
+   "done": "2026-11-03",
+   "images": 3
   },
   "garuda_linux": {
    "done": "2026-10-16",
@@ -122806,6 +125398,10 @@
   "gcc": {
    "done": "2026-10-16",
    "images": 6
+  },
+  "geforce_rtx_3060": {
+   "done": "2026-11-03",
+   "images": 1
   },
   "gentoo": {
    "done": "2026-10-16",
@@ -123228,7 +125824,7 @@
    "images": 2
   },
   "linux_kernel": {
-   "done": "2026-10-16",
+   "done": "2026-11-03",
    "images": 13
   },
   "linux_mint": {
@@ -123397,6 +125993,10 @@
   },
   "menuetos": {
    "done": "2026-10-16",
+   "images": 2
+  },
+  "mesa_3d": {
+   "done": "2026-11-03",
    "images": 2
   },
   "meta": {
@@ -123574,6 +126174,10 @@
   "nixos": {
    "done": "2026-10-16",
    "images": 19
+  },
+  "nobara": {
+   "done": "2026-11-03",
+   "images": 2
   },
   "nodejs": {
    "done": "2026-10-16",
@@ -123763,6 +126367,10 @@
    "done": "2026-10-16",
    "images": 5
   },
+  "phoronix": {
+   "done": "2026-11-03",
+   "images": 1
+  },
   "photoshop": {
    "done": "2026-10-16",
    "images": 7
@@ -123827,6 +126435,10 @@
    "done": "2026-10-16",
    "images": 9
   },
+  "protondb": {
+   "done": "2026-11-03",
+   "images": 0
+  },
   "punch_card": {
    "done": "2026-10-16",
    "images": 6
@@ -123871,6 +126483,14 @@
    "done": "2026-10-16",
    "images": 5
   },
+  "radeon_rx_580": {
+   "done": "2026-11-03",
+   "images": 1
+  },
+  "radeon_rx_6600": {
+   "done": "2026-11-03",
+   "images": 1
+  },
   "ram": {
    "done": "2026-10-16",
    "images": 5
@@ -123886,6 +126506,10 @@
   "raspberry_pi_os": {
    "done": "2026-10-16",
    "images": 5
+  },
+  "razer_blade": {
+   "done": "2026-11-03",
+   "images": 1
   },
   "react": {
    "done": "2026-10-16",
@@ -123946,6 +126570,10 @@
   "rust": {
    "done": "2026-10-16",
    "images": 8
+  },
+  "ryzen": {
+   "done": "2026-11-03",
+   "images": 9
   },
   "safari": {
    "done": "2026-10-16",
@@ -124064,8 +126692,8 @@
    "images": 6
   },
   "steam_deck": {
-   "done": "2026-10-16",
-   "images": 14
+   "done": "2026-11-03",
+   "images": 15
   },
   "steam_linux": {
    "done": "2026-10-16",
@@ -124350,6 +126978,10 @@
   "vscode_ui": {
    "done": "2026-10-16",
    "images": 1
+  },
+  "vulkan": {
+   "done": "2026-11-03",
+   "images": 9
   },
   "vxworks": {
    "done": "2026-10-16",
