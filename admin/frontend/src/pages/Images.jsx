@@ -23,7 +23,7 @@ function Library({user}) {
   const confirm = useConfirm();
   const [sp, setSp] = useSearchParams();
   const canEdit = user.role !== 'viewer';
-  const f = {q: sp.get('q') || '', kind: sp.get('kind') || '', quality: sp.get('quality') || '', nonfree: sp.get('nonfree') || '', public: sp.get('public') || '', subject: sp.get('subject') || '', license: sp.get('license') || '', missing: sp.get('missing') || '', sort: sp.get('sort') || 'name', order: sp.get('order') || 'asc', page: +(sp.get('page') || 1), size: +(sp.get('size') || 60)};
+  const f = {q: sp.get('q') || '', kind: sp.get('kind') || '', quality: sp.get('quality') || '', nonfree: sp.get('nonfree') || '', public: sp.get('public') || '', subject: sp.get('subject') || '', license: sp.get('license') || '', missing: sp.get('missing') || '', desc: sp.get('desc') || '', sort: sp.get('sort') || 'name', order: sp.get('order') || 'asc', page: +(sp.get('page') || 1), size: +(sp.get('size') || 60)};
   const set = (patch) => {
     const n = new URLSearchParams(sp);
     Object.entries(patch).forEach(([k, v]) => (v === '' || v === null || v === undefined ? n.delete(k) : n.set(k, v)));
@@ -82,6 +82,7 @@ function Library({user}) {
           <input type="search" placeholder="Buscar nome, assunto, tag, licença, autor…" style={{minWidth: 280}} value={qText} onChange={(e) => setQText(e.target.value)} />
           <select value={f.kind} onChange={(e) => set({kind: e.target.value})}><option value="">Todos os tipos</option>{Object.entries(KIND).map(([k, [l]]) => <option key={k} value={k}>{l}s{facets.data ? ` (${facets.data.kinds[k] || 0})` : ''}</option>)}</select>
           <select value={f.quality} onChange={(e) => set({quality: e.target.value})}><option value="">Qualidade</option><option value="ok">ok</option><option value="check">check</option><option value="low">low (descartadas)</option></select>
+          <select value={f.desc} onChange={(e) => set({desc: e.target.value})}><option value="">Descrição</option><option value="none">sem descrição</option><option value="auto">automática</option><option value="visual">visual (revisada)</option><option value="manual">manual</option></select>
           <select value={f.nonfree} onChange={(e) => set({nonfree: e.target.value})}><option value="">Licença livre/nonfree</option><option value="0">Só livres</option><option value="1">Só uso justo</option></select>
           <select value={f.public} onChange={(e) => set({public: e.target.value})}><option value="">GitHub: todas</option><option value="1">Vão para o GitHub</option><option value="0">Ficam fora do GitHub</option></select>
           <input list="subjects-dl" placeholder="Assunto" style={{width: 150}} value={f.subject} onChange={(e) => set({subject: e.target.value})} />
@@ -128,7 +129,7 @@ function Library({user}) {
                   {i.quality !== 'ok' && <Badge kind={QUAL[i.quality.split(':')[0]] || 'gray'}>{i.quality.split(':')[0]}</Badge>}
                 </div>
                 <div className="pic"><img loading="lazy" src={thumbUrl(i.name, 260)} alt={i.name} onError={(e) => (e.currentTarget.style.opacity = 0.2)} /></div>
-                <div className="meta"><div className="nm">{i.name}</div><div className="muted">{i.width}×{i.height} · {fmtBytes(i.bytes)}</div></div>
+                <div className="meta"><div className="nm">{i.name}</div><div className="muted">{i.width}×{i.height} · {fmtBytes(i.bytes)}</div><div className="muted small" title={i.description} style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{i.description}</div></div>
               </div>
             ))}
           </div>
@@ -140,7 +141,7 @@ function Library({user}) {
                 <tr key={i.name} className={sel.has(i.name) ? 'sel' : ''} style={{cursor: 'pointer'}} onClick={() => setOpen(i.name)}>
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(i.name)} onChange={() => toggle(i.name)} /></td>
                   <td><div style={{width: 52, height: 38, background: 'var(--checker)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><img src={thumbUrl(i.name, 100)} style={{maxWidth: '100%', maxHeight: '100%'}} alt="" loading="lazy" /></div></td>
-                  <td className="mono">{i.name}</td>
+                  <td className="mono">{i.name}<div className="muted small" style={{maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit'}} title={i.description}>{i.description}</div></td>
                   <td><Badge kind={KIND[i.kind]?.[1]}>{KIND[i.kind]?.[0] || i.kind}</Badge></td>
                   <td>{i.subject}</td>
                   <td><Badge kind={QUAL[(i.quality || 'ok').split(':')[0]] || 'gray'}>{i.quality}</Badge></td>
@@ -272,7 +273,7 @@ function ImageDetail({name, user, onClose, onChanged, onNav}) {
   useEffect(() => {
     if (d.data) {
       const e = d.data.entry;
-      setM({kind: e.kind, subject: e.subject || '', license: e.license || '', tags: (e.tags || []).join(', '), nonfree: !!e.nonfree, quality: (e.quality || 'ok').split(':')[0], source_url: e.source_url || '', artist: e.artist || ''});
+      setM({kind: e.kind, subject: e.subject || '', license: e.license || '', tags: (e.tags || []).join(', '), nonfree: !!e.nonfree, quality: (e.quality || 'ok').split(':')[0], source_url: e.source_url || '', artist: e.artist || '', description: e.description || ''});
     }
   }, [d.data]);
   useEffect(() => {
@@ -325,6 +326,7 @@ function ImageDetail({name, user, onClose, onChanged, onNav}) {
         <div className="col">
           {canEdit ? (
             <>
+              <label className="f">Descrição (o que a imagem mostra){e.description_by && <span className="muted small"> · {e.description_by}</span>}<textarea rows={4} value={m.description} onChange={(x) => setM({...m, description: x.target.value})} placeholder="Ex.: Foto de um homem de barba e jaqueta escura (Guillaume Gallet), em evento sobre IA" /></label>
               <MetaFields m={m} setM={setM} facets={null} />
               <div className="row">
                 <label className="f" style={{flex: 1}}>Qualidade<select value={m.quality} onChange={(x) => setM({...m, quality: x.target.value})}><option value="ok">ok</option><option value="check">check (conferir)</option><option value="low">low (descartar)</option></select></label>
@@ -333,7 +335,7 @@ function ImageDetail({name, user, onClose, onChanged, onNav}) {
               <label className="f">Fonte (URL)<input value={m.source_url} onChange={(x) => setM({...m, source_url: x.target.value})} /></label>
             </>
           ) : (
-            <div className="kv"><div>Assunto</div><div>{e.subject}</div><div>Licença</div><div>{e.license}</div><div>Qualidade</div><div>{e.quality}</div></div>
+            <div className="kv"><div>Descrição</div><div>{e.description}</div><div>Assunto</div><div>{e.subject}</div><div>Licença</div><div>{e.license}</div><div>Qualidade</div><div>{e.quality}</div></div>
           )}
           <div className="kv small">
             <div>sha1</div><div className="mono" style={{wordBreak: 'break-all'}}>{e.sha1}</div>

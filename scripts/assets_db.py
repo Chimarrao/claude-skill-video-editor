@@ -26,7 +26,7 @@ os.makedirs(os.path.dirname(DB), exist_ok=True)
 
 
 IMG_DIR = os.path.join(ROOT, "database", "images")  # arquivos das imagens (fora do banco); o publish.sh copia as públicas para database/public_images/
-NEW_COLUMNS = dict(file="TEXT", subject="TEXT", kind="TEXT", tags="TEXT", license="TEXT", source_url="TEXT", aspect="REAL", nonfree="INTEGER", quality="TEXT")
+NEW_COLUMNS = dict(file="TEXT", subject="TEXT", kind="TEXT", tags="TEXT", license="TEXT", source_url="TEXT", aspect="REAL", nonfree="INTEGER", quality="TEXT", description="TEXT", description_by="TEXT")
 CATALOG = os.path.join(ROOT, "database", "image_catalog.json")
 KIND_CATEGORY = dict(logo="logo", tela="screen", foto="photo", obj="object")
 
@@ -133,20 +133,20 @@ def sync(folders):
                 continue  # gerados automaticamente pelo plan.py
             m = meta.get(name)
             extra = (
-                (m["subject"], m["kind"], " ".join(m.get("tags", [])), m.get("license", ""), m.get("source_url", ""), m.get("aspect"), int(bool(m.get("nonfree"))), m.get("quality", "ok"))
+                (m["subject"], m["kind"], " ".join(m.get("tags", [])), m.get("license", ""), m.get("source_url", ""), m.get("aspect"), int(bool(m.get("nonfree"))), m.get("quality", "ok"), m.get("description"), m.get("description_by"))
                 if m
-                else (None, None, None, None, None, None, None, None)
+                else (None,) * 10
             )
             if conn.execute("SELECT 1 FROM assets WHERE name=?", (name,)).fetchone():
                 if m:
-                    conn.execute("UPDATE assets SET subject=?, kind=?, tags=?, license=?, source_url=?, aspect=?, nonfree=?, quality=? WHERE name=?", extra + (name,))
+                    conn.execute("UPDATE assets SET subject=?, kind=?, tags=?, license=?, source_url=?, aspect=?, nonfree=?, quality=?, description=?, description_by=? WHERE name=?", extra + (name,))
                 continue
             w, h = dimensions(file_path, ext)
             data = compact_for_db(file_path, ext)
             os.makedirs(IMG_DIR, exist_ok=True)
             open(os.path.join(IMG_DIR, f"{name}.{ext}"), "wb").write(data)  # a imagem fica FORA do banco; o banco guarda a referência
             conn.execute(
-                "INSERT INTO assets(name, ext, mime, bytes, width, height, category, origin, added, file, subject, kind, tags, license, source_url, aspect, nonfree, quality) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO assets(name, ext, mime, bytes, width, height, category, origin, added, file, subject, kind, tags, license, source_url, aspect, nonfree, quality, description, description_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     name,
                     ext,
