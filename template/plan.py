@@ -319,7 +319,7 @@ def Gallery(items, title="", at=None):
     for it in items:
         if len(it[1]) > 28:
             raise SystemExit(f"Gallery: legenda '{it[1]}' > 28 caracteres")
-        out.append(dict(img=it[0], caption=it[1], asp=round(aspect(it[0]), 3), color=(it[2] if len(it) > 2 else None)))
+        out.append(dict(img=it[0], caption=it[1], asp=round(aspect(it[0]), 3), color=(it[2] if len(it) > 2 else None), contain=str(it[0]).startswith("logo_")))
     return dict(slot="center", kind="gallery", at=at, props=dict(title=title, items=out))
 
 

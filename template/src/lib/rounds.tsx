@@ -72,6 +72,12 @@ function plateSquare(logo: string | null | undefined, asp = 1, size = 190) {
   );
 }
 
+/** Imagem "contain": cabe inteira na caixa w×h (logos). */
+function contain(src: string, asp: number, w: number, h: number) {
+  const byW = asp >= w / h;
+  return byW ? <Img src={src} width={w} /> : <Img src={src} height={h} />;
+}
+
 /** Imagem "cover" dentro de uma caixa w×h (preenche e corta o excesso, sem distorcer): a caixa deve ter `clip`. */
 function cover(src: string, asp: number, w: number, h: number) {
   const byH = asp >= w / h; // imagem mais larga que a caixa → ajusta pela altura
@@ -343,6 +349,7 @@ export interface GalleryItem {
   caption: string;
   asp?: number; // largura/altura da imagem
   color?: string;
+  contain?: boolean; // logo/ícone: ajusta DENTRO de uma placa branca (sem cortar); foto/tela: preenche (cover)
 }
 /**
  * Galeria de imagens (capas de jogos, telas de sistemas, logos): 2–5 cartões do MESMO tamanho (altura fixa 520, largura pela proporção da maior),
@@ -352,7 +359,7 @@ export function gallery(items: GalleryItem[], title = ''): Piece {
   const n = items.length;
   const H = n <= 3 ? 560 : 500;
   const wide = items.every(i => (i.asp ?? 1) >= 1.2);
-  const CW = wide ? Math.min(560, Math.floor(1500 / n)) : Math.min(360, Math.floor(1500 / n));
+  const CW = wide ? Math.min(640, Math.floor(1700 / n)) : Math.min(380, Math.floor(1600 / n));
   const IH = wide ? Math.round(CW * 0.58) : H - 110;
   const cards = items.map(() => createRef<Rect>());
   const no = (
@@ -361,7 +368,7 @@ export function gallery(items: GalleryItem[], title = ''): Piece {
       <Rect layout direction="row" gap={32} alignItems="start">
         {items.map((it, k) => (
           <Rect ref={cards[k]} layout direction="column" alignItems="center" gap={16} width={CW} paddingBottom={20} radius={28} fill={PANEL} stroke={it.color ?? EDGE} lineWidth={5} clip opacity={0} {...SHADOW}>
-            <Rect width={CW} height={IH} clip alignItems="center" justifyContent="center">{it.img ? cover(it.img, it.asp ?? 1, CW, IH) : null}</Rect>
+            <Rect width={CW} height={IH} clip alignItems="center" justifyContent="center" fill={it.contain ? '#ffffff' : undefined}>{it.img ? (it.contain ? contain(it.img, it.asp ?? 1, CW - 60, IH - 50) : cover(it.img, it.asp ?? 1, CW, IH)) : null}</Rect>
             {txt(it.caption, 36, it.color ?? WHITE, 800, {textWrap: true, width: CW - 30, textAlign: 'center'})}
           </Rect>
         ))}
