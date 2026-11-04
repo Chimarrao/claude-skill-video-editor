@@ -57,6 +57,7 @@ Depois, no Claude Code, peça: *"crie as animações e o projeto do CapCut para 
 | `scripts/` | transcrição, B-roll, CapCut, testes, banco (`assets_db.py`), requisitos (`check_install.sh`), publicação (`publish.sh`) |
 | `examples/` | modelos de `plan_data.py` e código das 14 variações de lista |
 | `assets/` | logos e fundos de preenchimento (o de 20 min **não** vai para o repositório) |
+| `admin/` | painel local (Electron + React + FastAPI, porta 9123): administra imagens, assuntos, banco, skills, projetos, tarefas e Git — ver `admin/README.md` |
 | `database/` | `assets.publico.db` (SQLite só com referências) + `public_images/` (arquivos das logos/miniaturas públicas) e `image_catalog.json` (fonte, licença e proporção de cada imagem colhida) |
 | `library/` | **ignorada pelo git**: imagens colhidas (recriáveis com `scripts/images/harvest_images.py`) |
 | `references/` | aprendizados de edições reais |

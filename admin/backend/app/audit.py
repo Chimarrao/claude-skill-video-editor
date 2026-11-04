@@ -1,0 +1,33 @@
+"""Auditoria: toda ação que altera algo (login, editar, excluir, publicar…) vira uma linha em data/audit.jsonl."""
+
+import json
+import threading
+import time
+
+from . import config
+
+FILE = config.DATA / "audit.jsonl"
+_lock = threading.Lock()
+
+
+def log(user: str, action: str, target: str = "", detail: str = "") -> None:
+    row = dict(ts=time.strftime("%Y-%m-%d %H:%M:%S"), user=user, action=action, target=target, detail=detail[:500])
+    with _lock:
+        with FILE.open("a", encoding="utf8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def tail(n: int = 200, q: str = "") -> list:
+    if not FILE.exists():
+        return []
+    rows = []
+    with FILE.open(encoding="utf8") as f:
+        for line in f:
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            if q and q.lower() not in json.dumps(r, ensure_ascii=False).lower():
+                continue
+            rows.append(r)
+    return rows[-n:][::-1]

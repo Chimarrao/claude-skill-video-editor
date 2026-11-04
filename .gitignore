@@ -17,3 +17,10 @@ private/
 library/
 database/image_catalog.[0-9]*.json
 database/image_catalog.json.tmp
+
+# painel admin: dependências, build e estado local (usuários, auditoria, backups, logs)
+admin/node_modules/
+admin/backend/venv/
+admin/frontend/node_modules/
+admin/frontend/dist/
+admin/data/
