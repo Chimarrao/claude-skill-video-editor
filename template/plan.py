@@ -337,10 +337,17 @@ def Verdict(label, result, color, sub="", logo=None, at=None):
     return dict(slot="center", kind="verdict", at=at, props=dict(label=label, result=result, sub=sub, color=color, logo=logo, asp=round(aspect(logo), 3) if logo else 1))
 
 
+BARS_LABEL_MAX = 11  # caracteres que cabem na coluna de 230 px do barsChart
+
+
 def Bars(title, items, unit="", note="", at=None):
     """Barras horizontais de dados (ex.: RAM em repouso). items = [(rótulo, valor, texto_exibido, cor, logo|None)]; o texto exibido pode ser faixa ("~900 MB – 1 GB")."""
     if not 2 <= len(items) <= 5:
         raise SystemExit("Bars: 2 a 5 barras")
+    # coluna de rótulo = 230 px em fonte 38/800 (barsChart): rótulo longo vaza pela borda esquerda do quadro
+    long_labels = [l for l, *_ in items if len(l) > BARS_LABEL_MAX]
+    if long_labels:
+        raise SystemExit(f"Bars '{title}': rótulo(s) com mais de {BARS_LABEL_MAX} caracteres vazam da coluna: {long_labels} — encurte (ex.: 'Mint rec.') e deixe o detalhe no valor/nota")
     return dict(
         slot="center",
         kind="bars",
