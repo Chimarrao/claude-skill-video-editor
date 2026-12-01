@@ -607,30 +607,44 @@ export function profileRow(profiles: ProfileData[]): Piece {
 
 /** Placar final: um cartão por round com o resultado (sem somar pontos). */
 export function scoreStrip(results: RoundResult[], word = 'ROUND'): Piece {
+  // > 5 rounds: duas fileiras (de cima com ceil(n/2)); numa fileira só os cartões ficavam com ~160 px e os nomes eram cortados
   const n = results.length;
-  const w = Math.min(560, (1700 - 34 * (n - 1)) / n);
+  const rows = n > 5 ? 2 : 1;
+  const cols = Math.ceil(n / rows);
+  const gap = rows > 1 ? 30 : 34;
+  const w = Math.min(560, (rows > 1 ? 1600 : 1700 - 0) / cols - (gap * (cols - 1)) / cols);
+  const big = rows === 1;
+  const pad = big ? 36 : 24;
+  const inner = w - 2 * pad;
+  const fs = big ? [36, 50, 54] : [26, 34, 44];
   const cards = results.map(() => createRef<Rect>());
+  const card = (r: RoundResult, k: number) => (
+    <Rect
+      ref={cards[k]}
+      layout
+      direction="column"
+      alignItems="center"
+      gap={big ? 16 : 12}
+      width={w}
+      padding={pad}
+      radius={big ? 34 : 28}
+      fill={PANEL}
+      stroke={r.color}
+      lineWidth={big ? 7 : 6}
+      {...SHADOW}
+    >
+      {txt(`${word} ${k + 1}`, fs[0], 'rgba(255,255,255,0.7)', 800, {letterSpacing: big ? 8 : 5})}
+      {txt(r.label, fs[1], WHITE, 900, {textWrap: true, width: inner, textAlign: 'center'})}
+      <Rect layout width={inner} height={6} radius={3} fill={r.color} />
+      {txt(r.result, fs[2], r.color, 900, {textWrap: true, width: inner, textAlign: 'center'})}
+    </Rect>
+  );
+  const rowsIdx = Array.from({length: rows}, (_, i) => results.map((_, k) => k).slice(i * cols, (i + 1) * cols));
   const no = (
-    <Rect layout direction="row" gap={34} alignItems="stretch">
-      {results.map((r, k) => (
-        <Rect
-          ref={cards[k]}
-          layout
-          direction="column"
-          alignItems="center"
-          gap={16}
-          width={w}
-          padding={36}
-          radius={34}
-          fill={PANEL}
-          stroke={r.color}
-          lineWidth={7}
-          {...SHADOW}
-        >
-          {txt(`${word} ${k + 1}`, 36, 'rgba(255,255,255,0.7)', 800, {letterSpacing: 8})}
-          {txt(r.label, 50, WHITE, 900, {textWrap: true, width: w - 72, textAlign: 'center'})}
-          <Rect layout width={w - 72} height={6} radius={3} fill={r.color} />
-          {txt(r.result, 54, r.color, 900, {textWrap: true, width: w - 72, textAlign: 'center'})}
+    <Rect layout direction="column" gap={gap} alignItems="center">
+      {rowsIdx.map(ks => (
+        <Rect layout direction="row" gap={gap} alignItems="stretch">
+          {ks.map(k => card(results[k], k))}
         </Rect>
       ))}
     </Rect>
