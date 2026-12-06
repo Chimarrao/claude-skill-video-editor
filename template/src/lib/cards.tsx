@@ -38,6 +38,8 @@ export interface Piece {
   ambient?(): ThreadGenerator;
   /** Peças que sabem trocar de estado sem sair/entrar (ex.: duelo trocando o foco A→B): o motor chama isto no lugar de exit()+enter(). */
   kind?: string;
+  /** Identidade do conteúdo (ex.: imagem da página web): o motor só faz transição suave se a chave for a mesma. */
+  key?: string;
   setFocus?(focus: string): ThreadGenerator;
   enter(): ThreadGenerator;
   exit(): ThreadGenerator;
