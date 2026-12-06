@@ -279,6 +279,66 @@ def Screenshot(img, caption, width=900, at=None):
     return dict(slot="dir", kind="screen", at=at, props=dict(img=img, caption=caption, width=width))
 
 
+def bring_page(ref):
+    """'asset:pagina.png' (captura de scripts/web/capture_page.mjs, com o .json ao lado) -> src/images/pagina_<slug>.<ext> SEM reduzir
+    (a página é longa: reduzir estragaria o texto). Devolve (nome, largura_px, altura_px, info_do_json)."""
+    file = ref[6:]
+    for folder in ("../Assets", "../assets", "Assets", "assets", "../Assets/paginas"):
+        src = os.path.join(folder, file)
+        if os.path.exists(src):
+            break
+    else:
+        raise SystemExit(f"página '{file}' nao esta em ../Assets/ (rode scripts/web/capture_page.mjs)")
+    meta_f = os.path.splitext(src)[0] + ".json"
+    if not os.path.exists(meta_f):
+        raise SystemExit(f"falta {meta_f}: a captura precisa do .json (largura CSS, url, marcas)")
+    info = json.load(open(meta_f))
+    slug = re.sub(r"[^a-z0-9]+", "_", os.path.splitext(os.path.basename(file))[0].lower()).strip("_")[:40]
+    ext = os.path.splitext(file)[1].lower().lstrip(".")
+    ext = "jpg" if ext in ("jpg", "jpeg") else "png"
+    name = f"pagina_{slug}"
+    dst = f"src/images/{name}.{ext}"
+    im = Image.open(src)
+    if not os.path.exists(dst):
+        import shutil
+
+        shutil.copy(src, dst)
+    return name, im.size[0], im.size[1], info
+
+
+def WebPage(img, url=None, y=0, mark=None, at=None, width=1400):
+    """Janela de NAVEGADOR com a captura real de uma página (GitHub, matéria, wiki), rolando sob um cursor que arrasta a página.
+    img = 'asset:arquivo.png' gerado por `node scripts/web/capture_page.mjs <url> Assets/arquivo.png --find "texto1|texto2"` (o .json fica ao lado).
+    y = rolagem (px CSS da captura) OU texto achado em --find (rola até ele). mark = (x, y, w, h) em px CSS OU texto de --find: destaque amarelo.
+    Várias WebPage seguidas com a MESMA imagem NÃO saem/entram: a janela rola até o novo y (uma por trecho da fala, cada uma com seu `at`).
+    width <= 1440 (borda direita < 1680: zona do avatar). Substitui o Screenshot de páginas web."""
+    if width > 1440:
+        raise SystemExit("WebPage: width <= 1440 (a janela invadiria a zona do avatar)")
+    name, iw, ih, info = bring_page(img)
+    marks = info.get("marks") or {}
+
+    def resolve(v, what):
+        if isinstance(v, str):
+            if not marks.get(v):
+                raise SystemExit(f"WebPage '{img}': texto '{v}' ({what}) não está no .json (use --find '{v}' ao capturar)")
+            return marks[v]
+        return v
+
+    m = resolve(mark, "mark") if mark is not None else None
+    if isinstance(m, (tuple, list)):
+        m = dict(x=m[0], y=m[1], w=m[2], h=m[3])
+    if isinstance(y, str):
+        y = max(0, resolve(y, "y")["y"] - 220)
+    if m and m["y"] > info["css_height"]:
+        raise SystemExit(f"WebPage '{img}': mark fora da captura (y={m['y']} > {info['css_height']})")
+    return dict(
+        slot="center",
+        kind="webpage",
+        at=at,
+        props=dict(img=name, url=url or info.get("final_url") or info["url"], iw=iw, ih=ih, cssW=info["css_width"], y=int(y), mark=m, width=width),
+    )
+
+
 # ---------- Webdoc com ROUNDS (comparativo A × B, estilo ringue/versus) ----------
 COR_A, COR_B = "#ff7b3a", "#3fa3ff"  # lado A quente, lado B frio (troque por lado com Side(..., color=))
 

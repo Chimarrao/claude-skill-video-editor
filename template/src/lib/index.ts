@@ -17,3 +17,4 @@ export * from './graphPiece';
 export * from './shortList';
 export * from './menuTerminal';
 export * from './rounds';
+export * from './webPage';

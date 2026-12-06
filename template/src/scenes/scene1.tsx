@@ -45,6 +45,7 @@ import {
   profileCard,
   profileRow,
   scoreStrip,
+  webPage,
 } from '../lib';
 import scenes from './scenes.json';
 import codes from './codes.json';
@@ -112,7 +113,8 @@ interface PieceJson {
     | 'bars'
     | 'profile'
     | 'profiles'
-    | 'scorestrip';
+    | 'scorestrip'
+    | 'webpage';
   props: any;
   beat: string;
 }
@@ -326,6 +328,8 @@ function build(p: PieceJson): {piece: Piece; reveal?: () => any} {
       return {piece: profileRow(a.profiles.map((p: any) => ({...p, logo: img(p.logo)})))};
     case 'scorestrip':
       return {piece: scoreStrip(a.results, a.word ?? 'ROUND')};
+    case 'webpage':
+      return {piece: webPage({...a, img: IMG[a.img]})};
     default:
       throw new Error('peca desconhecida ' + p.kind);
   }
@@ -441,6 +445,12 @@ function* composite(view: View2D, c: Scene): ThreadGenerator {
     // duelo seguido de duelo (troca de foco A→B→veredito): transição SUAVE no mesmo cartão, sem sair e entrar de novo
     if (ant && q.p.kind === 'duel' && ant.kind === 'duel' && ant.setFocus) {
       yield* ant.setFocus((q.p.props.focus as string) ?? 'both');
+      (q.piece.no.parent() as Node).remove();
+      continue;
+    }
+    // página web seguida de página web da MESMA imagem: a janela rola (cursor arrastando) em vez de sair e entrar
+    if (ant && q.p.kind === 'webpage' && ant.kind === 'webpage' && ant.key && ant.key === q.piece.key && ant.setFocus) {
+      yield* ant.setFocus(JSON.stringify({y: q.p.props.y, mark: q.p.props.mark ?? null}));
       (q.piece.no.parent() as Node).remove();
       continue;
     }
