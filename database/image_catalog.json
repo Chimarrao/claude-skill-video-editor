@@ -2727,6 +2727,24 @@
    ],
    "width": 1280
   },
+  "foto_apple_park": {
+   "artist": "IPhone01",
+   "aspect": 1.498,
+   "aspect_class": "wide",
+   "bytes": 1993640,
+   "file": "foto_apple_park.jpg",
+   "height": 1709,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_apple_park",
+   "nonfree": false,
+   "sha1": "fa5a47afe2b81f1f372308a3f84be33423b8a693",
+   "source_key": "commons.wikimedia.org:File:Apple Park.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Apple_Park.jpg",
+   "subject": "apple_park",
+   "tags": [],
+   "width": 2560
+  },
   "foto_apple_pippin": {
    "artist": "Evan-Amos",
    "aspect": 1.818,
@@ -7610,6 +7628,42 @@
     "c"
    ],
    "width": 1195
+  },
+  "foto_dgx_spark": {
+   "artist": "Daniel Lu ( User:dllu )",
+   "aspect": 1.62,
+   "aspect_class": "wide",
+   "bytes": 228840,
+   "file": "foto_dgx_spark.jpg",
+   "height": 790,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_dgx_spark",
+   "nonfree": false,
+   "sha1": "a387359503474386fbb64fa959174645c80025a5",
+   "source_key": "commons.wikimedia.org:File:Nvidia DGX Spark oblique view dllu.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Nvidia_DGX_Spark_oblique_view_dllu.jpg",
+   "subject": "dgx_spark",
+   "tags": [],
+   "width": 1280
+  },
+  "foto_dgx_spark_2": {
+   "artist": "Daniel Lu ( User:dllu )",
+   "aspect": 1.778,
+   "aspect_class": "wide",
+   "bytes": 171972,
+   "file": "foto_dgx_spark_2.jpg",
+   "height": 720,
+   "kind": "foto",
+   "license": "CC BY-SA 4.0",
+   "name": "foto_dgx_spark_2",
+   "nonfree": false,
+   "sha1": "22d1df287242b148c56cf8b7883b46df647a7c82",
+   "source_key": "commons.wikimedia.org:File:Nvidia DGX Spark rear ports dllu.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Nvidia_DGX_Spark_rear_ports_dllu.jpg",
+   "subject": "dgx_spark",
+   "tags": [],
+   "width": 1280
   },
   "foto_discord": {
    "artist": "Gage Skidmore from Peoria, AZ, United States of America",
@@ -16604,6 +16658,24 @@
    ],
    "width": 1280
   },
+  "foto_mac_mini_m4": {
+   "artist": "Seasider53",
+   "aspect": 1.19,
+   "aspect_class": "wide",
+   "bytes": 687781,
+   "file": "foto_mac_mini_m4.jpg",
+   "height": 1785,
+   "kind": "foto",
+   "license": "CC BY 4.0",
+   "name": "foto_mac_mini_m4",
+   "nonfree": false,
+   "sha1": "32372c0d75680b80f76d762e3449fc5c0ddd0574",
+   "source_key": "commons.wikimedia.org:File:Mac mini 2024 M4.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Mac_mini_2024_M4.jpg",
+   "subject": "mac_mini_m4",
+   "tags": [],
+   "width": 2125
+  },
   "foto_mac_os_x": {
    "artist": "cogdogblog",
    "aspect": 1.333,
@@ -19906,6 +19978,24 @@
     "cubo"
    ],
    "width": 2048
+  },
+  "foto_next_cube": {
+   "artist": "Rama & Musée Bolo",
+   "aspect": 1.501,
+   "aspect_class": "wide",
+   "bytes": 92324,
+   "file": "foto_next_cube.jpg",
+   "height": 853,
+   "kind": "foto",
+   "license": "CC BY-SA 2.0 fr",
+   "name": "foto_next_cube",
+   "nonfree": false,
+   "sha1": "b9e0c51d9e3f49ca13d9b494e11d5c20d6657a64",
+   "source_key": "commons.wikimedia.org:File:NEXT Cube-IMG 7154.jpg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:NEXT_Cube-IMG_7154.jpg",
+   "subject": "next_cube",
+   "tags": [],
+   "width": 1280
   },
   "foto_next_inc": {
    "artist": "Rama & Musée Bolo",
@@ -57160,6 +57250,24 @@
    ],
    "width": 1280
   },
+  "logo_macos_7": {
+   "artist": "Original: Apple Inc.",
+   "aspect": 1.0,
+   "aspect_class": "square",
+   "bytes": 77784,
+   "file": "logo_macos_7.png",
+   "height": 1280,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_macos_7",
+   "nonfree": false,
+   "sha1": "6a233ece7bf18026461bd4ebe3483dbfd29008f8",
+   "source_key": "commons.wikimedia.org:File:MacOS logo.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:MacOS_logo.svg",
+   "subject": "macos",
+   "tags": [],
+   "width": 1280
+  },
   "logo_macos_big_sur_2": {
    "artist": "Original: Apple Vectorization: Premeditated",
    "aspect": 7.033,
@@ -57183,6 +57291,24 @@
     "apple",
     "macos"
    ],
+   "width": 1280
+  },
+  "logo_macos_golden_gate": {
+   "artist": "Apple Inc.",
+   "aspect": 12.075,
+   "aspect_class": "ultrawide",
+   "bytes": 15439,
+   "file": "logo_macos_golden_gate.png",
+   "height": 106,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_macos_golden_gate",
+   "nonfree": false,
+   "sha1": "4bb18ce22b1617f39ded97b495e1e8e857acc902",
+   "source_key": "commons.wikimedia.org:File:MacOS Golden Gate Logo 2026.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:MacOS_Golden_Gate_Logo_2026.svg",
+   "subject": "macos_golden_gate",
+   "tags": [],
    "width": 1280
   },
   "logo_macos_monterey": {
@@ -57974,12 +58100,16 @@
    "aspect": 1.0,
    "aspect_class": "square",
    "bytes": 71132,
+   "description": "Logo do MEPIS: arco branco com montanhas sobre quadrado azul-marinho de cantos arredondados.",
+   "description_by": "visual",
    "file": "logo_mepis.png",
    "height": 1280,
    "kind": "logo",
    "license": "CC BY-SA 3.0",
    "name": "logo_mepis",
    "nonfree": false,
+   "quality": "ok",
+   "rank": 1,
    "sha1": "fed92ca9e9c3841c4056fb2c1fc2a3dac433b865",
    "source_key": "commons.wikimedia.org:File:MEPIS logo.svg",
    "source_url": "https://commons.wikimedia.org/wiki/File:MEPIS_logo.svg",
@@ -57989,11 +58119,7 @@
     "linux",
     "debian"
    ],
-   "width": 1280,
-   "quality": "ok",
-   "rank": 1,
-   "description": "Logo do MEPIS: arco branco com montanhas sobre quadrado azul-marinho de cantos arredondados.",
-   "description_by": "visual"
+   "width": 1280
   },
   "logo_mesa_3d": {
    "artist": "ScotXW",
@@ -72053,6 +72179,7 @@
    "name": "logo_si_discord",
    "nonfree": false,
    "quality": "ok",
+   "rank": 1,
    "sha1": "ab662cfef72406975cffc1b171fc4fd6d434a9c6",
    "source_key": "simpleicons.org:discord",
    "source_url": "https://simpleicons.org/?q=discord",
@@ -72062,8 +72189,7 @@
     "marca",
     "discord"
    ],
-   "width": 512,
-   "rank": 1
+   "width": 512
   },
   "logo_si_django": {
    "artist": "Simple Icons",
@@ -75790,6 +75916,29 @@
    ],
    "width": 512
   },
+  "logo_si_safari": {
+   "artist": "Simple Icons",
+   "aspect": 1.0,
+   "aspect_class": "square",
+   "bytes": 60786,
+   "file": "logo_si_safari.png",
+   "height": 512,
+   "kind": "logo",
+   "license": "CC0 (Simple Icons)",
+   "name": "logo_si_safari",
+   "nonfree": false,
+   "quality": "ok",
+   "sha1": "9ba41c2196236c8a09279befa5bcdbd01e02ac87",
+   "source_key": "simpleicons.org:safari",
+   "source_url": "https://simpleicons.org/?q=safari",
+   "subject": "si_safari",
+   "tags": [
+    "logo",
+    "marca",
+    "safari"
+   ],
+   "width": 512
+  },
   "logo_si_samsung": {
    "artist": "Simple Icons",
    "aspect": 1.0,
@@ -75979,6 +76128,7 @@
    "name": "logo_si_spotify",
    "nonfree": false,
    "quality": "ok",
+   "rank": 1,
    "sha1": "8d71701474c8f8fb5bf694666edcffe3da44783f",
    "source_key": "simpleicons.org:spotify",
    "source_url": "https://simpleicons.org/?q=spotify",
@@ -75988,8 +76138,7 @@
     "marca",
     "spotify"
    ],
-   "width": 512,
-   "rank": 1
+   "width": 512
   },
   "logo_si_spring": {
    "artist": "Simple Icons",
@@ -76388,6 +76537,29 @@
     "logo",
     "marca",
     "terraform"
+   ],
+   "width": 512
+  },
+  "logo_si_theregister": {
+   "artist": "Simple Icons",
+   "aspect": 1.0,
+   "aspect_class": "square",
+   "bytes": 23457,
+   "file": "logo_si_theregister.png",
+   "height": 512,
+   "kind": "logo",
+   "license": "CC0 (Simple Icons)",
+   "name": "logo_si_theregister",
+   "nonfree": false,
+   "quality": "ok",
+   "sha1": "de10dd5cc8e2c9c473b356c4b6634d9390825539",
+   "source_key": "simpleicons.org:theregister",
+   "source_url": "https://simpleicons.org/?q=theregister",
+   "subject": "si_theregister",
+   "tags": [
+    "logo",
+    "marca",
+    "theregister"
    ],
    "width": 512
   },
@@ -78897,6 +79069,32 @@
    ],
    "width": 1280
   },
+  "logo_steam_2": {
+   "artist": "Simple Icons",
+   "aspect": 1.0,
+   "aspect_class": "square",
+   "bytes": 35057,
+   "description": "Ícone do Steam colorido (marca branca em círculo azul-marinho → azul), recolorido a partir do Simple Icons.",
+   "description_by": "visual",
+   "file": "logo_steam_2.png",
+   "height": 512,
+   "kind": "logo",
+   "license": "CC0 (Simple Icons)",
+   "name": "logo_steam_2",
+   "nonfree": false,
+   "quality": "ok",
+   "rank": 1,
+   "sha1": "7bb55d1628084bfb16be592f88a03e9f61561de9",
+   "source_key": "derivado:logo_si_steam",
+   "source_url": "https://simpleicons.org/?q=steam",
+   "subject": "si_steam",
+   "tags": [
+    "logo",
+    "marca",
+    "steam"
+   ],
+   "width": 512
+  },
   "logo_steam_deck": {
    "artist": "Valve Corporation",
    "aspect": 1.0,
@@ -81062,6 +81260,24 @@
    ],
    "width": 1280
   },
+  "logo_the_open_group": {
+   "artist": "™/® The Open Group",
+   "aspect": 4.076,
+   "aspect_class": "ultrawide",
+   "bytes": 44596,
+   "file": "logo_the_open_group.png",
+   "height": 314,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_the_open_group",
+   "nonfree": false,
+   "sha1": "198e93d0706425fcd6f858f9a1d571638c7800bf",
+   "source_key": "commons.wikimedia.org:File:The Open Group logo.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:The_Open_Group_logo.svg",
+   "subject": "the_open_group",
+   "tags": [],
+   "width": 1280
+  },
   "logo_thinkpad": {
    "artist": "IBM",
    "aspect": 1.499,
@@ -82823,6 +83039,24 @@
    "tags": [
     "unix"
    ],
+   "width": 1280
+  },
+  "logo_unix_7": {
+   "artist": "Robin Nicholas, Patricia Saunders, The Open Group",
+   "aspect": 2.438,
+   "aspect_class": "ultrawide",
+   "bytes": 56141,
+   "file": "logo_unix_7.png",
+   "height": 525,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_unix_7",
+   "nonfree": false,
+   "sha1": "a6844ddf962e87de2cdec61b33ca40c62dbc8c15",
+   "source_key": "commons.wikimedia.org:File:UNIX logo.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:UNIX_logo.svg",
+   "subject": "unix",
+   "tags": [],
    "width": 1280
   },
   "logo_unraid": {
@@ -173390,32 +173624,6 @@
     "historico"
    ],
    "width": 1740
-  },
-  "logo_steam_2": {
-   "artist": "Simple Icons",
-   "aspect": 1.0,
-   "aspect_class": "square",
-   "bytes": 35057,
-   "description": "Ícone do Steam colorido (marca branca em círculo azul-marinho → azul), recolorido a partir do Simple Icons.",
-   "description_by": "visual",
-   "file": "logo_steam_2.png",
-   "height": 512,
-   "kind": "logo",
-   "license": "CC0 (Simple Icons)",
-   "name": "logo_steam_2",
-   "nonfree": false,
-   "quality": "ok",
-   "sha1": "7bb55d1628084bfb16be592f88a03e9f61561de9",
-   "source_key": "derivado:logo_si_steam",
-   "source_url": "https://simpleicons.org/?q=steam",
-   "subject": "si_steam",
-   "tags": [
-    "logo",
-    "marca",
-    "steam"
-   ],
-   "width": 512,
-   "rank": 1
   }
  },
  "subjects": {
@@ -173670,6 +173878,10 @@
   "apple_newton": {
    "done": "2026-10-16",
    "images": 0
+  },
+  "apple_park": {
+   "done": "2026-12-06",
+   "images": 1
   },
   "apple_pippin": {
    "done": "2026-10-16",
@@ -174186,6 +174398,10 @@
   "deno": {
    "done": "2026-11-04",
    "images": 3
+  },
+  "dgx_spark": {
+   "done": "2026-12-06",
+   "images": 2
   },
   "diablo_iv": {
    "done": "2026-11-04",
@@ -175231,6 +175447,10 @@
    "done": "2026-10-16",
    "images": 9
   },
+  "mac_mini_m4": {
+   "done": "2026-12-06",
+   "images": 1
+  },
   "mac_os_8": {
    "done": "2026-10-16",
    "images": 5
@@ -175285,11 +175505,15 @@
   },
   "macos": {
    "done": "2026-10-16",
-   "images": 20
+   "images": 21
   },
   "macos_big_sur": {
    "done": "2026-10-16",
    "images": 4
+  },
+  "macos_golden_gate": {
+   "done": "2026-12-06",
+   "images": 1
   },
   "macos_monterey": {
    "done": "2026-10-16",
@@ -175598,6 +175822,10 @@
   "next_computer": {
    "done": "2026-10-16",
    "images": 3
+  },
+  "next_cube": {
+   "done": "2026-12-06",
+   "images": 1
   },
   "next_inc": {
    "done": "2026-10-16",
@@ -176663,6 +176891,10 @@
    "done": "2026-10-16",
    "images": 7
   },
+  "the_open_group": {
+   "done": "2026-12-06",
+   "images": 1
+  },
   "thinkpad": {
    "done": "2026-10-16",
    "images": 11
@@ -176809,7 +177041,7 @@
   },
   "unix": {
    "done": "2026-10-16",
-   "images": 10
+   "images": 11
   },
   "unraid": {
    "done": "2026-11-03",

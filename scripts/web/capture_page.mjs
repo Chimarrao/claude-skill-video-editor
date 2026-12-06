@@ -48,6 +48,10 @@ try {
       const cs = getComputedStyle(e);
       if (cs.position === 'fixed' || cs.position === 'sticky') e.remove();
     });
+    // anúncios óbvios (iframes de ad, adsbygoogle, slots "advert"): a captura mostra a matéria, não a propaganda
+    document
+      .querySelectorAll('iframe[src*="doubleclick"],iframe[src*="googlesyndication"],ins.adsbygoogle,[id^="google_ads"],[id*="ad-slot" i],[class*="advert" i],[class*="ad-slot" i],[data-ad],[aria-label="Advertisement" i]')
+      .forEach(e => e.remove());
     document.querySelectorAll('*').forEach(e => {
       const cs = getComputedStyle(e);
       if (cs.position === 'fixed' || cs.position === 'sticky') e.style.position = 'absolute';
