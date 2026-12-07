@@ -29,8 +29,12 @@ for win, clips in S.CLIPS.items():
         problems.append(f"janela '{win}' não existe no plano")
         continue
     a, b, kind = plan[win]
-    t = max(0.0, math.ceil(a * 100) / 100 - EXTEND)  # começa 0,3 s antes (cobre a saída da cena anterior)
-    end = b + EXTEND  # termina na entrada da próxima cena
+    # janelas de B-roll VIZINHAS (só o vão de transição entre elas): divide o vão ao meio para os clipes não se sobreporem
+    _others = [(x0, x1) for w2, (x0, x1, k2) in plan.items() if w2 != win and k2 == "broll"]
+    _left = min([EXTEND] + [(a - x1) / 2 for x0, x1 in _others if 0 < a - x1 <= 2 * EXTEND + 0.05])
+    _right = min([EXTEND] + [(x0 - b) / 2 for x0, x1 in _others if 0 < x0 - b <= 2 * EXTEND + 0.05])
+    t = max(0.0, math.ceil(a * 100) / 100 - _left)  # começa até 0,3 s antes (cobre a saída da cena anterior)
+    end = b + _right  # termina na entrada da próxima cena
     for k, c in enumerate(clips):
         f = S.FILES[c[0]]
         i0 = c[1]
