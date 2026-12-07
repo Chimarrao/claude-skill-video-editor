@@ -428,49 +428,52 @@ def build(spec, backup=True, force=False):
             sg["track_render_index"] = i_t
             sg["render_index"] = i_t
     if overlay:
-        d_ov, w, h = probe(overlay)
-        copy_media(overlay, media_dir / overlay.name)
-        mat = deepcopy(omat_t)
-        mid = uid()
-        mat.update(
-            {
-                "id": mid,
-                "duration": us(d_ov),
-                "path": f"{PH}/media/{overlay.name}",
-                "material_name": overlay.name,
-                "width": w,
-                "height": h,
-                "has_audio": False,
-                "type": "video",
-            }
-        )
-        mats["videos"].append(mat)
-        # overlay RECORTADO nas janelas sem B-roll (spec["overlay_segments"], gerado por spec_from_plan.py); sem a chave: 1 segmento contínuo
+        # overlay em UMA ou VÁRIAS partes (spec["overlay_parts"] = [{"file","start","duration"}], contíguas): várias partes evitam concatenar GBs
+        # quando o disco é lento (VM); cada janela do overlay é dividida nas fronteiras das partes.
+        parts = spec.get("overlay_parts") or []
+        if not parts:
+            d_ov, w, h = probe(overlay)
+            parts = [{"file": str(overlay), "start": 0.0, "duration": d_ov}]
+        ov_files = []
+        for part in parts:
+            pf = Path(part["file"])
+            d_p, w, h = probe(pf)
+            copy_media(pf, media_dir / pf.name)
+            mat = deepcopy(omat_t)
+            mid = uid()
+            mat.update({"id": mid, "duration": us(d_p), "path": f"{PH}/media/{pf.name}", "material_name": pf.name,
+                        "width": w, "height": h, "has_audio": False, "type": "video"})
+            mats["videos"].append(mat)
+            ov_files.append((mid, float(part["start"]), float(part["start"]) + float(part["duration"])))
+        d_ov = ov_files[-1][2]
         overlay_windows = spec.get("overlay_segments") or [[0, min(d_ov, voice_dur_us / 1e6)]]
         ov_segs = []
         for s0, s1 in overlay_windows:
-            f0, f1 = to_frames(s0), min(to_frames(s1), to_frames(d_ov), total_f)
-            if f1 - f0 < 1:
-                continue
-            refs = clone_extras(oseg_t.get("extra_material_refs"), old_mats, mats, speed=1.0)
-            seg = deepcopy(oseg_t)
-            seg["clip"] = deepcopy(seg.get("clip") or {})
-            seg["clip"]["scale"] = {"x": 1.0, "y": 1.0}
-            seg.update(
-                {
-                    "id": uid(),
-                    "material_id": mid,
-                    "extra_material_refs": refs,
-                    "source_timerange": {"start": frames_to_us(f0), "duration": frames_to_us(f1 - f0)},
-                    "target_timerange": {"start": frames_to_us(f0), "duration": frames_to_us(f1 - f0)},
-                    "render_timerange": {"start": 0, "duration": 0},
-                    "volume": 0.0,
-                    "speed": 1.0,
-                    "track_render_index": 2,
-                    "render_index": 2,
-                }
-            )
-            ov_segs.append(seg)
+            for mid, ps, pe in ov_files:
+                a0, a1 = max(s0, ps), min(s1, pe)
+                f0, f1 = to_frames(a0), min(to_frames(a1), total_f)
+                if f1 - f0 < 1:
+                    continue
+                fp = to_frames(ps)
+                refs = clone_extras(oseg_t.get("extra_material_refs"), old_mats, mats, speed=1.0)
+                seg = deepcopy(oseg_t)
+                seg["clip"] = deepcopy(seg.get("clip") or {})
+                seg["clip"]["scale"] = {"x": 1.0, "y": 1.0}
+                seg.update(
+                    {
+                        "id": uid(),
+                        "material_id": mid,
+                        "extra_material_refs": refs,
+                        "source_timerange": {"start": frames_to_us(f0 - fp), "duration": frames_to_us(f1 - f0)},
+                        "target_timerange": {"start": frames_to_us(f0), "duration": frames_to_us(f1 - f0)},
+                        "render_timerange": {"start": 0, "duration": 0},
+                        "volume": 0.0,
+                        "speed": 1.0,
+                        "track_render_index": 2,
+                        "render_index": 2,
+                    }
+                )
+                ov_segs.append(seg)
         tracks.append({**deepcopy(v_tracks[1]), "id": uid(), "name": "overlay", "segments": ov_segs})
     tracks.append({**deepcopy(a_track), "id": uid(), "name": "narration", "segments": [aseg]})
 
@@ -486,6 +489,25 @@ def build(spec, backup=True, force=False):
                 "[capcut] AVISO: spec pede 'marca' mas o pacote privado não existe (rode extract_brand_pack.py); projeto sem marca"
             )
         else:
+            custom = None
+            if brand_spec.get("custom_promo"):
+                cp = brand_spec["custom_promo"]
+                cv, cw, ch = Path(cp["video"]), None, None
+                cd, cw, ch = probe(cv)
+                copy_media(cv, media_dir / cv.name)
+                p_us = us(cd)
+                vseg = new_video_seg(cv, cv.name, cd, cw, ch, 0, p_us, us(brand_spec["promo_t"]), p_us, 1.0, cv.name)
+                ca = Path(cp["audio"])
+                copy_media(ca, media_dir / ca.name)
+                a_us = us(audio_duration(ca))
+                amat = deepcopy(amat_t)
+                amid = uid()
+                amat.update({"id": amid, "duration": a_us, "path": f"{PH}/media/{ca.name}", "name": ca.name, "type": "extract_music"})
+                mats["audios"].append(amat)
+                aseg2 = deepcopy(aseg_t)
+                aseg2.update({"id": uid(), "material_id": amid, "extra_material_refs": clone_extras(aseg_t.get("extra_material_refs"), old_mats, mats),
+                              "source_timerange": {"start": 0, "duration": min(a_us, p_us)}, "volume": 1.0})
+                custom = {"dur_us": p_us, "video_seg": vseg, "audio_seg": aseg2}
             tracks, brand_total = brand.apply(
                 brand_pack,
                 tracks,
@@ -496,6 +518,7 @@ def build(spec, backup=True, force=False):
                 us(brand_spec["promo_t"]),
                 us(brand_spec.get("promo_resume", brand_spec["promo_t"])),
                 us(brand_spec.get("final_before_end", 6.9)),
+                custom_promo=custom,
             )
             print(
                 f"[capcut] marca aplicada: propaganda em {brand_spec['promo_t']:.1f}s (tudo depois desloca), "

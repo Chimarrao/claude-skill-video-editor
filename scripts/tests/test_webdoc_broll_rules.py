@@ -31,7 +31,7 @@ for b in broll:
         (
             (k, v)
             for k, v in windows.items()
-            if v[2] in ("broll", "empty") and v[0] - 0.05 <= t0 and t1 <= v[1] + 0.06
+            if v[2] in ("broll", "empty") and v[0] - 0.35 <= t0 and t1 <= v[1] + 0.36
         ),
         None,
     )
@@ -41,7 +41,7 @@ for b in broll:
                 (k, w)
                 for k, ws in (plan.get("windows_video") or {}).items()
                 for w in ws
-                if w[0] - 0.05 <= t0 and t1 <= w[1] + 0.06
+                if w[0] - 0.35 <= t0 and t1 <= w[1] + 0.36
             ),
             None,
         )

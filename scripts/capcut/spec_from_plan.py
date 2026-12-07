@@ -12,6 +12,9 @@ ap.add_argument("--overlay", default=None)
 ap.add_argument("--cover", default=None)
 ap.add_argument("--output", default="capcut_spec.json")
 ap.add_argument("--filler", default=None)
+ap.add_argument("--overlay-parts", nargs="*", default=None, help="partes contíguas do overlay (em ordem); evita concatenar GBs. Início de cada uma = soma das durações")
+ap.add_argument("--custom-promo-video", default=None, help="vídeo (mudo) que entra NO LUGAR da propaganda da marca (ex.: anúncio do curso)")
+ap.add_argument("--custom-promo-audio", default=None, help="áudio do anúncio próprio")
 ap.add_argument("--no-branding", action="store_true", help="não injeta música/avatar/propaganda/vinheta final")
 a = ap.parse_args()
 sys.path.insert(0, os.getcwd())
@@ -125,6 +128,13 @@ if alternatives:
         for x in alternatives
     ]
     open("ALTERNATIVES_BROLL.md", "w").write("\n".join(lines) + "\n")
+if a.overlay_parts:
+    _parts, _t = [], 0.0
+    for _f in a.overlay_parts:
+        _d = file_duration(_f)
+        _parts.append(dict(file=os.path.abspath(_f), start=round(_t, 4), duration=round(_d, 4)))
+        _t += _d
+    spec["overlay_parts"] = _parts
 if a.filler:
     spec["filler"] = os.path.abspath(a.filler)
 # Marca (música, avatar, propaganda, vinheta final): ligada quando o plano define PROMO_AFTER e o pacote privado existe
@@ -136,5 +146,7 @@ if os.path.exists("plan.json"):
             promo_resume=_pj.get("promo_resume", _pj["promo_t"]),
             final_before_end=_pj.get("final_before_end", 6.9),
         )
+if a.custom_promo_video and a.custom_promo_audio and spec.get("brand"):
+    spec["brand"]["custom_promo"] = dict(video=os.path.abspath(a.custom_promo_video), audio=os.path.abspath(a.custom_promo_audio))
 json.dump(spec, open(a.output, "w"), ensure_ascii=False, indent=1)
 print(f"{len(spec['clips'])} clipes -> {a.output}")
