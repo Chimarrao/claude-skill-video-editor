@@ -41825,6 +41825,42 @@
    ],
    "width": 180
   },
+  "logo_darling": {
+   "artist": "Darling -Projekt.",
+   "aspect": 0.947,
+   "aspect_class": "square",
+   "bytes": 46043,
+   "file": "logo_darling.png",
+   "height": 450,
+   "kind": "logo",
+   "license": "CC BY-SA 3.0 de",
+   "name": "logo_darling",
+   "nonfree": false,
+   "sha1": "2ed15a027981398e605a15b55e468bc8f592c6a4",
+   "source_key": "commons.wikimedia.org:File:Darling project logo.png",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Darling_project_logo.png",
+   "subject": "darling",
+   "tags": [],
+   "width": 426
+  },
+  "logo_darling_2": {
+   "artist": "Darling Media, Inc.",
+   "aspect": 3.055,
+   "aspect_class": "ultrawide",
+   "bytes": 18525,
+   "file": "logo_darling_2.png",
+   "height": 419,
+   "kind": "logo",
+   "license": "Public domain",
+   "name": "logo_darling_2",
+   "nonfree": false,
+   "sha1": "9f2d245b69836e315a41f322ff3989c627eae2b7",
+   "source_key": "commons.wikimedia.org:File:Darling logo.svg",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Darling_logo.svg",
+   "subject": "darling",
+   "tags": [],
+   "width": 1280
+  },
   "logo_darwin": {
    "artist": "Guillem , Wereon , Hotmocha (copied from old version 's history) Christoph S. (redrew the image with Inkscape)",
    "aspect": 1.43,
@@ -174354,6 +174390,10 @@
   "cursor_ide": {
    "done": "2026-11-04",
    "images": 0
+  },
+  "darling": {
+   "done": "2026-12-07",
+   "images": 2
   },
   "darwin": {
    "done": "2026-10-16",

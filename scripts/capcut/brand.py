@@ -287,6 +287,7 @@ def apply(
     resume_us=None,
     ending_before_end_us=6_900_000,
     extend_broll=True,
+    custom_promo=None,
 ):
     """Injeta a marca no projeto em montagem.
 
@@ -302,7 +303,7 @@ def apply(
     devolve              (trilhas_novas_na_ordem, duracao_total_us)
     """
     roles = pack["roles"]
-    promo_dur = _duration(roles["promo_video"])
+    promo_dur = custom_promo["dur_us"] if custom_promo else _duration(roles["promo_video"])
     ending_dur = _duration(roles["final"])
     resume_us = promo_time_us if resume_us is None else resume_us
     delta = promo_dur - (
@@ -334,23 +335,34 @@ def apply(
             last_seg["source_timerange"]["duration"] += int(round(extra * (last_seg.get("speed") or 1.0)))
 
     # propaganda: vídeo na trilha de clipes + áudio na da narração (loudness vem nos extras do áudio)
-    promo_video = _clone(roles["promo_video"], mats, promo_time_us, promo_dur)
-    promo_audio = _clone(roles["promo_audio"], mats, promo_time_us, promo_dur)
-    # áudio da propaganda como arquivo COMUM em media/ (o original é cifrado com a chave do projeto de origem → "Formato de mídia incompatível")
-    _mat = next((m for m in mats.get("audios", []) if m["id"] == promo_audio["material_id"]), None)
-    if _mat and "Resources/combination/" in (_mat.get("path") or ""):
-        _enc = pack["folder"] / "Resources" / "combination" / _mat["path"].rsplit("/", 1)[-1]
-        (project / "media").mkdir(parents=True, exist_ok=True)
-        _plain = project / "media" / "promo_audio.m4a"
-        if _enc.exists() and _plain_audio(_enc, _plain):
-            _mat["path"] = "##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##/media/promo_audio.m4a"
-            _mat["type"] = "extract_music"
-            _mat["video_id"] = ""
-            promo_video["volume"] = 0.0  # o som vem só do áudio comum (sem dobrar com o do clipe composto)
-    clips_track["segments"].append(promo_video)
-    clips_track["segments"].sort(key=lambda s: s["target_timerange"]["start"])
-    by_name["narration"]["segments"].append(promo_audio)
-    by_name["narration"]["segments"].sort(key=lambda s: s["target_timerange"]["start"])
+    if custom_promo:  # propaganda própria (ex.: anúncio do curso): segmentos prontos de vídeo comum + áudio comum
+        promo_video, promo_audio = custom_promo["video_seg"], custom_promo["audio_seg"]
+        for _s in (promo_video, promo_audio):
+            _s["target_timerange"] = {"start": promo_time_us, "duration": promo_dur}
+        clips_track["segments"].append(promo_video)
+        clips_track["segments"].sort(key=lambda s: s["target_timerange"]["start"])
+        by_name["narration"]["segments"].append(promo_audio)
+        by_name["narration"]["segments"].sort(key=lambda s: s["target_timerange"]["start"])
+        promo_video = promo_audio = None
+    else:
+        promo_video = _clone(roles["promo_video"], mats, promo_time_us, promo_dur)
+        promo_audio = _clone(roles["promo_audio"], mats, promo_time_us, promo_dur)
+    if promo_video is not None:
+        # áudio da propaganda como arquivo COMUM em media/ (o original é cifrado com a chave do projeto de origem → "Formato de mídia incompatível")
+        _mat = next((m for m in mats.get("audios", []) if m["id"] == promo_audio["material_id"]), None)
+        if _mat and "Resources/combination/" in (_mat.get("path") or ""):
+            _enc = pack["folder"] / "Resources" / "combination" / _mat["path"].rsplit("/", 1)[-1]
+            (project / "media").mkdir(parents=True, exist_ok=True)
+            _plain = project / "media" / "promo_audio.m4a"
+            if _enc.exists() and _plain_audio(_enc, _plain):
+                _mat["path"] = "##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##/media/promo_audio.m4a"
+                _mat["type"] = "extract_music"
+                _mat["video_id"] = ""
+                promo_video["volume"] = 0.0  # o som vem só do áudio comum (sem dobrar com o do clipe composto)
+        clips_track["segments"].append(promo_video)
+        clips_track["segments"].sort(key=lambda s: s["target_timerange"]["start"])
+        by_name["narration"]["segments"].append(promo_audio)
+        by_name["narration"]["segments"].sort(key=lambda s: s["target_timerange"]["start"])
 
     video_template = next(t for t in tracks if t["type"] == "video")
     audio_template = next(t for t in tracks if t["type"] == "audio")

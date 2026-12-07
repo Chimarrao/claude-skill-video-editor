@@ -28,6 +28,7 @@ assert spec.get("brand"), "spec sem 'brand': defina PROMO_AFTER no plan_data.py 
 tmp = Path(tempfile.mkdtemp(prefix="cc_brand_"))
 drafts = tmp / "drafts"
 drafts.mkdir()
+spec["brand"].pop("custom_promo", None)  # este teste cobre a propaganda PADRÃO da marca; o anúncio próprio (custom_promo) é conferido à parte
 spec["name"] = "TESTE marca"
 json.dump(spec, open(tmp / "spec.json", "w"))
 env = dict(os.environ, CAPCUT_DRAFTS_DIR=str(drafts), CAPCUT_TEST="1")

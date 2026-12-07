@@ -32,7 +32,12 @@ r = subprocess.run(
         "--voice",
         voice,
         "--overlay",
-        args.overlay,
+        args.overlay if Path(args.overlay).exists() else (json.load(open("capcut_spec.json")).get("overlay_parts") or [{"file": args.overlay}])[0]["file"],
+        *(
+            ["--overlay-parts", *[p["file"] for p in json.load(open("capcut_spec.json"))["overlay_parts"]]]
+            if not Path(args.overlay).exists() and os.path.exists("capcut_spec.json") and json.load(open("capcut_spec.json")).get("overlay_parts")
+            else []
+        ),
         "--output",
         str(spec),
         "--no-branding",  # a inserção da propaganda desloca o overlay de propósito; isso é coberto por test_capcut_brand.py
@@ -68,8 +73,10 @@ clips, overlay_segs = segments("clips"), segments("overlay")
 total = info["duration"] / 1e6
 if not overlay_segs:
     errors.append("overlay sem segmentos")
+_starts = [p["start"] for p in json.load(open("capcut_spec.json")).get("overlay_parts", [])] if os.path.exists("capcut_spec.json") else []
 for a0, a1, s in overlay_segs:
-    if abs(s["source_timerange"]["start"] / 1e6 - a0) > 0.04:
+    _ps = max([x for x in _starts if x <= a0 + 0.04], default=0.0)  # com overlay_parts a fonte é relativa ao início da parte
+    if abs(s["source_timerange"]["start"] / 1e6 - (a0 - _ps)) > 0.04:
         errors.append(f"overlay {a0:.2f}: source {s['source_timerange']['start']/1e6:.2f} != target")
     for c0, c1, _ in clips:
         overlap = min(a1, c1) - max(a0, c0)
@@ -90,7 +97,13 @@ if total - current > 0.07:
 gaps = [g for g in gaps if g[1] - g[0] > 1.6]  # sobras < 1,5 s entre clipes ficam só com o preenchimento (nada de overlay piscando)
 if gaps:
     errors.append(f"buracos sem overlay nem clipe: {gaps[:5]}")
-for a0, a1, _ in overlay_segs:
+_merged = []  # partes contíguas do overlay (overlay_parts) formam UM bloco visual: mescla antes de checar "piscar"
+for a0, a1, _ in sorted(overlay_segs, key=lambda x: x[0]):
+    if _merged and a0 - _merged[-1][1] < 0.05:
+        _merged[-1] = (_merged[-1][0], max(_merged[-1][1], a1), _)
+    else:
+        _merged.append((a0, a1, _))
+for a0, a1, _ in _merged:
     if a1 - a0 < 1.5 - 0.01:
         errors.append(f"overlay {a0:.2f}-{a1:.2f} dura só {a1-a0:.2f}s: pisca na tela (mínimo 1,5 s)")
 shutil.rmtree(tmp, ignore_errors=True)
