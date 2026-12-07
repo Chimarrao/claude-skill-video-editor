@@ -490,3 +490,7 @@ App Electron + React + Python (FastAPI) para administrar a skill sem terminal: b
 - B-roll estende 0.3 s para trás/frente (EXTEND): `test_webdoc_broll_rules` agora tolera 0.35 s.
 - Páginas web em tela ultrawide: capturas gigantes feitas pelo usuário com extensão; `Screenshot` com `y`/`mark` para rolar até o trecho.
 - Filtro CLIP+OCR precisa de torch: sem ele, conferência visual manual dos clipes.
+- **Subir a % de B-roll depois do overlay renderizado**: trocar `Block(...)` por `BrollWindow("b_<id>", <mesma Phrase>)` SEM rótulo mantém o timing das demais cenas; o overlay já renderizado continua valendo (só é cortado onde há clipe) e não precisa renderizar de novo. Rótulo novo exigiria renderizar só aquele trecho. Rode `plan.py` → `fit_broll.py` → `plan.py`.
+- `fit_broll.py` divide o vão entre janelas de B-roll vizinhas (nada de clipes sobrepostos com EXTEND=0.3).
+- Fontes com rosto/balão de apresentador, nome de pessoa na tela, legendas queimadas em outro idioma ou imagem de câmera filmando monitor (baixa resolução) NÃO entram; slides/gráficos animados de terceiros também não.
+- Rebuild do draft sem recopiar GBs: mova `media/*` do draft para `MEDIA_STAGE` (mesmo FS), aponte `overlay_parts` para lá, rode o build (o helper renomeia em vez de copiar), depois aponte o spec para `media/` do draft.
