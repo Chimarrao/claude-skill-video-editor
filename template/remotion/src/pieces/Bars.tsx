@@ -14,7 +14,7 @@ export const Bars: React.FC<{a: Actor; t: number}> = ({a, t}) => {
       <div style={{fontSize: 52, fontWeight: 900, color: '#fff'}}>{p.title}</div>
       {items.map((it, i) => {
         const ts = a.t0 + 0.4 + i * 0.5;
-        const g = E('power3.out', t, ts, 0.9);
+        const g = E('power2.out', t, ts, 1.5);
         return (
           <div key={i} style={{display: 'flex', alignItems: 'center', gap: 28, opacity: E('power2.out', t, ts - 0.1, 0.3)}}>
             <div style={{width: 250, fontSize: 38, fontWeight: 800, color: '#fff'}}>{it.label}</div>
