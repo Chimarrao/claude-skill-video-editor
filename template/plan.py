@@ -1980,7 +1980,7 @@ if __name__ == "__main__":
     )  # extensão só quando a lista é de ARQUIVOS (MENU_EXTENSIONS=True)
     import subprocess
 
-    subprocess.run(["node", "scripts/tokenize.mjs"], check=True)
+    subprocess.run(["node", "scripts/tokenize.mjs"], check=False)  # só vídeos com código; sem highlight.js instalado não bloqueia o plano
     meta_path = "src/scenes/scene1.meta"
     try:
         seed = json.load(open(meta_path)).get("seed", 1)
