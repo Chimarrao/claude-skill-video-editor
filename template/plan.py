@@ -370,6 +370,16 @@ def FpsChart(title, a, b, games, hw="", avg=None, unit="FPS", at=None):
     return dict(slot="center", kind="fps", at=at, props=dict(title=title, hw=hw, a=a, b=b, games=gl, avg=(dict(a=avg[0], b=avg[1]) if avg else None), unit=unit))
 
 
+def VideoThumb(img, title, channel="", meta="", duration="", heading="", at=None):
+    """Miniatura de VÍDEO citado na fala (cartão estilo YouTube: capa, duração, título, canal, barra de progresso). img = 'asset:arquivo.png' (capa 16:9 da pasta Assets/;
+    baixe com yt-dlp --write-thumbnail) OU nome em src/images. title ≤ 70, channel ≤ 40, heading ≤ 30 (ex.: "Vídeo do canal"). Só fade; entra na fala do título e fica ≥ 4 s."""
+    if img.startswith("asset:"):
+        img = bring_asset(img)
+    if len(title) > 70 or len(channel) > 40 or len(heading) > 30:
+        raise SystemExit("VideoThumb: title ≤ 70, channel ≤ 40, heading ≤ 30 caracteres")
+    return dict(slot="center", kind="videothumb", at=at, props=dict(img=img, title=title, channel=channel, meta=meta, duration=duration, heading=heading, asp=round(aspect(img), 3)))
+
+
 def Gallery(items, title="", at=None):
     """Galeria de 2–5 IMAGENS iguais (capas de jogos, telas, logos) com legenda curta: use no lugar de listas de ícones.
     items = [(imagem, legenda ≤ 28 caracteres[, cor])]; a proporção (largura/altura) é medida do arquivo."""

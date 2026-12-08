@@ -10,6 +10,7 @@ import {Bars} from './pieces/Bars';
 import {Impact} from './pieces/Impact';
 import {ShortList} from './pieces/ShortList';
 import {Broll} from './pieces/Broll';
+import {VideoThumb} from './pieces/VideoThumb';
 
 const Nothing: React.FC<{a: Actor; t: number}> = () => null;
 export function pieceFor(a: Actor): React.FC<{a: Actor; t: number}> {
@@ -34,6 +35,8 @@ export function pieceFor(a: Actor): React.FC<{a: Actor; t: number}> {
       return ShortList;
     case 'broll':
       return Broll;
+    case 'videothumb':
+      return VideoThumb;
     default:
       return Nothing;
   }

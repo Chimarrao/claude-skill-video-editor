@@ -511,3 +511,9 @@ O usuário reprovou o Motion Canvas ("não está profissional"). O overlay agora
 - Janelas de B-roll da mesma fonte não podem se repetir (gate P8); depois de trocar janelas: plan → fit_broll → plan → spec_from_plan → build_draft.
 - Olhar SEMPRE as folhas de quadros dos clipes novos: texto queimado ("20 min later", cartões de título), quadros pretos e imagens sem relação com o assunto contam como erro.
 - Só ~41% do vídeo tem B-roll limpo; chegar a 2/3 exige baixar mais vídeos (propor lista ao usuário antes).
+
+### Rodada 4 — correções de animação (2026-12-08)
+- `Pages`: o selo "≠" só aparece depois dos blocos do lado direito (antes ficava visível desde o início); blocos entram bem mais devagar (0,07 s/0,24 s por bloco) e o painel abre com easing suave (1,2 s). `Bars`: barras sobem em 1,5 s (antes 0,9 s, "subia rápido demais").
+- Nova peça `VideoThumb(img, title, channel, meta, duration, heading)`: miniatura de vídeo citado na fala (cartão estilo YouTube, só fade). Capa: `yt-dlp --skip-download --write-thumbnail --convert-thumbnails png` → `Assets/imagens/`.
+- Reedição de UM trecho já renderizado: mover os `seg_*` que o cobrem para `_old`, `sync.sh`, `render_all.mjs … 100 2 120`, apagar `part_N.*` e rodar o assemble; entregar o `.mov` como arquivo "ajuste parte N" na pasta do vídeo (não mexer no draft aberto no CapCut).
+- Combinado com o usuário: ao ir para um vídeo novo, reler o rascunho do CapCut dele (aprender com os ajustes manuais) antes de montar; sempre commitar a skill (worktree limpa).
