@@ -1,0 +1,19 @@
+{
+  "name": "overlay-remotion",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Motor de overlay (Remotion + GSAP) do webdoc: le plan.json + scenes.json do plan.py e renderiza o overlay ProRes 4444 com alpha.",
+  "dependencies": {
+    "@fontsource/inter": "^5.0.0",
+    "@fontsource/jetbrains-mono": "^5.0.0",
+    "@remotion/bundler": "4.0.250",
+    "@remotion/cli": "4.0.250",
+    "@remotion/renderer": "4.0.250",
+    "gsap": "3.12.5",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.250",
+    "typescript": "5.4.5",
+    "@types/react": "18.3.3"
+  }
+}

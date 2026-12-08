@@ -148,5 +148,7 @@ if os.path.exists("plan.json"):
         )
 if a.custom_promo_video and a.custom_promo_audio and spec.get("brand"):
     spec["brand"]["custom_promo"] = dict(video=os.path.abspath(a.custom_promo_video), audio=os.path.abspath(a.custom_promo_audio))
+# zoom extra por fonte (corta faixas escuras/bordas do clipe): plan_data.CLIP_ZOOM = {"KMX_": 1.12} (trecho do nome do arquivo -> fator)
+spec["clip_zoom"] = getattr(plan_data, "CLIP_ZOOM", {})
 json.dump(spec, open(a.output, "w"), ensure_ascii=False, indent=1)
 print(f"{len(spec['clips'])} clipes -> {a.output}")

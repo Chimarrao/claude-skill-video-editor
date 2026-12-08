@@ -335,6 +335,10 @@ def build(spec, backup=True, force=False):
         tl_us = frames_to_us(f1 - f0)
         src_us = int(round(tl_us * speed))
         seg = new_video_seg(src, src.name, file_dur, w, h, us(i0), src_us, frames_to_us(f0), tl_us, speed, src.name)
+        _z = next((float(v) for k, v in (spec.get("clip_zoom") or {}).items() if k in src.name), 1.0)
+        if _z != 1.0:  # zoom extra do clipe (tira bordas/faixas escuras)
+            _sc = seg["clip"]["scale"]["x"] * _z
+            seg["clip"]["scale"] = {"x": _sc, "y": _sc}
         timeline_clips.append((f0, f1, seg, (c.get("item", ""), src.name, i0, i1, speed, f0 / FPS, (f1 - f0) / FPS)))
     timeline_clips.sort(key=lambda r: r[0])
     for a, b in zip(timeline_clips, timeline_clips[1:]):
