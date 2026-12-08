@@ -17,10 +17,10 @@ export const Overlay: React.FC = () => {
       {vis.map(a => {
         const k = exitFactor(a, t);
         const Piece = pieceFor(a);
-        const graph = a.type === 'graph';
-        const exiting = t > a.tExit;
+        
+        
         return (
-          <div key={a.key} style={{position: 'absolute', inset: 0, opacity: k, transform: !graph && exiting ? `scale(${0.96 + 0.04 * k})` : undefined, transformOrigin: '50% 50%'}}>
+          <div key={a.key} style={{position: 'absolute', inset: 0, opacity: k, }}>
             <Piece a={a} t={t} />
           </div>
         );

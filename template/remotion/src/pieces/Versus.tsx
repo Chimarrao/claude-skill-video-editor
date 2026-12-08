@@ -30,7 +30,7 @@ export const Versus: React.FC<{a: Actor; t: number}> = ({a, t}) => {
   return (
     <div style={{position: 'absolute', left: 960, top: 540, width: 'max-content', transform: 'translate(-50%,-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 30, fontFamily: FONT}}>
       {title ? (
-        <div style={{fontSize: 54, fontWeight: 900, color: '#fff', textShadow: '0 3px 14px rgba(0,0,0,0.75)', opacity: E('power2.out', t, a.t0, 0.35), transform: `translateY(${lerp(14, 0, E('power3.out', t, a.t0, 0.45))}px)`}}>{title}</div>
+        <div style={{fontSize: 54, fontWeight: 900, color: '#fff', textShadow: '0 3px 14px rgba(0,0,0,0.75)', opacity: E('power2.out', t, a.t0, 0.35), transform: `translateY(0px)`}}>{title}</div>
       ) : null}
       <div style={{display: 'flex', alignItems: 'stretch', position: 'relative'}}>
         {cols.map((c, i) => {
@@ -56,7 +56,7 @@ export const Versus: React.FC<{a: Actor; t: number}> = ({a, t}) => {
                 </div>
                 {single ? (
                   <>
-                    <div style={{fontSize: Math.min(112, Math.floor(448 / (String(v).length * 0.62))), whiteSpace: 'nowrap', fontWeight: 800, color: win ? '#a6e22e' : '#fff', fontFamily: MONO, lineHeight: 1.05, opacity: E('power2.out', t, a.t0 + 0.7 + i * 0.15, 0.4), transform: `scale(${lerp(0.9, 1, E('back.out(1.6)', t, a.t0 + 0.7 + i * 0.15, 0.5))})`}}>{v}</div>
+                    <div style={{fontSize: Math.min(112, Math.floor(448 / (String(v).length * 0.62))), whiteSpace: 'nowrap', fontWeight: 800, color: win ? '#a6e22e' : '#fff', fontFamily: MONO, lineHeight: 1.05, opacity: E('power2.out', t, a.t0 + 0.7 + i * 0.15, 0.4), transform: `scale(1)`}}>{v}</div>
                     {same ? (
                       <div style={{width: '100%', height: 22, borderRadius: 11, background: 'rgba(255,255,255,0.08)', overflow: 'hidden'}}>
                         <div style={{width: `${frac * bar * 100}%`, height: '100%', borderRadius: 11, background: c.color}} />
@@ -75,10 +75,10 @@ export const Versus: React.FC<{a: Actor; t: number}> = ({a, t}) => {
             </React.Fragment>
           );
         })}
-        <div style={{position: 'absolute', left: CARD - 5 + 75 - 56, top: '50%', width: 112, height: 112, marginTop: -56, borderRadius: '50%', background: '#f92672', border: '5px solid #fff', boxShadow: '0 10px 30px rgba(0,0,0,0.55)', display: 'grid', placeItems: 'center', fontSize: 44, fontWeight: 900, color: '#fff', transform: `scale(${E('back.out(2.2)', t, a.t0 + 0.45, 0.5)})`}}>VS</div>
+        <div style={{position: 'absolute', left: CARD - 5 + 75 - 56, top: '50%', width: 112, height: 112, marginTop: -56, borderRadius: '50%', background: '#f92672', border: '5px solid #fff', boxShadow: '0 10px 30px rgba(0,0,0,0.55)', display: 'grid', placeItems: 'center', fontSize: 44, fontWeight: 900, color: '#fff', transform: `scale(${E('power2.out', t, a.t0 + 0.45, 0.5)})`}}>VS</div>
       </div>
       {delta ? (
-        <div style={{fontSize: 38, fontWeight: 800, color: '#ffd166', padding: '10px 28px', borderRadius: 40, background: 'rgba(14,16,22,0.92)', border: '3px solid rgba(255,209,102,0.7)', opacity: E('power2.out', t, a.t0 + 1.7, 0.4), transform: `translateY(${lerp(14, 0, E('power3.out', t, a.t0 + 1.7, 0.5))}px)`}}>{delta}</div>
+        <div style={{fontSize: 38, fontWeight: 800, color: '#ffd166', padding: '10px 28px', borderRadius: 40, background: 'rgba(14,16,22,0.92)', border: '3px solid rgba(255,209,102,0.7)', opacity: E('power2.out', t, a.t0 + 1.7, 0.4), transform: `translateY(0px)`}}>{delta}</div>
       ) : null}
     </div>
   );

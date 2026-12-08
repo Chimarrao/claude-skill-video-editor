@@ -1,6 +1,6 @@
 import React from 'react';
 import {Img} from 'remotion';
-import {E, lerp, LABEL_STYLE, HIGHLIGHT} from '../util';
+import {E, lerp, LABEL_STYLE, HIGHLIGHT, MONO} from '../util';
 import {img} from '../images';
 import {ev, Actor} from '../timeline';
 
@@ -99,9 +99,10 @@ export function graphTimes(a: Actor): {ti: number[]; tn: number[]} {
 const Node: React.FC<{it: Item; t: number; tn: number; pulse: boolean}> = ({it, t, tn, pulse}) => {
   const [cw, ch] = core(it);
   const op = E('power2.out', t, tn, 0.35);
-  const sc = lerp(0.8, 1, E('back.out(1.6)', t, tn, 0.5));
-  const dy = lerp(16, 0, E('power3.out', t, tn, 0.45));
-  const label = it.label ? fixLabel(it.label) : null;
+  const sc = 1;
+  const dy = 0;
+  const isCode = !!it.label && it.label.startsWith('`');
+  const label = it.label ? (isCode ? it.label.replace(/`/g, '') : fixLabel(it.label)) : null;
   const n = nLines(it.label);
   const reserve = 36 * 1.35 * n;
   const labelY = round(it) ? it.h / 2 + 46 + (n - 1) * 18 : ch / 2 + 8 + reserve / 2;
@@ -144,7 +145,7 @@ const Node: React.FC<{it: Item; t: number; tn: number; pulse: boolean}> = ({it, 
     <div style={{position: 'absolute', left: it.x, top: it.y, width: 0, height: 0, opacity: op, transform: `translateY(${dy}px) scale(${sc})`}}>
       {body}
       {ring}
-      {label ? <div style={{...LABEL_STYLE, position: 'absolute', left: -400, width: 800, top: labelY - 22}}>{label}</div> : null}
+      {label ? (isCode ? <div style={{position: 'absolute', left: -400, width: 800, top: labelY - 30, display: 'flex', justifyContent: 'center'}}><div style={{fontFamily: MONO, fontWeight: 800, fontSize: 34, color: '#a6e22e', background: 'rgba(14,16,22,0.94)', border: '3px solid rgba(166,226,46,0.7)', borderRadius: 14, padding: '6px 20px', whiteSpace: 'pre'}}>{label}</div></div> : <div style={{...LABEL_STYLE, position: 'absolute', left: -400, width: 800, top: labelY - 22}}>{label}</div>) : null}
     </div>
   );
 };
@@ -156,17 +157,8 @@ export const Graph: React.FC<{a: Actor; t: number}> = ({a, t}) => {
   const dx = a.props.dx ?? 0;
   const dy = a.props.dy ?? 0;
   const {ti, tn} = graphTimes(a);
-  // Equilíbrio durante a revelação: o centro do que JÁ apareceu fica no centro do quadro; ao completar, volta ao centro do grafo todo (nunca um lado vazio).
-  const shown = items.map((it, i) => (it.img ? {it, w: E('power3.out', t, tn[i], 0.7)} : null)).filter(Boolean) as {it: Item; w: number}[];
-  const W = shown.reduce((q, o) => q + o.w, 0);
-  const fx = shown.reduce((q, o) => q + o.it.x, 0) / Math.max(shown.length, 1);
-  const fy = shown.reduce((q, o) => q + o.it.y, 0) / Math.max(shown.length, 1);
-  const vx = W > 0.001 ? shown.reduce((q, o) => q + o.w * o.it.x, 0) / W : fx;
-  const vy = W > 0.001 ? shown.reduce((q, o) => q + o.w * o.it.y, 0) / W : fy;
-  const sx = fx - vx;
-  const sy = fy - vy;
   return (
-    <div style={{position: 'absolute', left: 960 + dx, top: 540 + dy, width: 0, height: 0, transform: `scale(${zoom}) translate(${sx}px, ${sy}px)`}}>
+    <div style={{position: 'absolute', left: 960 + dx, top: 540 + dy, width: 0, height: 0, transform: `scale(${zoom})`}}>
       <svg width={1} height={1} style={{position: 'absolute', left: 0, top: 0, overflow: 'visible', filter: 'drop-shadow(0 6px 10px rgba(0,0,0,0.5))'}}>
         {edges.map((e, k) => {
           const A = items[e.src];
@@ -184,8 +176,11 @@ export const Graph: React.FC<{a: Actor; t: number}> = ({a, t}) => {
           const dir: P = [(p3[0] - prev[0]) / L, (p3[1] - prev[1]) / L];
           const lineEnd: P = [p3[0] - dir[0] * (HEAD_L - 4), p3[1] - dir[1] * (HEAD_L - 4)];
           const linePts = pts.slice(0, -1).concat([lineEnd]);
-          const u = E('power2.inOut', t, ti[e.when] ?? 0, 0.35);
-          const hp = E('back.out(2)', t, (ti[e.when] ?? 0) + 0.25, 0.2);
+          const tDst = Number.isFinite(tn[e.dst]) ? tn[e.dst] : 1e9;
+          const tSrc = Number.isFinite(tn[e.src]) ? tn[e.src] : 1e9;
+          const t0e = Math.max(tSrc, tDst - 0.12);
+          const u = t >= tSrc && t >= tDst - 0.12 ? E('power2.out', t, t0e, 0.25) : 0;
+          const hp = u >= 0.999 && t >= tDst ? E('power2.out', t, Math.max(t0e + 0.24, tDst), 0.1) : 0;
           const base: P = [p3[0] - dir[0] * HEAD_L, p3[1] - dir[1] * HEAD_L];
           const nrm: P = [-dir[1], dir[0]];
           const head = `${p3[0]},${p3[1]} ${base[0] + nrm[0] * HEAD_W},${base[1] + nrm[1] * HEAD_W} ${base[0] - nrm[0] * HEAD_W},${base[1] - nrm[1] * HEAD_W}`;

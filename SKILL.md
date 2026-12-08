@@ -503,3 +503,11 @@ O usuário reprovou o Motion Canvas ("não está profissional"). O overlay agora
 - `still.mjs <dir> <segundos…>` gera PNGs para revisar cada tipo de peça ANTES do render completo; wrappers absolutos precisam de `width:'max-content'` (senão encolhem para a metade da tela e a peça sai deslocada).
 - REGRAS NOVAS do usuário (viraram código): (1) marca-texto = retângulo de UMA cor (#ffe14d, multiply) varrendo da esquerda p/ direita sobre o texto; a caixa vem do `.json` da captura — conferir sempre a região marcada (a marca automática de "XNU" caiu no menu: usar tupla explícita `mark=(x,y,w,h)` quando o texto aparece em vários lugares); (2) NUNCA comparação com 1 item: `Comparison` com 1 linha vira VERSUS (2 cartões + VS + barras proporcionais + diferença); (3) conceito falado (ex.: páginas 4 KB × 16 KB) é explicado com animação (`Pages`) e números comparados com `Bars`; (4) uma peça por vez, a anterior sai terminando quando a próxima entra; (5) equilíbrio durante a revelação: o grafo recentra no que já apareceu e o painel único da esquerda (Pages) fica no centro até o da direita entrar; (6) janelas de página web 1560 px (~81% da tela).
 - Gate P5: ícone genérico em item de grafo quando há imagem no catálogo reprova — trocar por `Item("foto_x", plate=True…)` (conferir se a descrição do catálogo combina: `foto_finder` é do Wikidata, NÃO usar para "Finder do macOS").
+
+### Regras atualizadas do motor (rodada 3 — MacOS no Linux)
+- Janela de navegador sempre 100% da tela, bbox fixo e centralizado; mesma página = uma janela contínua (janelas de marca-texto fundidas, sem sumir e voltar).
+- Só fade (sem vai-e-vem); setas diretas; pontos ligados ficam ≥ tempo de leitura na tela; nenhum item sozinho >2,5 s; nenhuma seta pendurada.
+- Rótulo entre crases vira chip mono verde (nomes técnicos falados aparecem escritos). Logos coloridos/oficiais, nunca pretos.
+- Janelas de B-roll da mesma fonte não podem se repetir (gate P8); depois de trocar janelas: plan → fit_broll → plan → spec_from_plan → build_draft.
+- Olhar SEMPRE as folhas de quadros dos clipes novos: texto queimado ("20 min later", cartões de título), quadros pretos e imagens sem relação com o assunto contam como erro.
+- Só ~41% do vídeo tem B-roll limpo; chegar a 2/3 exige baixar mais vídeos (propor lista ao usuário antes).

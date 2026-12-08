@@ -26,8 +26,8 @@ const CURSOR =
 
 export const WebPage: React.FC<{a: Actor; t: number}> = ({a, t}) => {
   const p = a.props;
-  const W: number = p.width ?? 1440;
-  const VH: number = p.height ?? 810;
+  const W = 1920; // navegador em 100% da tela (cobre o fundo)
+  const VH = 1080 - BAR;
   const k = W / p.cssW;
   const imgH = (p.ih / p.iw) * W;
   const maxScroll = Math.max(0, imgH - VH);
@@ -81,12 +81,13 @@ export const WebPage: React.FC<{a: Actor; t: number}> = ({a, t}) => {
   }
 
   const enter = E('power3.out', t, a.t0, 0.45);
-  const sc = lerp(0.92, 1, enter);
+  const sc = 1;
   const op = clamp01((t - a.t0) / 0.35);
   const winH = BAR + VH;
+  void enter;
   return (
-    <div style={{position: 'absolute', left: 960 - W / 2 - Math.max(0, (W - 1440) / 2 * 0.5), top: 540 - winH / 2, width: W, height: winH, opacity: op, transform: `scale(${sc})`, transformOrigin: '50% 50%'}}>
-      <div style={{position: 'absolute', inset: 0, borderRadius: 20, overflow: 'hidden', background: '#0f1013', border: '3px solid #4a4e57', boxSizing: 'border-box', boxShadow: '0 24px 70px rgba(0,0,0,0.6)'}}>
+    <div style={{position: 'absolute', left: 0, top: 0, width: W, height: winH, opacity: op, transform: `scale(${sc})`, transformOrigin: '50% 50%'}}>
+      <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#0f1013'}}>
         <div style={{position: 'absolute', left: 0, top: 0, width: W, height: BAR, background: 'linear-gradient(#2e3036,#26282d)', display: 'flex', alignItems: 'center', gap: 12, padding: '0 20px', boxSizing: 'border-box'}}>
           {['#ff5f57', '#febc2e', '#28c840'].map(c => (
             <div key={c} style={{width: 16, height: 16, borderRadius: 8, background: c, flexShrink: 0}} />
