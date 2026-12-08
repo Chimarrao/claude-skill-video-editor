@@ -9,7 +9,7 @@ export const Impact: React.FC<{a: Actor; t: number}> = ({a, t}) => {
   const size: number = a.props.size ?? 120;
   const height = lines.length * size * 1.25 + size * 1.1;
   const strip = E('power2.out', t, a.t0, 0.2);
-  const grow = E('power3.out', t, a.t0, 0.4);
+  const grow = 1;
   return (
     <div style={{position: 'absolute', left: 0, top: 540 - height / 2, width: 1920, height, background: 'rgba(6,8,14,0.66)', opacity: strip, transform: `scaleY(${lerp(0.2, 1, grow)})`, transformOrigin: '50% 50%', fontFamily: FONT}}>
       <div style={{position: 'absolute', left: 0, top: 0, width: 1920, height: 4, background: RED}} />
@@ -18,7 +18,7 @@ export const Impact: React.FC<{a: Actor; t: number}> = ({a, t}) => {
         {lines.map((line, li) => {
           const ts = a.t0 + 0.2 + li * 0.18;
           return (
-            <div key={li} style={{display: 'flex', gap: size * 0.3, opacity: E('power2.out', t, ts, 0.5), transform: `translateY(${lerp(40, 0, E('power3.out', t, ts, 0.5))}px)`}}>
+            <div key={li} style={{display: 'flex', gap: size * 0.3, opacity: E('power2.out', t, ts, 0.5), transform: `translateY(0px)`}}>
               {(() => {
                 let marking = false;
                 return line.split(' ').map((raw, wi) => {

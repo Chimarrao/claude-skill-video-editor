@@ -9,7 +9,7 @@ export const Broll: React.FC<{a: Actor; t: number}> = ({a, t}) => {
   const c = a.props;
   const ts = a.t0 + 0.6;
   const op = E('power2.out', t, ts, 0.35);
-  const x = lerp(30, 50, E('power3.out', t, ts, 0.45));
+  const x = 50;
   const tall = Math.min(86, 150 / Math.max(c.logo_asp ?? 1, 0.2));
   return (
     <div style={{position: 'absolute', left: x, bottom: 40, display: 'flex', alignItems: 'center', gap: 22, padding: '14px 26px', borderRadius: 20, background: 'rgba(39,40,34,0.92)', border: '2px solid rgba(255,255,255,0.16)', opacity: op, fontFamily: FONT, boxShadow: '0 10px 32px rgba(0,0,0,0.5)'}}>

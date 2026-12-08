@@ -105,6 +105,20 @@ for (const c of scenesJson as any[]) {
   } else throw new Error('tipo de cena desconhecido: ' + c.kind);
 }
 actors.sort((a, b) => a.t0 - b.t0);
+// Janela de navegador contínua: WebPage da MESMA imagem em blocos consecutivos (sem outra peça nem clipe no meio) = UMA janela que rola.
+{
+  const vaTimes = Object.entries(EV).filter(([n]) => /-va\d+$/.test(n)).map(([, t]) => t);
+  for (let i = 0; i + 1 < actors.length; ) {
+    const a = actors[i];
+    const b = actors[i + 1];
+    if (a.type === 'webpage' && b.type === 'webpage' && a.props.img === b.props.img && b.t0 - a.tExit < 3 && !vaTimes.some(v => v > a.t0 && v <= b.t0)) {
+      a.focus!.push(...b.focus!);
+      a.tExit = b.tExit;
+      a.tEnd = b.tEnd;
+      actors.splice(i + 1, 1);
+    } else i++;
+  }
+}
 
 /** Intervalos de frames [f0,f1) com algo na tela (para renderizar só o necessário). */
 export function activeRanges(fps = 30, pad = 3): [number, number][] {

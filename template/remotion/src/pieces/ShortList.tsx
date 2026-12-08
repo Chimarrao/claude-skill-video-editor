@@ -27,7 +27,7 @@ export const ShortList: React.FC<{a: Actor; t: number}> = ({a, t}) => {
     const accent = ACCENTS[i % ACCENTS.length];
     const ts = times[i];
     const op = E('power2.out', t, ts, 0.35);
-    const x = lerp(40, 0, E('power3.out', t, ts, 0.5));
+    const x = 0;
     const cur = i === current;
     return (
       <div key={i} style={{position: 'relative', width: WIDTH, height: TALL, boxSizing: 'border-box', paddingLeft: 40, paddingRight: 24, display: 'flex', alignItems: 'center', gap: 22, borderRadius: 20, background: '#12141c', border: `${cur ? 4 : 2}px solid ${cur ? color : 'rgba(255,255,255,0.12)'}`, overflow: 'hidden', opacity: op, transform: `translateX(${x}px)`, boxShadow: '0 10px 32px rgba(0,0,0,0.5)'}}>

@@ -10,7 +10,7 @@ export const Bars: React.FC<{a: Actor; t: number}> = ({a, t}) => {
   const max = Math.max(...items.map(i => i.value));
   const TRACK = 700;
   return (
-    <div style={{position: 'absolute', left: 960, top: 540, width: 'max-content', transform: `translate(-50%,-50%) scale(${lerp(0.94, 1, E('power3.out', t, a.t0, 0.5))})`, fontFamily: FONT, padding: '40px 56px 44px', borderRadius: 30, background: 'rgba(14,16,22,0.92)', border: '3px solid rgba(255,255,255,0.18)', boxShadow: SHADOW, display: 'flex', flexDirection: 'column', gap: 26, opacity: E('power2.out', t, a.t0, 0.35)}}>
+    <div style={{position: 'absolute', left: 960, top: 540, width: 'max-content', transform: `translate(-50%,-50%) scale(1)`, fontFamily: FONT, padding: '40px 56px 44px', borderRadius: 30, background: 'rgba(14,16,22,0.92)', border: '3px solid rgba(255,255,255,0.18)', boxShadow: SHADOW, display: 'flex', flexDirection: 'column', gap: 26, opacity: E('power2.out', t, a.t0, 0.35)}}>
       <div style={{fontSize: 52, fontWeight: 900, color: '#fff'}}>{p.title}</div>
       {items.map((it, i) => {
         const ts = a.t0 + 0.4 + i * 0.5;
