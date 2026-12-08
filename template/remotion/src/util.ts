@@ -7,7 +7,9 @@ export const H = 1080;
 
 const cache: Record<string, (p: number) => number> = {};
 /** Easing do GSAP (ex.: 'power3.out', 'back.out(1.7)', 'power2.inOut') como função pura p∈[0,1] -> valor. */
-export const ease = (name: string): ((p: number) => number) => (cache[name] ??= gsap.parseEase(name) as any);
+// Tom sério: curvas quase lineares (sem a desaceleração "fluida" de power2/power3); entra, aparece, fica.
+const DIRETO: Record<string, string> = {'power2.out': 'power1.out', 'power3.out': 'power1.out', 'power2.inOut': 'power1.inOut'};
+export const ease = (name: string): ((p: number) => number) => (cache[name] ??= gsap.parseEase(DIRETO[name] ?? name) as any);
 export const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 /** Progresso linear 0..1 de `t` em [start, start+dur]. */
 export const prog = (t: number, start: number, dur: number) => clamp01((t - start) / dur);
