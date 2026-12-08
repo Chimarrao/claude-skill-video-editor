@@ -235,7 +235,7 @@ def build(spec, backup=True, force=False):
         sys.exit("O CapCut está aberto (ele reescreve drafts abertos). Feche-o ou use --force.")
     name = spec["name"]
     voice = Path(spec["voice"])
-    overlay = Path(spec["overlay"]) if spec.get("overlay") else None
+    overlay = Path(spec["overlay"]) if spec.get("overlay") else (Path(spec["overlay_parts"][0]["file"]) if spec.get("overlay_parts") else None)  # partes sozinhas também contam como overlay
     assert voice.exists(), f"voz não encontrada: {voice}"
     project = DRAFTS / name
     if project.exists():
@@ -341,6 +341,16 @@ def build(spec, backup=True, force=False):
             seg["clip"]["scale"] = {"x": _sc, "y": _sc}
         timeline_clips.append((f0, f1, seg, (c.get("item", ""), src.name, i0, i1, speed, f0 / FPS, (f1 - f0) / FPS)))
     timeline_clips.sort(key=lambda r: r[0])
+    # arredondamento de quadros: clipes colados podem se sobrepor em 1-3 quadros -> apara o fim do anterior
+    for _i in range(len(timeline_clips) - 1):
+        _a, _b = timeline_clips[_i], timeline_clips[_i + 1]
+        _ov = _a[1] - _b[0]
+        if 0 < _ov <= 3 and _a[1] - _a[0] > _ov:
+            _seg = _a[2]
+            _seg["target_timerange"]["duration"] -= frames_to_us(_ov)
+            _seg["source_timerange"]["duration"] = int(round(_seg["target_timerange"]["duration"] * _a[3][4]))
+            _m = list(_a[3]); _m[6] = (_b[0] - _a[0]) / FPS
+            timeline_clips[_i] = (_a[0], _b[0], _seg, tuple(_m))
     for a, b in zip(timeline_clips, timeline_clips[1:]):
         assert a[1] <= b[0], f"clipes sobrepostos na timeline: {a[3][1]} e {b[3][1]}"
     # lacunas -> preenchimento, quebrado por categoria (intro/troca/item/fim) para nomear
