@@ -7,7 +7,7 @@ import {Actor} from '../timeline';
 /** Faixa do canto inferior ESQUERDO sobre o B-roll (rótulo/data/logo); o canto direito é do avatar. */
 export const Broll: React.FC<{a: Actor; t: number}> = ({a, t}) => {
   const c = a.props;
-  const ts = a.t0 + 0.6;
+  const ts = a.t0 + (c.delay ?? 0.6);
   const op = E('power2.out', t, ts, 0.35);
   const x = 50;
   const tall = Math.min(86, 150 / Math.max(c.logo_asp ?? 1, 0.2));

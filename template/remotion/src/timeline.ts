@@ -98,7 +98,7 @@ for (const c of scenesJson as any[]) {
   } else if (c.kind === 'broll') {
     if (c.dur && (c.label || c.data || c.logo)) {
       const t0 = ev(`${c.id}-in`);
-      actors.push({type: 'broll', sceneId: c.id, props: c, t0, tExit: t0 + 0.6 + Math.max(c.dur - 0.9, 0.2) + 0.45, tEnd: t0 + 0.6 + Math.max(c.dur - 0.9, 0.2) + 0.45 + 0.3, key: c.id});
+      actors.push({type: 'broll', sceneId: c.id, props: c, t0, tExit: t0 + (c.delay ?? 0.6) + Math.max(c.dur - 0.9, 0.2) + 0.45, tEnd: t0 + (c.delay ?? 0.6) + Math.max(c.dur - 0.9, 0.2) + 0.45 + 0.3, key: c.id});
     }
   } else if (c.kind === 'graph') {
     throw new Error('cena graph solta (kind=graph) nao suportada neste motor: use Block(...Graph)');

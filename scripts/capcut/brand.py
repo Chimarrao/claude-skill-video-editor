@@ -9,7 +9,7 @@ São predefinições copiadas de um projeto de referência já editado à mão:
 
 Layout (de baixo para cima): filler · clips · overlay · avatar · final · narration (+ áudio da propaganda) · music.
 Regras: avatar some na propaganda e na vinheta final; música cobre tudo; B-roll vai até o fim, com a vinheta por cima;
-volume normalizado (loudness) na música e na propaganda.
+SEM normalização de volume (loudnesses) na música nem na propaganda: o usuário removeu, "não funciona".
 
 Chaves do pack.json: roles (avatar_start, avatar_continues, promo_video, promo_audio, music, final), cada uma com
 segment / main / extras, e meta18. Trilhas e pastas do CapCut são mantidas como estão.
@@ -159,6 +159,8 @@ def _clone(item, mats, start_us, duration_us, src_start_us=0, volume=None):
     mats.setdefault(group, []).append(new_main)
     refs = []
     for extra_group, extra in item["extras"]:
+        if extra_group == "loudnesses":
+            continue  # SEM normalização de volume (o usuário a removeu: "não funciona"); o nível fica no volume do segmento
         extra_copy = deepcopy(extra)
         extra_copy["id"] = new_id()
         mats.setdefault(extra_group, []).append(extra_copy)
@@ -383,17 +385,9 @@ def apply(
     music_dur = _duration(roles["music"])
     volume = roles["music"]["segment"].get("volume", 1.0)
     music_segs, cursor = [], 0
-    loudness = next(
-        (m for g, m in roles["promo_audio"]["extras"] if g == "loudnesses"), None
-    )  # volume normalizado
     while cursor < total:
         chunk = min(music_dur, total - cursor)
         music_seg = _clone(roles["music"], mats, cursor, chunk, 0, volume)
-        if loudness is not None and not any(g == "loudnesses" for g, _ in roles["music"]["extras"]):
-            normalization = deepcopy(loudness)
-            normalization["id"] = new_id()
-            mats.setdefault("loudnesses", []).append(normalization)
-            music_seg["extra_material_refs"].append(normalization["id"])
         music_segs.append(music_seg)
         cursor += chunk
 
