@@ -19,6 +19,7 @@ LEAD = float(
     os.environ.get("LEAD", "0.15")
 )  # imagens entram um pouco ANTES da palavra (padrão de edição profissional)
 EXIT_TIME = 0.3  # saída termina quando a próxima cena entra
+LABEL_DELAY = 1.8  # a legenda do B-roll entra só depois disso (anim anterior terminou há ≥ ~2 s): sem pisca-pisca (gate P11)
 LOGOS_PLATE = set()
 AVATAR_ZONE = geometry.AVATAR  # (x, y) em coords do centro: canto inferior direito reservado ao avatar do canal (sticker do criador)
 MENU_DURATION = 3.7  # tempo ocupado pelo menu na troca de item (as peças só entram depois)
@@ -1509,11 +1510,13 @@ def build_shortlist(c, t0, t1):
 
 def build_broll(c, t0, t1):
     """Janela de B-roll: overlay leve (rótulo/data/logo no canto inferior esquerdo) por ~dur_label s, ou nada."""
-    dur = min(float(c["dur_label"]), (t1 - EXIT_TIME - t0) - 1.6)
+    # A legenda (rótulo) só entra LABEL_DELAY s depois da janela abrir: a animação anterior acabou de sair e a legenda
+    # logo em seguida dava a sensação de "aparece, some e aparece de novo" (reclamação do usuário no Mint 27; gate P11).
+    dur = min(float(c["dur_label"]), (t1 - EXIT_TIME - t0) - LABEL_DELAY - 1.0)
     has = bool(c.get("label") or c.get("data") or c.get("logo"))
     light = None
     if has and dur >= 1.5:
-        light = [round(t0 + 0.6, 2), round(t0 + 0.6 + dur, 2)]
+        light = [round(t0 + LABEL_DELAY, 2), round(t0 + LABEL_DELAY + dur, 2)]
         OVERLAY_LIGHT.append(light)
     elif has:
         print(f"AVISO B-ROLL: [{c['id']}] janela curta demais para o rótulo ({t1 - t0:.1f}s): rótulo omitido")
@@ -1523,6 +1526,7 @@ def build_broll(c, t0, t1):
         label=c.get("label") if light else None,
         data=c.get("data") if light else None,
         dur=round(dur, 2) if light else 0,
+        delay=LABEL_DELAY,
         logo=c.get("logo") if light else None,
         logo_asp=round(aspect(c["logo"]), 3) if (light and c.get("logo")) else 1,
         logo_plate=bool(light and c.get("logo") and needs_plate(c["logo"])),

@@ -11,6 +11,9 @@ Roda em animacao/ depois de `plan.py`. Sai com 1 se houver ERRO; AVISO pede olha
  P7 rótulos      <= 26 caracteres, primeira letra maiúscula, sem rótulo repetido no mesmo grafo
  P8 clipes       dois clipes nunca repetem o mesmo trecho do mesmo vídeo-fonte, nem se sobrepõem na linha do tempo
  P9 título×grafo item de grafo NUNCA entra enquanto um título cobre o palco (o resto escurece: os itens "aparecem do nada" depois)
+ P11 legendas    legenda (rótulo) de B-roll nunca entra < 1,5 s depois de uma animação sair, nem a legenda some e volta (pisca-pisca)
+ P12 sem aspas   rótulo/título sem crase, aspas ou apóstrofo em volta de nome técnico (X11, apps, comandos aparecem escritos, sem aspas)
+ P13 sincronia   logo/rótulo ancorado numa palavra que não é a falada (ex.: Zorin ancorado em "senão"); item precisa ficar ≥ 1,5 s completo
  P10 quadro      ícone ou RÓTULO a < 60 px da borda do quadro ou dentro da zona do avatar (canto inferior direito), já com ampliação/deslocamento
 Grava qa/gate_plan.json. Uso: python gate_plan.py [--gap 0.9] [--allow-empty id1,id2]
 """
@@ -214,6 +217,58 @@ for k, b in enumerate(broll, 1):
 for k, (a, b) in enumerate(zip(broll, broll[1:]), 1):
     if b["t_start"] < a["t_end"] - 0.05:
         erro("P8 clipes", f"clip {k + 1} começa em {b['t_start']:.1f}s antes de o clip {k} terminar ({a['t_end']:.1f}s)")
+
+# P11 legendas: a legenda do B-roll (overlay_light) não pode surgir logo depois de uma animação sair (aparece, some, aparece de novo)
+MIN_LABEL_GAP = 1.5
+spans_anim = [tuple(s) for spans in plan.get("life", {}).values() for s in spans]
+for a, b in sorted(tuple(s) for s in plan.get("overlay_light", [])):
+    for x0, x1 in spans_anim:
+        if 0.0 < a - x1 < MIN_LABEL_GAP and x0 < a:
+            erro("P11 legendas", f"legenda do B-roll entra em {a:.1f}s, só {a - x1:.1f}s depois de uma animação sair ({x1:.1f}s): pisca-pisca; espere ≥ {MIN_LABEL_GAP}s (LABEL_DELAY) ou tire a legenda")
+    outras = [s for s in plan.get("overlay_light", []) if tuple(s) != (a, b) and abs(s[0] - b) < MIN_LABEL_GAP and s[0] >= b]
+    if outras:
+        erro("P11 legendas", f"legenda termina em {b:.1f}s e outra entra em {outras[0][0]:.1f}s: some e volta")
+
+# P12 sem aspas: nenhum texto na tela leva crase/aspas em volta de nome técnico (o usuário reprovou `X11`, `Velocity`...)
+RUIM = re.compile(r"[`\"“”‘’]")
+
+
+def _textos(o, chave=""):
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield from _textos(v, k)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _textos(v, chave)
+    elif isinstance(o, str) and chave in ("label", "title", "lines", "sub", "data", "name", "text", "heading", "note"):
+        yield o
+
+
+for c in scenes:
+    for tx in _textos(c):
+        if RUIM.search(tx):
+            erro("P12 sem aspas", f"[{c['id']}] '{tx}' tem aspas/crase: nomes técnicos e apps aparecem escritos, sem aspas")
+
+# P13 sincronia: o item que cita uma marca/nome próprio (Zorin, GNOME, Mint…) tem que entrar quando a palavra é falada (±1,2 s da fala mais próxima)
+_tp = cwd / "transcription.json"
+if _tp.exists():
+    _tj = json.load(open(_tp, encoding="utf8"))
+    _W = _tj.get("words") or [w for s in _tj.get("segments", []) for w in s.get("words", [])]
+    _falas = [(re.sub(r"[^a-z0-9]", "", w["word"].lower()), w["start"]) for w in _W]
+    for c in scenes:
+        for p in c.get("pieces", []):
+            if p["kind"] != "graph":
+                continue
+            its, evs = p["props"].get("items") or [], p["props"].get("events") or []
+            for it, ev in zip(its, evs):
+                te = events.get(ev)
+                lab = it.get("label") or ""
+                nomes = [re.sub(r"[^a-z0-9]", "", w.lower()) for w in lab.split()[:1] if w[:1].isupper() and len(w) >= 4 and w.lower().strip(":") not in ("linux", "mint", "mais", "sem")]
+                if te is None or not nomes:
+                    continue
+                perto = [abs(s - te) for n, s in _falas if n.startswith(nomes[0]) and abs(s - te) < 12]
+                if perto and min(perto) > 1.2:
+                    aviso("P13 sincronia", f"[{c['id']}] '{lab}' entra em {te:.1f}s mas '{lab.split()[0]}' é falado a {min(perto):.1f}s: ancore o item na palavra falada")
 
 os.makedirs(cwd / "qa", exist_ok=True)
 json.dump(dict(errors=errors, warnings=warns, gap=GAP), open(cwd / "qa/gate_plan.json", "w"), ensure_ascii=False, indent=1)

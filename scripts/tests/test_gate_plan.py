@@ -86,6 +86,28 @@ else:
 for d in (tmp3, tmp4):
     shutil.rmtree(d, ignore_errors=True)
 
+# G6 P11: legenda do B-roll entrando logo depois de uma animação sair (pisca-pisca); G7 P12: aspas/crase no texto da tela
+tmp5 = copia()
+pl = json.load(open(tmp5 / "plan.json"))
+anim_fim = next((s[1] for spans in pl.get("life", {}).values() for s in spans), None)
+if anim_fim is None:
+    print("pula  G6 (projeto sem animação em plan.json/life)")
+else:
+    pl["overlay_light"] = pl.get("overlay_light", []) + [[round(anim_fim + 0.7, 2), round(anim_fim + 5.7, 2)]]
+    json.dump(pl, open(tmp5 / "plan.json", "w"))
+    confere("G6 P11 pega legenda que entra logo depois da animação", "P11 legendas" in roda(tmp5))
+tmp6 = copia()
+sc6 = json.load(open(tmp6 / "src/scenes/scenes.json"))
+alvo6 = next((c for c in sc6 if c.get("label") or c.get("title")), None)
+if alvo6 is None:
+    sc6[0]["label"] = "Abre no `X11`"
+else:
+    alvo6["label" if alvo6.get("label") else "title"] = "Abre no `X11`"
+json.dump(sc6, open(tmp6 / "src/scenes/scenes.json", "w"))
+confere("G7 P12 pega crase/aspas em texto da tela", "P12 sem aspas" in roda(tmp6))
+for d in (tmp5, tmp6):
+    shutil.rmtree(d, ignore_errors=True)
+
 shutil.rmtree(tmp, ignore_errors=True)
 shutil.rmtree(tmp2, ignore_errors=True)
 print(f"\n{'FALHOU' if falhas else 'OK'} — {len(falhas)} falha(s)")
