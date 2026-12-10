@@ -4,6 +4,7 @@ Uso (na pasta animacao/): python spec_from_plan.py --name "Título do vídeo" --
 Depois: python build_draft.py capcut_spec.json"""
 
 import argparse, importlib, json, os, sys
+from pathlib import Path
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--name", required=True)
@@ -15,6 +16,8 @@ ap.add_argument("--filler", default=None)
 ap.add_argument("--overlay-parts", nargs="*", default=None, help="partes contíguas do overlay (em ordem); evita concatenar GBs. Início de cada uma = soma das durações")
 ap.add_argument("--custom-promo-video", default=None, help="vídeo (mudo) que entra NO LUGAR da propaganda da marca (ex.: anúncio do curso)")
 ap.add_argument("--custom-promo-audio", default=None, help="áudio do anúncio próprio")
+ap.add_argument("--with-promo", action="store_true", help="LIGA a propaganda no meio (padrão desde 2026-12-09: SEM propaganda; curso só na descrição)")
+ap.add_argument("--no-sfx", action="store_true", help="não gera/coloca a trilha SFX separada")
 ap.add_argument("--no-branding", action="store_true", help="não injeta música/avatar/propaganda/vinheta final")
 a = ap.parse_args()
 sys.path.insert(0, os.getcwd())
@@ -140,14 +143,21 @@ if a.filler:
 # Marca (música, avatar, propaganda, vinheta final): ligada quando o plano define PROMO_AFTER e o pacote privado existe
 if os.path.exists("plan.json"):
     _pj = json.load(open("plan.json"))
-    if _pj.get("promo_t") is not None and not a.no_branding:
+    if not a.no_branding:
+        _with = a.with_promo and _pj.get("promo_t") is not None
         spec["brand"] = dict(
-            promo_t=_pj["promo_t"],
-            promo_resume=_pj.get("promo_resume", _pj["promo_t"]),
+            promo_t=_pj["promo_t"] if _with else None,
+            promo_resume=_pj.get("promo_resume", _pj["promo_t"]) if _with else None,
             final_before_end=_pj.get("final_before_end", 6.9),
         )
-if a.custom_promo_video and a.custom_promo_audio and spec.get("brand"):
-    spec["brand"]["custom_promo"] = dict(video=os.path.abspath(a.custom_promo_video), audio=os.path.abspath(a.custom_promo_audio))
+        if _with and a.custom_promo_video and a.custom_promo_audio:
+            spec["brand"]["custom_promo"] = dict(video=os.path.abspath(a.custom_promo_video), audio=os.path.abspath(a.custom_promo_audio))
+    if not a.no_sfx and _pj.get("events"):  # efeitos sonoros: trilha SEPARADA (usuário ajusta o volume à mão)
+        import subprocess as _sp
+        _gen = Path(__file__).resolve().parent.parent / "sfx" / "make_sfx_track.py"
+        os.makedirs("output", exist_ok=True)
+        _sp.run([sys.executable, str(_gen), "--out", "output/sfx_track.wav"], check=True)
+        spec["sfx"] = dict(file=os.path.abspath("output/sfx_track.wav"), volume=0.5)
 # zoom extra por fonte (corta faixas escuras/bordas do clipe): plan_data.CLIP_ZOOM = {"KMX_": 1.12} (trecho do nome do arquivo -> fator)
 spec["clip_zoom"] = getattr(plan_data, "CLIP_ZOOM", {})
 json.dump(spec, open(a.output, "w"), ensure_ascii=False, indent=1)

@@ -504,7 +504,7 @@ def build(spec, backup=True, force=False):
             )
         else:
             custom = None
-            if brand_spec.get("custom_promo"):
+            if brand_spec.get("promo_t") is not None and brand_spec.get("custom_promo"):
                 cp = brand_spec["custom_promo"]
                 cv, cw, ch = Path(cp["video"]), None, None
                 cd, cw, ch = probe(cv)
@@ -529,15 +529,34 @@ def build(spec, backup=True, force=False):
                 project,
                 meta,
                 voice_dur_us,
-                us(brand_spec["promo_t"]),
-                us(brand_spec.get("promo_resume", brand_spec["promo_t"])),
+                us(brand_spec["promo_t"]) if brand_spec.get("promo_t") is not None else None,
+                us(brand_spec.get("promo_resume", brand_spec["promo_t"])) if brand_spec.get("promo_t") is not None else None,
                 us(brand_spec.get("final_before_end", 6.9)),
                 custom_promo=custom,
             )
+            _pp = brand_spec.get("promo_t")
             print(
-                f"[capcut] marca aplicada: propaganda em {brand_spec['promo_t']:.1f}s (tudo depois desloca), "
-                f"música + avatar + vinheta final; duração total {brand_total / 1e6:.1f}s"
+                "[capcut] marca aplicada: "
+                + (f"propaganda em {_pp:.1f}s (tudo depois desloca), " if _pp is not None else "SEM propaganda, ")
+                + f"música + avatar + vinheta final; duração total {brand_total / 1e6:.1f}s"
             )
+
+    # EFEITOS SONOROS em trilha SEPARADA ("SFX"): o usuário baixa/ajusta o volume à mão; depois a skill lê os tempos no rascunho
+    sfx_spec = spec.get("sfx")
+    if sfx_spec and Path(sfx_spec["file"]).exists() and not (brand_spec and brand_spec.get("promo_t") is not None):
+        sf = Path(sfx_spec["file"])
+        copy_media(sf, media_dir / sf.name)
+        s_us = us(audio_duration(sf))
+        smat = deepcopy(amat_t)
+        smid = uid()
+        smat.update({"id": smid, "duration": s_us, "path": f"{PH}/media/{sf.name}", "name": sf.name, "type": "extract_music"})
+        mats["audios"].append(smat)
+        sseg = deepcopy(aseg_t)
+        sseg.update({"id": uid(), "material_id": smid, "extra_material_refs": clone_extras(aseg_t.get("extra_material_refs"), old_mats, mats),
+                     "target_timerange": {"start": 0, "duration": s_us}, "source_timerange": {"start": 0, "duration": s_us},
+                     "volume": float(sfx_spec.get("volume", 0.5))})
+        tracks.append({**deepcopy(a_track), "id": uid(), "name": "SFX", "segments": [sseg]})
+        print(f"[capcut] trilha SFX separada: {sf.name} ({s_us / 1e6:.1f}s, volume {sseg['volume']})")
 
     total = brand_total or max(
         voice_dur_us, max((s["target_timerange"]["start"] + s["target_timerange"]["duration"] for s in segs), default=0)
