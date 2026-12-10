@@ -356,20 +356,20 @@ if(SCENE==='end'){
     tl.to(man,{opacity:0,duration:.4},7.4);slots(7.8,['VEJA TAMBÉM #1','VEJA TAMBÉM #2']);}
 }
 if(SCENE==='bg'){
-  DUR=8;AUDIO=null;const sol=$('#solid');sol.style.display='block';
+  DUR=Q.get('demo')?30:8;AUDIO=null;const sol=$('#solid');sol.style.display='block';
   progress(DUR,'fundo — opção '+V);gsap.set('#prog',{opacity:0});
   const names={1:'logs rolando',2:'Tux + diagrama',3:'chuva hexadecimal',4:'blueprint/circuito',5:'fiel à thumb (dmesg+Tux+hardware)',6:'htop + árvore de arquivos',7:'serviços systemd ligando',8:'camadas com parallax'};$('#chap').textContent='opção '+V+' · '+names[V];gsap.set('#chap',{opacity:1});
-  gsap.set('#av',{opacity:0});
+  gsap.set('#av',{opacity:0});const __n0=hud.children.length;
   if(V===1){const L=['kernel: [    0.000000] Linux version 7.0.0-mint','systemd[1]: Started Cinnamon Session.','NetworkManager: <info> device (wlp2s0): state change','gdm: Wayland session started','Xorg: (II) modeset(0): glamor initialized','kernel: usb 1-2: new high-speed USB device','cinnamon: Superlight started','apt: Reading package lists… Done','systemd-logind: New session c2 of user lucas','dbus: [system] Successfully activated service','kernel: EXT4-fs (nvme0n1p2): mounted filesystem','pipewire: link created: 42 -> 77'];
     for(let c=0;c<3;c++){const col=mk('mono','',null,{position:'absolute',left:30+c*430,top:0,width:420,font:'400 15px JBM,monospace',color:'rgba(var(--c1rgb),.5)',lineHeight:'26px',whiteSpace:'nowrap',overflow:'hidden'});
       col.innerHTML=Array.from({length:60},(_,i)=>L[(i*5+c*3)%L.length]).join('<br>');tl.fromTo(col,{y:0},{y:-780,duration:DUR,ease:'none'},0);}
     mk('',null,null,{position:'absolute',inset:0,background:'radial-gradient(ellipse at center,rgba(4,8,10,.75),rgba(4,8,10,.2) 70%)'});}
   if(V===2){const tux=mk('',`<img src="assets/img/logo_tux.png" style="width:100%;opacity:.12">`,null,{position:'absolute',left:760,top:90,width:420});
-    tl.fromTo(tux,{y:0},{y:-14,duration:4,ease:'sine.inOut',yoyo:true,repeat:1},0);
+    tl.fromTo(tux,{y:0},{y:-14,duration:4,ease:'sine.inOut',yoyo:true,repeat:-1},0);
     const pts=[[160,200],[380,120],[600,260],[300,420],[560,520],[860,380],[1060,520]];
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('width',1280);svg.setAttribute('height',720);svg.style.cssText='position:absolute;inset:0';hud.appendChild(svg);
     [[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[4,6]].forEach(([a,b],i)=>{const l=document.createElementNS(svg.namespaceURI,'line');l.setAttribute('x1',pts[a][0]);l.setAttribute('y1',pts[a][1]);l.setAttribute('x2',pts[b][0]);l.setAttribute('y2',pts[b][1]);l.setAttribute('stroke','rgba(57,255,136,.35)');l.setAttribute('stroke-width',2);l.setAttribute('stroke-dasharray','8 8');svg.appendChild(l);tl.fromTo(l,{attr:{'stroke-dashoffset':0}},{attr:{'stroke-dashoffset':-160},duration:DUR,ease:'none'},0)});
-    pts.forEach((p,i)=>{const n=document.createElementNS(svg.namespaceURI,'circle');n.setAttribute('cx',p[0]);n.setAttribute('cy',p[1]);n.setAttribute('r',9);n.setAttribute('fill','#39ff88');svg.appendChild(n);tl.fromTo(n,{attr:{r:7}},{attr:{r:13},duration:1.2,ease:'sine.inOut',yoyo:true,repeat:5},i*.3)});}
+    pts.forEach((p,i)=>{const n=document.createElementNS(svg.namespaceURI,'circle');n.setAttribute('cx',p[0]);n.setAttribute('cy',p[1]);n.setAttribute('r',9);n.setAttribute('fill','#39ff88');svg.appendChild(n);tl.fromTo(n,{attr:{r:7}},{attr:{r:13},duration:1.2,ease:'sine.inOut',yoyo:true,repeat:-1},i*.3)});}
   if(V===3){const ch='0123456789ABCDEF';for(let c=0;c<42;c++){const col=mk('mono','',null,{position:'absolute',left:c*31,top:-700,font:'700 22px JBM,monospace',color:'rgba(var(--c1rgb),.55)',lineHeight:'26px',writingMode:'horizontal-tb',width:26,textAlign:'center'});
       col.innerHTML=Array.from({length:34},(_,i)=>ch[(i*7+c*3)%16]).join('<br>');const sp=900+((c*37)%7)*140;tl.fromTo(col,{y:0},{y:sp,duration:DUR,ease:'none',repeat:-1},-((c*53)%8));col.style.opacity=.25+((c*13)%6)/10}
     mk('',null,null,{position:'absolute',inset:0,background:'radial-gradient(ellipse at center,rgba(4,8,10,.6),transparent 70%)'});}
@@ -382,7 +382,7 @@ if(SCENE==='bg'){
   const G=a=>'rgba(57,255,136,'+a+')',NS='http://www.w3.org/2000/svg';
   const vign=()=>mk('',null,null,{position:'absolute',inset:0,background:'radial-gradient(ellipse at center,rgba(4,8,10,.55),rgba(4,8,10,.05) 75%)'});
   const KL=['[    0.000000] Linux version 7.0.0-mint (gcc 14.2)','[    0.072800] kernel_cnac: 0x90278','[    0.072306] kernel_nass: 0x305728','[    0.872395] kernel_strutr: 0x26072078','[    0.872385] kernel_pink: 0x98e990','[    0.872359] kernel_root: 0x36938','[    0.872800] kernel_mode: 0x750610','[    0.872561] xonna_fnoceser: 0x90000000000','[    0.872534] xonnetln: 0x044cdb','[    0.872529] xonnetnel: 0x105d339','[    1.832608] call trace:','[    1.832367] kernel trace:','[    2.822518] live system log: dealing 11 passing, 1 of 1118','[    2.901112] dmesg: eviuest129','[    3.114009] systemd[1]: Reached target Graphical Interface.','[    3.402281] NetworkManager: <info> device (wlp2s0): activated','[    3.660120] gdm: Wayland session started'];
-  const logCol=(left,top,w,sp,al)=>{const c=mk('mono','',null,{position:'absolute',left,top,width:w,font:'400 15px/1.55 JBM,monospace',color:G(al),whiteSpace:'pre',overflow:'hidden'});c.innerHTML=Array.from({length:80},(_,i)=>KL[(i*3)%KL.length]).join('<br>');tl.fromTo(c,{y:0},{y:-sp,duration:DUR,ease:'none'},0);return c};
+  const logCol=(left,top,w,sp,al)=>{const c=mk('mono','',null,{position:'absolute',left,top,width:w,font:'400 15px/1.55 JBM,monospace',color:G(al),whiteSpace:'pre',overflow:'hidden'});c.innerHTML=Array.from({length:Math.round(80*DUR/8)},(_,i)=>KL[(i*3)%KL.length]).join('<br>');tl.fromTo(c,{y:0},{y:-sp*DUR/8,duration:DUR,ease:'none'},0);return c};
   const tux=(l,t,w,o)=>mk('',`<img src="assets/img/logo_tux.png" style="width:100%;opacity:${o}">`,null,{position:'absolute',left:l,top:t,width:w});
   const svgEl=()=>{const s=document.createElementNS(NS,'svg');s.setAttribute('width',1280);s.setAttribute('height',720);s.style.cssText='position:absolute;inset:0';hud.appendChild(s);return s};
   const sv=(s,tag,at)=>{const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);s.appendChild(e);return e};
@@ -391,7 +391,7 @@ if(SCENE==='bg'){
   const tile=(l,t,txt,del)=>{const b=mk('mono',`<div style="width:42px;height:42px;border-radius:9px;border:2px solid ${G(.6)};margin:0 auto 6px;background:${G(.12)}"></div>${txt}`,null,{position:'absolute',left:l,top:t,width:150,textAlign:'center',font:'500 15px JBM,monospace',color:G(.8)});tl.from(b,{opacity:0,y:20,duration:.5},del);return b};
   if(V===5){ /* fiel à thumb: dmesg + Tux + diagrama de hardware + ícones de serviços */
     logCol(26,20,560,1000,.5);mk('',null,null,{position:'absolute',left:0,top:0,width:640,height:720,background:'linear-gradient(90deg,rgba(4,8,10,.55),rgba(4,8,10,0))'});
-    const t=tux(480,70,380,.13);tl.fromTo(t,{y:0},{y:-16,duration:4,ease:'sine.inOut',yoyo:true,repeat:1},0);
+    const t=tux(480,70,380,.13);tl.fromTo(t,{y:0},{y:-16,duration:4,ease:'sine.inOut',yoyo:true,repeat:-1},0);
     ['systemd','dbus','network-manager'].forEach((n,i)=>tile(20,360+i*110,n,.3+i*.2));
     const s=svgEl();
     box(820,60,300,60,'GPU',.4);box(820,170,140,70,'CPU Core',.6);box(980,170,140,70,'CPU Core',.7);box(900,300,220,60,'Memory',.9);box(820,410,300,80,'systemd · dbus',1.1);
@@ -425,6 +425,40 @@ if(SCENE==='bg'){
     [[0,7],[7,2],[2,3],[3,5],[3,4],[7,1],[1,6],[6,4]].forEach(([a,b],i)=>flow(s,`M${N[a][0]} ${N[a][1]} L${N[b][0]} ${N[b][1]}`,i*.3));
     N.forEach(p=>sv(s,'circle',{cx:p[0],cy:p[1],r:8,fill:'#071010',stroke:'#39ff88','stroke-width':2}));
     const sc=mk('',null,null,{position:'absolute',left:0,top:0,width:1280,height:3,background:G(.5),boxShadow:'0 0 20px '+G(.8)});tl.fromTo(sc,{y:0},{y:720,duration:4,ease:'none',repeat:1},0);vign();}
+  const __bgEls=[...hud.children].slice(__n0);
+  if(Q.get('demo')){ /* demo de 30 s: fundo + coisas passando na tela; mode = full | calm | duck */
+    const MODE=Q.get('mode')||'full';
+    const wrap=mk('',null,null,{position:'absolute',inset:0});
+    __bgEls.forEach(e=>wrap.appendChild(e));
+    const QUIET={opacity:.28,filter:'blur(1.6px) saturate(.55)'},LOUD={opacity:1,filter:'blur(0px) saturate(1)'};
+    gsap.set(wrap,{opacity:1,filter:'blur(0px) saturate(1)'});
+    const dim=(a,b)=>{tl.to(wrap,{...QUIET,duration:.7,ease:'power2.inOut'},a);tl.to(wrap,{...LOUD,duration:.7,ease:'power2.inOut'},b)};
+    if(MODE==='calm')gsap.set(wrap,QUIET);
+    if(MODE==='duck'){dim(8.4,17.6);dim(21.4,29.2)}
+    $('#chap').textContent='opção '+V+' · '+({full:'fundo cheio',calm:'fundo calmo fixo',duck:'fundo que abaixa sozinho'})[MODE];
+    const cap=(t,len,txt)=>{const c=mk('ant',txt,null,{position:'absolute',left:0,right:0,bottom:46,textAlign:'center',fontSize:'44px',color:'#fff',textShadow:'0 4px 18px #000,0 0 6px #000'});gsap.set(c,{opacity:0});tl.fromTo(c,{opacity:0,y:18},{opacity:1,y:0,duration:.4,ease:E},t).to(c,{opacity:0,duration:.3},t+len-.3)};
+    const panel=(t0,t1,title,ph)=>{const p=mk('mono',`<div style="padding:12px 18px;border-bottom:1px solid ${G(.4)};color:#bfe;font:700 16px JBM,monospace">${title}</div>`,null,{position:'absolute',left:170,top:110,width:940,height:ph||440,border:'2px solid '+G(.6),borderRadius:12,background:'rgba(5,12,10,.93)',boxShadow:'0 0 40px rgba(0,0,0,.6)'});gsap.set(p,{opacity:0});tl.fromTo(p,{opacity:0,y:24},{opacity:1,y:0,duration:.5,ease:E},t0).to(p,{opacity:0,y:-10,duration:.4},t1-.4);return p};
+    const nd=(p,t,x,y,w,txt,col)=>{const b=mk('mono',txt,p,{position:'absolute',left:x,top:y,width:w,height:62,border:'2px solid '+(col||G(.8)),borderRadius:8,background:'rgba(10,30,22,.9)',font:'700 19px JBM,monospace',color:'#e6fff0',display:'flex',alignItems:'center',justifyContent:'center'});gsap.set(b,{opacity:0,scale:.85});tl.to(b,{opacity:1,scale:1,duration:.4,ease:E},t);return b};
+    const ar=(p,t,x,y,w)=>{const a=mk('',null,p,{position:'absolute',left:x,top:y,width:0,height:4,background:'#ffb000',boxShadow:'0 0 10px #ffb000'});tl.to(a,{width:w,duration:.5,ease:'power1.out'},t)};
+    cap(.6,3,'Aqui o fundo é só atmosfera');
+    lowerThird(4,3.6,'ATENÇÃO','Kernel Linux','versão 7.0 · estável','⚠️');
+    cap(8.2,.1,'');
+    /* diagrama 1: fluxo de uma leitura de arquivo */
+    const p1=panel(9,17.4,'$ strace -c cat arquivo.txt',340);
+    ['Aplicativo','Syscall read()','Kernel (VFS)','Driver NVMe','Disco'].forEach((n,i)=>{nd(p1,9.6+i*.9,24+i*180,180,160,n,i===3?'#ffb000':null);if(i<4)ar(p1,10.1+i*.9,24+i*180+160,210,20)});
+    ['1','2','3','4','5'].forEach((n,i)=>{const c=mk('ant',n,p1,{position:'absolute',left:90+i*180,top:110,fontSize:'38px',color:G(.9)});gsap.set(c,{opacity:0});tl.to(c,{opacity:1,duration:.3},9.7+i*.9)});
+    const note=mk('mono','Cada passo custa tempo: por isso o cache de páginas existe.',p1,{position:'absolute',left:24,top:270,font:'500 20px JBM,monospace',color:'#9db'});gsap.set(note,{opacity:0});tl.to(note,{opacity:1,duration:.4},14.4);
+    cap(18,3.2,'Voltamos para o fundo cheio');
+    chips(18.2,['Rápido','Estável','Sem mimimi'],.5);
+    /* diagrama 2: árvore do kernel */
+    const p2=panel(22,29.6,'$ tree /sys/kernel',390);
+    nd(p2,22.6,370,70,200,'Kernel');
+    ['Agendador','Memória','Drivers','Rede'].forEach((n,i)=>{nd(p2,23.4+i*.5,30+i*225,230,190,n,i===2?'#ffb000':null);
+      const l=mk('',null,p2,{position:'absolute',left:470,top:132,width:2,height:0,background:G(.7),transformOrigin:'0 0'});
+      const tx=30+i*225+95-470,ty=98,len=Math.hypot(tx,ty),ang=Math.atan2(ty,tx)*180/Math.PI;
+      gsap.set(l,{rotation:ang-90,height:len});gsap.set(l,{opacity:0});tl.to(l,{opacity:1,duration:.4},23.2+i*.5)});
+    cap(26.4,2.8,'O fundo não compete com o desenho');
+  }
 }
 
 /* ===== fundo + relógio ===== */

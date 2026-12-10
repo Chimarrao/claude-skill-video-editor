@@ -5,14 +5,15 @@ const fr={superlight:'/tmp/idv/frames/superlight',live:'/tmp/idv/frames/live'};
 const b=await puppeteer.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox','--allow-file-access-from-files','--disable-gpu','--font-render-hinting=none']});
 const p=await b.newPage();await p.setViewport({width:1280,height:720});
 const bgn=scene==='reel'?'superlight':scene==='caption'?'live':'';
-await p.goto(`file://${HERE}/stage.html?style=${style}&scene=${scene}&v=${vv||1}&render=1&fr=${fr[bgn]||''}`);
+await p.goto(`file://${HERE}/stage.html?style=${style}&scene=${scene}&v=${vv||1}&render=1&mode=${process.env.MODE||''}&demo=${process.env.DEMO||''}&fr=${fr[bgn]||''}`);
 await p.waitForFunction('window.READY');await p.evaluate('document.fonts.ready');
 const dur=await p.evaluate('window.DUR'),ev=await p.evaluate('window.EV'),aud=await p.evaluate('window.AUDIO');
-const tmp='/tmp/idv/'+path.basename(out).replace('.mp4','_v.mp4');
+const PART=process.env.T1!==undefined;const tmp=PART?out:'/tmp/idv/'+path.basename(out).replace('.mp4','_v.mp4');
 const ff=spawn('ffmpeg',['-y','-v','error','-f','image2pipe','-framerate','30','-c:v','mjpeg','-i','-','-c:v','libx264','-pix_fmt','yuv420p','-crf','18','-preset','veryfast',tmp],{stdio:['pipe','inherit','inherit']});
-const N=Math.round(dur*30);
-for(let i=0;i<N;i++){await p.evaluate(t=>window.__seek(t),i/30);const buf=await p.screenshot({type:'jpeg',quality:90});if(!ff.stdin.write(buf))await new Promise(r=>ff.stdin.once('drain',r));}
+const N=Math.round(dur*30);const I0=PART?Math.round(+process.env.T0*30):0,I1=PART?Math.round(+process.env.T1*30):N;
+for(let i=I0;i<I1;i++){await p.evaluate(t=>window.__seek(t),i/30);const buf=await p.screenshot({type:'jpeg',quality:90});if(!ff.stdin.write(buf))await new Promise(r=>ff.stdin.once('drain',r));}
 ff.stdin.end();await new Promise(r=>ff.on('close',r));await b.close();
+if(PART){console.log('parte ok',out);process.exit(0)}
 // áudio: trilha de SFX SEPARADA (stem .wav, volumes baixos) + narração; o mp4 leva os dois mixados só para prévia
 const sf={whoosh:['assets/sfx/whoosh.wav',.20],pop:['assets/sfx/pop.wav',.22],tick:['assets/sfx/tick.wav',.15],hit:['assets/sfx/hit.wav',.35]};
 const stem=out.replace('.mp4','_sfx.wav');
