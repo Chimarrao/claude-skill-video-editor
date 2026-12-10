@@ -305,8 +305,11 @@ def apply(
     devolve              (trilhas_novas_na_ordem, duracao_total_us)
     """
     roles = pack["roles"]
-    promo_dur = custom_promo["dur_us"] if custom_promo else _duration(roles["promo_video"])
+    no_promo = promo_time_us is None  # padrão desde 2026-12-09: SEM propaganda no meio do vídeo (curso só na descrição/comentário)
+    promo_dur = 0 if no_promo else (custom_promo["dur_us"] if custom_promo else _duration(roles["promo_video"]))
     ending_dur = _duration(roles["final"])
+    if no_promo:
+        promo_time_us = resume_us = 0
     resume_us = promo_time_us if resume_us is None else resume_us
     delta = promo_dur - (
         resume_us - promo_time_us
@@ -316,7 +319,8 @@ def apply(
     total = max(narr_end, ending_start + ending_dur)
 
     base_tracks = [t for t in tracks if t.get("name") in ("filler", "clips", "overlay", "narration")]
-    _make_room(base_tracks, mats, promo_time_us, resume_us, promo_dur)
+    if not no_promo:
+        _make_room(base_tracks, mats, promo_time_us, resume_us, promo_dur)
     by_name = {t["name"]: t for t in tracks}
 
     # preenchimento e B-roll vão até o fim (a vinheta final fica POR CIMA do B-roll)
@@ -337,7 +341,9 @@ def apply(
             last_seg["source_timerange"]["duration"] += int(round(extra * (last_seg.get("speed") or 1.0)))
 
     # propaganda: vídeo na trilha de clipes + áudio na da narração (loudness vem nos extras do áudio)
-    if custom_promo:  # propaganda própria (ex.: anúncio do curso): segmentos prontos de vídeo comum + áudio comum
+    if no_promo:
+        promo_video = promo_audio = None
+    elif custom_promo:  # propaganda própria (ex.: anúncio do curso): segmentos prontos de vídeo comum + áudio comum
         promo_video, promo_audio = custom_promo["video_seg"], custom_promo["audio_seg"]
         for _s in (promo_video, promo_audio):
             _s["target_timerange"] = {"start": promo_time_us, "duration": promo_dur}
@@ -370,6 +376,8 @@ def apply(
     audio_template = next(t for t in tracks if t["type"] == "audio")
 
     # avatar no canto: antes da propaganda e depois dela, até a vinheta final
+    if no_promo:  # divide o avatar onde o trecho inicial acaba (sem vão de propaganda)
+        promo_time_us = min(_duration(roles["avatar_start"]), ending_start)
     avatar_first = _clone(roles["avatar_start"], mats, 0, promo_time_us)
     cont_src_start = roles["avatar_continues"]["segment"]["source_timerange"]["start"]
     avatar_rest = _clone(

@@ -14,6 +14,7 @@ Roda em animacao/ depois de `plan.py`. Sai com 1 se houver ERRO; AVISO pede olha
  P11 legendas    legenda (rótulo) de B-roll nunca entra < 1,5 s depois de uma animação sair, nem a legenda some e volta (pisca-pisca)
  P12 sem aspas   rótulo/título sem crase, aspas ou apóstrofo em volta de nome técnico (X11, apps, comandos aparecem escritos, sem aspas)
  P13 sincronia   logo/rótulo ancorado numa palavra que não é a falada (ex.: Zorin ancorado em "senão"); item precisa ficar ≥ 1,5 s completo
+ P14 final       nenhuma animação/legenda entra nos últimos `final_before_end` s (a vinheta final cobre; o usuário cortou "legenda do nada" no fim)
  P10 quadro      ícone ou RÓTULO a < 60 px da borda do quadro ou dentro da zona do avatar (canto inferior direito), já com ampliação/deslocamento
 Grava qa/gate_plan.json. Uso: python gate_plan.py [--gap 0.9] [--allow-empty id1,id2]
 """
@@ -178,6 +179,8 @@ for a, b in merged + [[plan["duration"], plan["duration"]]]:
         vazios.append((round(t, 1), round(a, 1)))
     t = max(t, b)
 for a, b in vazios:
+    if b >= plan["duration"] - 0.5 and (b - a) <= float(plan.get("final_before_end") or 6.9) + 4.0:
+        continue  # fecho do vídeo: a vinheta final cobre este trecho
     ids = [i for i, w in plan["windows"].items() if w[0] <= a + 0.1 and w[1] >= b - 0.1]
     if ids and all(i in permitidos for i in ids):
         continue
@@ -269,6 +272,15 @@ if _tp.exists():
                 perto = [abs(s - te) for n, s in _falas if n.startswith(nomes[0]) and abs(s - te) < 12]
                 if perto and min(perto) > 1.2:
                     aviso("P13 sincronia", f"[{c['id']}] '{lab}' entra em {te:.1f}s mas '{lab.split()[0]}' é falado a {min(perto):.1f}s: ancore o item na palavra falada")
+
+# P14 final: a vinheta final começa `final_before_end` s antes do fim; nada de animação/legenda nova ali (surgia "do nada" por cima da vinheta)
+_fz = plan["duration"] - float(plan.get("final_before_end") or 6.9)
+for _n, _t in plan.get("events", []):
+    if _n.endswith("-in") and _t > _fz - 0.2:
+        erro("P14 final", f"'{_n}' entra em {_t:.1f}s, dentro da vinheta final (começa em {_fz:.1f}s): termine a última animação antes ou encurte-a")
+for _a, _b in plan.get("overlay_light", []):
+    if _a > _fz - 0.2:
+        erro("P14 final", f"legenda de B-roll entra em {_a:.1f}s, dentro da vinheta final ({_fz:.1f}s)")
 
 os.makedirs(cwd / "qa", exist_ok=True)
 json.dump(dict(errors=errors, warnings=warns, gap=GAP), open(cwd / "qa/gate_plan.json", "w"), ensure_ascii=False, indent=1)
