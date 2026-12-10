@@ -40,6 +40,7 @@ DRAFTS = Path(
     os.environ.get("CAPCUT_DRAFTS_DIR")
     or (Path.home() / "Movies/CapCut/User Data/Projects/com.lveditor.draft")
 )  # CAPCUT_DRAFTS_DIR + CAPCUT_TEST=1: teste em pasta temporária (symlink em vez de cópia)
+ROOT_STR = os.environ.get("CAPCUT_DRAFT_ROOT_STR") or str(DRAFTS)  # caminho REAL no Mac (quando o script roda numa VM com a pasta montada)
 PH = "##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##"
 CANVAS_W, CANVAS_H = 1920, 1080
 BASE_NAMES = ("VideoGen-macos-FIX", "VideoGen-UNIX-Sovietico", "VideoGen-unix-sovietico")
@@ -170,8 +171,8 @@ def copy_media(src, dst):
 
 def _copy(src, dst):
     """Copia a mídia para o draft sem ocupar espaço extra (clonefile do APFS); no modo de teste usa link simbólico."""
-    if dst.exists():
-        return
+    if dst.exists() and dst.stat().st_size == Path(src).stat().st_size:
+        return  # já copiado (retomável: o precopy_media.py copia em etapas quando o disco é lento)
     if os.environ.get("CAPCUT_TEST") == "1":
         os.symlink(os.path.abspath(src), dst)
         return
@@ -238,14 +239,17 @@ def build(spec, backup=True, force=False):
     overlay = Path(spec["overlay"]) if spec.get("overlay") else (Path(spec["overlay_parts"][0]["file"]) if spec.get("overlay_parts") else None)  # partes sozinhas também contam como overlay
     assert voice.exists(), f"voz não encontrada: {voice}"
     project = DRAFTS / name
-    if project.exists():
+    if project.exists() and os.environ.get("CAPCUT_RESUME") == "1":
+        pass  # projeto parcial (mídia já pré-copiada): reaproveita a pasta
+    elif project.exists():
         if backup:
             backup = DRAFTS / f".backup_{name}_{time.strftime('%Y%m%d_%H%M%S')}"
             shutil.move(str(project), str(backup))
             print(f"[capcut] backup do draft anterior: {backup}")
         else:
             shutil.rmtree(project)
-    shutil.copytree(TEMPLATE, project)
+    if not project.exists():
+        shutil.copytree(TEMPLATE, project)
     media_dir = project / "media"
     media_dir.mkdir(exist_ok=True)
     tmp_dir = Path("/tmp") / f"capcut_{uuid.uuid4().hex[:6]}"
@@ -641,8 +645,8 @@ def build(spec, backup=True, force=False):
         {
             "draft_id": new_id,
             "draft_name": name,
-            "draft_fold_path": str(project),
-            "draft_root_path": str(DRAFTS),
+            "draft_fold_path": f"{ROOT_STR}/{project.name}",
+            "draft_root_path": ROOT_STR,
             "draft_cover": "draft_cover.jpg",
             "tm_draft_create": now_us,
             "tm_draft_modified": now_us,
@@ -673,10 +677,10 @@ def build(spec, backup=True, force=False):
         {
             "draft_id": new_id,
             "draft_name": name,
-            "draft_fold_path": str(project),
-            "draft_root_path": str(DRAFTS),
-            "draft_json_file": str(project / "draft_info.json"),
-            "draft_cover": str(project / "draft_cover.jpg"),
+            "draft_fold_path": f"{ROOT_STR}/{project.name}",
+            "draft_root_path": ROOT_STR,
+            "draft_json_file": f"{ROOT_STR}/{project.name}/draft_info.json",
+            "draft_cover": f"{ROOT_STR}/{project.name}/draft_cover.jpg",
             "tm_draft_create": now_us,
             "tm_draft_modified": now_us,
             "tm_draft_removed": 0,
