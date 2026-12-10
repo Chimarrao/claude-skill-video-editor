@@ -555,7 +555,7 @@ if(SCENE==='bg'){
       pill(14.4,19.8,'Cinnamon 6.8');
       const card=mk('',`<div style="font:800 26px Inter,sans-serif;color:#fff;margin-bottom:12px">Wayland: suporte oficial</div>`,null,{position:'absolute',left:870,top:80,width:372,padding:'18px 20px',background:'rgba(14,18,22,.94)',border:'1px solid rgba(255,255,255,.2)',borderRadius:16});
       gsap.set(card,{opacity:0});tl.fromTo(card,{opacity:0,x:60},{opacity:1,x:0,duration:.5,ease:E},20.4);tl.to(card,{opacity:0,duration:.35},26.1);
-      [['Aceleração 3D',21.2],['Telas de alta resolução',22.5],['Escala fracionada',24.2]].forEach(([tx,tt],i)=>{const r=mk('',`<span style="display:inline-block;width:34px;height:34px;border-radius:50%;background:#ffb000;color:#111;text-align:center;line-height:34px;font:800 20px Inter,sans-serif;margin-right:12px">${i+1}</span>${tx}`,card,{font:'700 24px Inter,sans-serif',color:'#fff',padding:'10px 0'});gsap.set(r,{opacity:0});tl.to(r,{opacity:1,duration:.3},tt);ev(tt,'tick')});
+      [['Aceleração 3D',21.2],['Telas de alta resolução',22.5],['Escala fracionada',24.2]].forEach(([tx,tt],i)=>{const r=mk('',`<span style="flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;background:#ffb000;color:#111;font:800 20px/1 Inter,sans-serif">${i+1}</span><span>${tx}</span>`,card,{display:'flex',alignItems:'center',gap:'16px',font:'700 24px Inter,sans-serif',color:'#fff',padding:'10px 0'});gsap.set(r,{opacity:0});tl.to(r,{opacity:1,duration:.3},tt);ev(tt,'tick')});
       /* A-roll 2 */
       bub(840,300,ICO.X,'Sessão padrão',27.8,33.9,'#ffb000');bub(440,300,ICO.M,'Instala o Mint 27',31.2,33.9);arr(540,740,300,32.2,33.9);
       /* footage 2 e 3 */
