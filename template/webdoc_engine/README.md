@@ -14,3 +14,13 @@ Aprendido com o feedback do LiberNT (10/12/2026). Regras que o motor força (gat
 8. Rascunho: o CapCut lê `Timelines/<id>/draft_info.json`; para refazer, mover a pasta antiga para fora e tirar a entrada de root_meta_info.json.
 Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_win.sh (repetir até completar; ~100 s/janela pesada) → ravatar.mjs, bgshot.mjs
 (+filler 600 s), ev.mjs (+SFX) → mkspec.py → precopy_media.py → build_draft.py → postprocess_draft.py.
+
+
+## Gates adicionais (feedback 2 do LiberNT, 11/12/2026)
+- Animação e B-roll NUNCA se misturam, nem com "selo" sobre o B-roll: o build deduz os blocos A (união dos intervalos que a cena registra em `window.IV`) e põe B-roll (2x) nos VÃOS (≥ 2,5 s; vãos menores ficam só com o A-roll). `build.py` sai com erro se um clipe sobrepor A/P.
+- Cada grupo de animação é definido por inteiro dentro da cena (início e fim explícitos, termina antes do próximo grupo). Nada de item descartado por cair em B-roll: se `DROP` aparecer no build, reescreva a cena (buracos em grades/linhas já deram bug).
+- Selo + texto sempre centralizados (`cstamp`/`ctxt`); cards com número alinhado (flex); barra com rótulo/valor fora da barra (nunca texto sobre a barra).
+- Avatar: tag "Lucas", SEM brilho/box-shadow translúcido (no CapCut o alfa translúcido amarelo vira disco amarelo bugado sobre fundo escuro).
+- Trilhas separadas no rascunho: `clips` (B-roll), `animacao`, `prints`, `avatar`, `text` (legendas dele), `SFX`. SFX = um segmento por efeito (cortar 1 clique + delete); volume por tipo.
+- Logos com ligação com a realidade: IA em programação → logo do Claude (`claude.png`); várias IAs → Claude, GPT, Copilot; imagens → GPT Image, Nano Banana; usar sempre o logo do que é de fato usado, colorido/oficial.
+- Blocos A ≤ ~15 s (o build imprime os maiores); janelas do overlay = 1 por bloco (partes só >14 s).
