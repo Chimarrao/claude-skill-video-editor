@@ -1,8 +1,23 @@
+// gate: (1) DROP; (2) sobreposição entre peças de animação (bolha/rótulo/selo/texto/card) em qualquer instante; (3) peças fora do centro (desequilíbrio)
 import {createRequire} from 'module';const rq=createRequire(process.env.NODE_PATH+'/x.js');const puppeteer=rq('puppeteer-core');import path from 'path';
 const HERE=path.dirname(new URL(import.meta.url).pathname);
 const b=await puppeteer.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox','--allow-file-access-from-files','--disable-gpu']});
 const p=await b.newPage();await p.setViewport({width:1280,height:720});p.on('pageerror',e=>console.log('ERR',e.message));
 await p.goto('file://'+HERE+'/stage.html?ov=1');await p.waitForFunction('window.READY',{timeout:30000});
-console.log((await p.evaluate('window.DROP')).join('\n'));
-const ev=await p.evaluate('window.EV');const c={};ev.forEach(e=>c[e[1]]=(c[e[1]]||0)+1);console.log('EVENTOS',JSON.stringify(c));
+console.log('DROP:',(await p.evaluate('window.DROP')).join(' | '));
+const END=await p.evaluate('window.DUR');const bad=new Map();const bal=[];
+for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
+ const r=await p.evaluate(()=>{const op=e=>{let o=1;for(let x=e;x&&x!==document.body;x=x.parentElement)o*=parseFloat(getComputedStyle(x).opacity);return o};
+  const v=window.ITEMS.map(([e,k])=>({e,k,o:op(e),r:e.getBoundingClientRect(),t:(e.textContent||'').trim().slice(0,28)})).filter(x=>x.o>.55&&x.r.width>0);
+  const out=[];for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){const a=v[i],c=v[j];
+   if(a.e.closest('[style*="z-index: 5"]')&&a.e.parentElement===c.e.parentElement)continue;
+   const w=Math.min(a.r.right,c.r.right)-Math.max(a.r.left,c.r.left),h=Math.min(a.r.bottom,c.r.bottom)-Math.max(a.r.top,c.r.top);
+   if(w>6&&h>6&&w*h>300)out.push([a.k+':'+a.t,c.k+':'+c.t,Math.round(w*h)])}
+  let l=1e9,rr=-1e9;v.forEach(x=>{if(x.r.width<1100){l=Math.min(l,x.r.left);rr=Math.max(rr,x.r.right)}});
+  return {out,l,rr,n:v.length}});
+ r.out.forEach(([a,c,ar])=>{const k=a+' x '+c;if(!bad.has(k))bad.set(k,[t,ar])});
+ if(r.n>=2&&Math.abs((r.l+r.rr)/2-640)>110)bal.push([+t.toFixed(2),Math.round((r.l+r.rr)/2)]);}
+console.log('SOBREPOSIÇÕES:',bad.size);for(const [k,[t,a]] of bad)console.log('  t=',t.toFixed(1),k,a+'px²');
+let runs=0,cur=0,last=-9;for(const [t] of bal){cur=(t-last<=.3)?cur+.25:0;if(cur>=3&&cur<3.25){runs++;console.log('  desequilíbrio t≈',t.toFixed(1),'centro',bal.find(b=>b[0]==t)[1])}last=t}
+console.log('DESEQUILIBRADOS (>=3s seguidos fora do centro):',runs);
 await b.close();
