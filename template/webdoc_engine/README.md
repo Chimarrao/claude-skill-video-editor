@@ -24,3 +24,10 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 - Trilhas separadas no rascunho: `clips` (B-roll), `animacao`, `prints`, `avatar`, `text` (legendas dele), `SFX`. SFX = um segmento por efeito (cortar 1 clique + delete); volume por tipo.
 - Logos com ligação com a realidade: IA em programação → logo do Claude (`claude.png`); várias IAs → Claude, GPT, Copilot; imagens → GPT Image, Nano Banana; usar sempre o logo do que é de fato usado, colorido/oficial.
 - Blocos A ≤ ~15 s (o build imprime os maiores); janelas do overlay = 1 por bloco (partes só >14 s).
+
+## Gates da rodada 3 (11/12) — LiberNT
+- **Logo com contraste**: logos escuros (wine, usb, nvme, gnome, amd, copilot, reactos…) entram em disco claro (#eef2f7); bolhas usam gradiente azul claro, nunca quase-preto. Medir luminância média do PNG (<~90 = escuro).
+- **B-roll limpo**: nunca clipe com banner/overlay/texto de terceiros (ex.: "Meet Eagle" no site do Bottles) nem tela preta. Conferir contact sheet de TODOS os clipes (15% e 85%) e luminância média > ~10 antes de montar; fixar in-points com HINTS (`'ancora+offset'`).
+- **Nada cobre nada**: `check.mjs` amostra a cada 0,25 s as peças (bolha, rótulo, selo, texto, card) e falha se houver interseção > 300 px². Meta: 0.
+- **Setas geométricas**: x1=cx1+S/2+18, x2=cx2−S/2−18 (400→880, S=170: 503→777). Texto sobre a seta centralizado (`ctxt`).
+- **Equilíbrio**: grupos centralizados em x=640; item sozinho nasce em 640 e desliza para a posição quando o parceiro chega (`{from:640,at:t}`); o gate acusa >3 s fora do centro.
