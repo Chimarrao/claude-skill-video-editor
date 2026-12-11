@@ -9,7 +9,13 @@ from copy import deepcopy
 D=os.path.expanduser('~/mnt/com.lveditor.draft/LiberNT')
 H=os.path.expanduser('~/mnt/Tecnologia/LiberNT/animacao')
 SFX=os.path.expanduser('~/mnt/Tecnologia/.claude/skills/animacao-narracao/assets/sfx')
-LEG=json.load(open(H+'/legendas_usuario.json'));PLAN=json.load(open(H+'/plan.json'));EV=json.load(open(H+'/ev.json'))['ev']
+import sys;sys.path.insert(0,os.path.expanduser('~/mnt/Tecnologia/.claude/skills/animacao-narracao/scripts/capcut'))
+import native_captions as NC
+# legendas: (1) as feitas à mão pelo usuário têm prioridade; (2) senão, nativas geradas (ATIVO POR PADRÃO; NATIVE_CAPTIONS=0 ou animacao/native_captions.off desliga)
+if os.path.exists(H+'/legendas_usuario.json'): LEG=json.load(open(H+'/legendas_usuario.json'))
+elif NC.enabled(H): LEG=NC.build(H+'/transcription.json')
+else: LEG={'tracks':[],'materials':{}}
+PLAN=json.load(open(H+'/plan.json'));EV=json.load(open(H+'/ev.json'))['ev']
 VOL={'whoosh':.20,'pop':.22,'tick':.15,'hit':.35};SFX_GAIN=0.5      # mesmo ganho efetivo da trilha contínua anterior
 def uid(): return str(uuid.uuid4()).upper()
 def wav_dur(n):
