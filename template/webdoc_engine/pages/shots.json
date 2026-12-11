@@ -1,0 +1,124 @@
+[
+ {
+  "id": "p_home",
+  "url": "https://libernt.com/pt/",
+  "wait": 14,
+  "marks": [
+   "Um sistema operacional NT gratuito."
+  ]
+ },
+ {
+  "id": "p_about_nt",
+  "url": "https://libernt.com/pt/about/",
+  "wait": 14,
+  "scroll": "Visão geral",
+  "marks": [
+   "implementa a arquitetura Windows NT",
+   "fork do ReactOS"
+  ]
+ },
+ {
+  "id": "p_about_plat",
+  "url": "https://libernt.com/pt/about/",
+  "wait": 14,
+  "scroll": "ARM64, x86-64 e x86 de 32 bits",
+  "marks": [
+   "ARM64, x86-64 e x86 de 32 bits"
+  ]
+ },
+ {
+  "id": "p_about_clean",
+  "url": "https://libernt.com/pt/about/",
+  "wait": 14,
+  "scroll": "A implementação é clean-room",
+  "marks": [
+   "A implementação é clean-room",
+   "o código do Windows nunca é copiado ou transcrito"
+  ]
+ },
+ {
+  "id": "p_about_comp",
+  "url": "https://libernt.com/pt/about/",
+  "wait": 14,
+  "scroll": "Principais componentes",
+  "marks": [
+   "VMM, um gerenciador de memória e pool de kernel clean-room",
+   "um novo driver NTFS",
+   "o modelo de driver de exibição WDDM"
+  ]
+ },
+ {
+  "id": "p_kernel",
+  "url": "https://libernt.com/pt/news/libernt-in-house-kernel/",
+  "wait": 14,
+  "marks": [
+   "O próprio kernel agora é nosso"
+  ]
+ },
+ {
+  "id": "p_tom",
+  "url": "https://www.tomshardware.com/software/windows/developer-vibe-codes-windows-11-alternative-operating-system-for-amd64-arm64-and-riscv64-hardware-libernt-is-a-free-64-bit-clone-promising-reliable-stable-and-efficient-performance",
+  "wait": 10,
+  "marks": [
+   "a fork of ReactOS has already got a new boot loader, graphics stack, memory manager"
+  ],
+  "scroll": "a fork of ReactOS has already got a new boot loader",
+  "hide": [
+   "iframe",
+   "ins",
+   ".adsbygoogle",
+   "[id*=google_ads]",
+   "[class*=advert]",
+   "[class*=-ad-]",
+   "[class*=ad-slot]",
+   "[id*=adslot]",
+   "[class*=ad_]",
+   "[class*=Ad_]",
+   "[class*=sticky]",
+   "[id*=cookie]",
+   "[class*=cookie]",
+   "[class*=consent]"
+  ]
+ },
+ {
+  "id": "p_itc",
+  "url": "https://www.it-connect.fr/libernt-test-os-libre-windows-11/",
+  "wait": 10,
+  "marks": [
+   "ni Windows, ni Linux"
+  ]
+ },
+ {
+  "id": "p_linuxiac",
+  "url": "https://linuxiac.com/libernt-new-reactos-fork-aims-for-windows-11-compatibility/",
+  "wait": 10,
+  "marks": [
+   "LiberNT does not use the Linux kernel"
+  ],
+  "scroll": "LiberNT does not use the Linux kernel",
+  "hide": [
+   "iframe",
+   "ins",
+   ".adsbygoogle",
+   "[id*=google_ads]",
+   "[class*=advert]",
+   "[class*=-ad-]",
+   "[class*=ad-slot]",
+   "[id*=adslot]",
+   "[class*=ad_]",
+   "[class*=Ad_]",
+   "[class*=sticky]",
+   "[id*=cookie]",
+   "[class*=cookie]",
+   "[class*=consent]"
+  ]
+ },
+ {
+  "id": "p_wikint",
+  "url": "https://pt.wikipedia.org/wiki/Windows_NT",
+  "wait": 6,
+  "marks": [
+   "Windows NT é uma família de sistemas operacionais produzidos pela Microsoft"
+  ]
+ }
+]

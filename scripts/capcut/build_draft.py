@@ -248,8 +248,8 @@ def build(spec, backup=True, force=False):
             print(f"[capcut] backup do draft anterior: {backup}")
         else:
             shutil.rmtree(project)
-    if not project.exists():
-        shutil.copytree(TEMPLATE, project)
+    if not (project / "draft_info.json").exists():
+        shutil.copytree(TEMPLATE, project, dirs_exist_ok=True)  # também no RESUME (pasta só com media/)
     media_dir = project / "media"
     media_dir.mkdir(exist_ok=True)
     tmp_dir = Path("/tmp") / f"capcut_{uuid.uuid4().hex[:6]}"
