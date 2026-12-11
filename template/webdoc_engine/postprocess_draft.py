@@ -1,41 +1,67 @@
 #!/usr/bin/env python3
-"""Pós-processo do rascunho CapCut: avatar do KIT (loop alpha) no lugar do avatar do pacote de marca; legendas nativas do usuário reinjetadas (trilha de texto própria)."""
-import json,uuid,os,glob,sys
+"""Pós-processo do rascunho CapCut (trilhas bem separadas, tudo editável 1 clique + delete):
+ - animacao / prints: janelas do overlay separadas por tipo (A = animação sobre A-roll, P = print com marca-texto)
+ - avatar: avatar do KIT (loop alpha) no lugar do avatar do pacote de marca
+ - SFX: UM segmento por efeito (não um áudio contínuo)
+ - legendas nativas do usuário reinjetadas (trilha de texto própria)"""
+import json,uuid,os,glob,shutil
 from copy import deepcopy
 D=os.path.expanduser('~/mnt/com.lveditor.draft/LiberNT')
 H=os.path.expanduser('~/mnt/Tecnologia/LiberNT/animacao')
-LEG=json.load(open(H+'/legendas_usuario.json'))
+SFX=os.path.expanduser('~/mnt/Tecnologia/.claude/skills/animacao-narracao/assets/sfx')
+LEG=json.load(open(H+'/legendas_usuario.json'));PLAN=json.load(open(H+'/plan.json'));EV=json.load(open(H+'/ev.json'))['ev']
+VOL={'whoosh':.20,'pop':.22,'tick':.15,'hit':.35};SFX_GAIN=0.5      # mesmo ganho efetivo da trilha contínua anterior
 def uid(): return str(uuid.uuid4()).upper()
+def wav_dur(n):
+    import subprocess;return int(float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'{SFX}/{n}.wav']))*1e6)
+for n in VOL: shutil.copyfile(f'{SFX}/{n}.wav',f'{D}/media/sfx_{n}.wav')
+def clone_refs(seg,byid,M):
+    refs=[]
+    for r in seg.get('extra_material_refs',[]):
+        k,m=byid[r];m2=deepcopy(m);m2['id']=uid();M[k].append(m2);refs.append(m2['id'])
+    return refs
 def fix(path):
     d=json.load(open(path));M=d['materials']
     byid={m['id']:(k,m) for k,v in M.items() if isinstance(v,list) for m in v if isinstance(m,dict) and 'id' in m}
     tr=d['tracks']
-    # 1) tira avatar do pacote de marca
-    ia=[i for i,t in enumerate(tr) if t.get('name')=='avatar']
-    assert ia,'sem trilha avatar'
     final=next(t for t in tr if t.get('name')=='final'); fstart=final['segments'][0]['target_timerange']['start']
-    ov=next(t for t in tr if t.get('name')=='overlay'); oseg=ov['segments'][0]
-    pos=ia[0]; tr.pop(pos)
-    # 2) avatar do kit em loop de 10 s
-    kind,omat=byid[oseg['material_id']]
-    mat=deepcopy(omat);mid=uid();mat.update(id=mid,duration=10_000_000,path=omat['path'].rsplit('/',1)[0]+'/avatar_loop.mov',material_name='avatar_loop.mov')
-    M[kind].append(mat)
+    # 1) overlay -> animacao + prints
+    ov=next(t for t in tr if t.get('name')=='overlay'); assert len(ov['segments'])==len(PLAN['windows'])
+    oseg0=deepcopy(ov['segments'][0]);ovpos=tr.index(ov)
+    tA={'id':uid(),'type':'video','name':'animacao','segments':[],'flag':0,'attribute':0,'is_default_name':False}
+    tP={'id':uid(),'type':'video','name':'prints','segments':[],'flag':0,'attribute':0,'is_default_name':False}
+    for s,w in zip(ov['segments'],PLAN['windows']): (tP if w['k']=='P' else tA)['segments'].append(s)
+    tr[ovpos:ovpos+1]=[t for t in (tA,tP) if t['segments']]
+    # 2) avatar do kit
+    ia=[i for i,t in enumerate(tr) if t.get('name')=='avatar'];pos=ia[0];tr.pop(pos)
+    kind,omat=byid[oseg0['material_id']]
+    mat=deepcopy(omat);mid=uid();mat.update(id=mid,duration=10_000_000,path=omat['path'].rsplit('/',1)[0]+'/avatar_loop.mov',material_name='avatar_loop.mov');M[kind].append(mat)
     segs=[];t=0;L=10_000_000
     while t<fstart:
-        dur=min(L,fstart-t);s=deepcopy(oseg);s['id']=uid();s['material_id']=mid
-        s['target_timerange']={'start':t,'duration':dur};s['source_timerange']={'start':0,'duration':dur}
-        refs=[]
-        for r in oseg.get('extra_material_refs',[]):
-            k,m=byid[r];m2=deepcopy(m);m2['id']=uid();M[k].append(m2);refs.append(m2['id'])
-        s['extra_material_refs']=refs;segs.append(s);t+=dur
+        dur=min(L,fstart-t);s=deepcopy(oseg0);s['id']=uid();s['material_id']=mid
+        s['target_timerange']={'start':t,'duration':dur};s['source_timerange']={'start':0,'duration':dur};s['render_index']=3
+        s['extra_material_refs']=clone_refs(oseg0,byid,M);segs.append(s);t+=dur
     tr.insert(pos,{'id':uid(),'type':'video','name':'avatar','segments':segs,'flag':0,'attribute':0,'is_default_name':False})
-    # 3) legendas do usuário (trilha de texto separada)
+    # 3) SFX: um segmento por efeito
+    st=next(t for t in tr if t.get('name')=='SFX');aseg0=deepcopy(st['segments'][0]);akind,amat0=byid[aseg0['material_id']]
+    mats={}
+    for n in VOL:
+        m=deepcopy(amat0);m.update(id=uid(),duration=wav_dur(n),path=amat0['path'].rsplit('/',1)[0]+f'/sfx_{n}.wav',name=f'sfx_{n}.wav' if 'name' in m else m.get('name'));
+        if 'material_name' in m: m['material_name']=f'sfx_{n}.wav'
+        M[akind].append(m);mats[n]=m
+    ss=[]
+    for tsec,n in sorted(EV):
+        if n not in VOL: continue
+        dur=mats[n]['duration'];s=deepcopy(aseg0);s['id']=uid();s['material_id']=mats[n]['id']
+        s['target_timerange']={'start':int(tsec*1e6),'duration':dur};s['source_timerange']={'start':0,'duration':dur};s['volume']=VOL[n]*SFX_GAIN
+        s['extra_material_refs']=clone_refs(aseg0,byid,M);ss.append(s)
+    st['segments']=ss
+    # 4) legendas do usuário
     for k,v in LEG['materials'].items():
-        M.setdefault(k,[]);have={m['id'] for m in M[k]}
-        M[k]+= [m for m in v if m['id'] not in have]
+        M.setdefault(k,[]);have={m['id'] for m in M[k]};M[k]+=[m for m in v if m['id'] not in have]
     ni=[i for i,t in enumerate(tr) if t['type']=='audio'][0]
     for t in LEG['tracks']:
         if not any(x['id']==t['id'] for x in tr): tr.insert(ni,t)
     json.dump(d,open(path,'w'),ensure_ascii=False,separators=(',',':'))
-    print(path[-60:],len(segs),'segs avatar;',sum(len(t['segments']) for t in LEG['tracks']),'legendas')
+    print(path[-45:],[(t.get('name') or t['type'],len(t['segments'])) for t in tr])
 for p in [D+'/draft_info.json',D+'/draft_content.json']+glob.glob(D+'/Timelines/*/draft_info.json'): fix(p)

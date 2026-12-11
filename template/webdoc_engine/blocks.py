@@ -1,62 +1,19 @@
-# Plano de blocos do LiberNT (pronto.wav). Cada bloco começa na âncora e vai até o início do próximo.
-#  ('A', início)                          animação (bolotas/carimbos/cartões) sobre o A-roll Linux (kit)
-#  ('F', início, fonte, in_s, selo)       B-roll em 2x (vídeo no CapCut; aqui só o selo/pill)
-#  ('P', início, página, [(marca, t)])    print de página com marca-texto (tela cheia)
-# início/t: nome de âncora, segundos, ou 'a_x+1.5'. Fontes em Assets/videos (SRC).
+# Plano do LiberNT: P (print com marca-texto) fixos + dicas de B-roll. Os blocos A (animação) saem da cena (engine/scene.js, via IV)
+# e o B-roll (F, sempre 2x) ocupa os VÃOS entre cenas — animação e B-roll nunca se sobrepõem.
 SRC={'Z':'MN3gutdJ_-I','W':'2lpluSPeQ_0','B':'BAqYTApBoJg','R':'RB7zgjs5t-c','N':'CwAMIQeo8NI','G':'gR4ToUnKxYo','X':'XrH5WlXvitY','M':'o42n2hHKxCk'}
 SPEED=2.0
-PLAN=[
- ('A',0),
- ('F','a_linux','Z',0,''),
- ('F','a_proj','B',390,''),
- ('A','a_notlinux'),
- ('P','a_hoje','p_home',[(0,'a_hoje+.6')]),
- ('F','a_hoje+6','Z',75,'Site oficial do LiberNT'),
- ('A','a_vered'),
- ('P','a_90','p_wikint',[(0,'a_90+.5')]),
- ('A','a_w11'),
- ('F','a_recriar','Z',100,'Site oficial do projeto'),
- ('F','a_dist','G',0,'Wine e Bottles'),
- ('A','a_wine'),
- ('F','a_react','W',126,'ReactOS: o ponto de partida'),
- ('A','a_free'),
- ('F','a_30','Z',60,'ReactOS completou 30 anos'),
- ('A','a_alpha'),
- ('F','a_alpha+7.9','W',175,''),
- ('A','a_fork'),
- ('P','a_quem','p_about_nt',[(1,'a_quem+1.0')]),
- ('A','a_diff'),
- ('P','a_seg','p_about_plat',[(0,'a_seg+1.0')]),
- ('A','a_intel'),
- ('F','a_nolink','W',45,'Site oficial do projeto'),
- ('A','a_boot'),
- ('P','a_ntfs','p_about_comp',[(1,'a_ntfs+.5'),(2,'a_hw+.3'),(0,'a_hw+4')]),
- ('F','a_visual','Z',400,''),
- ('F','a_winget','Z',285,'Instalador e navegador'),
- ('A','a_term'),
- ('A','a_novm'),
- ('F','a_wsl','R',0,'WSL 2016: Linux sem kernel Linux'),
- ('A','a_abandon'),
- ('A','a_bench'),
- ('F','a_132','W',405,'132 testes'),
- ('A','a_112'),
- ('F','a_dev','B',560,'Números dos próprios devs'),
- ('A','a_cur'),
- ('F','a_ia','B',600,'IA ajuda a escrever e revisar'),
- ('A','a_rev'),
- ('P','a_sala','p_about_clean',[(0,'a_sala+.8'),(1,'a_sala+2.6'),(2,'a_perm+.8'),(3,'a_perm+3.5')]),
- ('F','a_perm+8','B',640,'Sem copiar código do Windows'),
- ('F','a_divide','Z',440,'LiberNT em ação'),
- ('F','a_desc','B',700,''),
- ('A','a_krn'),
- ('F','a_krn+9.8','B',720,'Kernel: parte sensível'),
- ('A','a_util'),
- ('F','a_prel','B',780,''),
- ('A','a_vm'),
- ('F','a_itc','Z',150,''),
- ('F','a_wccf','Z',480,''),
- ('A','a_vale'),
- ('F','a_nunca','B',900,'ReactOS: 30 anos sem sistema utilizável'),
- ('A','a_resp'),
- ('A','a_outros'),
-]
+MIN_F=2.5      # vão mínimo (s) para virar B-roll; menores são absorvidos pela animação
+MAX_F=12.0     # clipe de B-roll máximo (s)
+PAD=0.0
+# (anchor, duração, página, marcas[(índice, 'anchor+off')])
+PAGES=[('a_hoje',6.0,'p_home',[(0,'a_hoje+.6')]),
+ ('a_90',5.0,'p_wikint',[(0,'a_90+.5')]),
+ ('a_quem',5.5,'p_about_nt',[(1,'a_quem+1.0')]),
+ ('a_arm',5.0,'p_about_plat',[(0,'a_arm+.8')]),
+ ('a_kern2',3.8,'p_kernel',[(0,'a_kern2+.6')]),
+ ('a_ntfs',3.0,'p_about_comp',[(1,'a_ntfs+.5')]),
+ ('a_sala',6.0,'p_about_clean',[(0,'a_sala+.8'),(1,'a_sala+2.6')])]
+# dicas de B-roll: a partir do anchor, usa a fonte (src, segundo inicial); vãos seguintes continuam dali (sem repetir trecho)
+HINTS=[('a_linux','Z',0),('a_proj','B',390),('a_hoje+6','Z',75),('a_recriar','Z',100),('a_dist','G',0),('a_react','W',126),('a_30','Z',60),
+ ('a_alpha+7.9','W',175),('a_nolink','W',45),('a_visual','Z',400),('a_winget','Z',285),('a_wsl','R',0),('a_132','W',405),('a_dev','B',560),
+ ('a_ia','B',600),('a_perm+8','B',640),('a_divide','Z',440),('a_desc','B',700),('a_krn+9.8','B',720),('a_prel','B',780),('a_itc','Z',150),('a_wccf','Z',480),('a_nunca','B',900)]
