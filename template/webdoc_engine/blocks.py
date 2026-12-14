@@ -2,6 +2,8 @@
 # e o B-roll (F, sempre 2x) ocupa os VÃOS entre cenas — animação e B-roll nunca se sobrepõem.
 SRC={'Z':'MN3gutdJ_-I','W':'2lpluSPeQ_0','B':'BAqYTApBoJg','R':'RB7zgjs5t-c','N':'CwAMIQeo8NI','G':'gR4ToUnKxYo','X':'XrH5WlXvitY','M':'o42n2hHKxCk'}
 SPEED=2.0
+PEOPLE=set()   # chaves de SRC com PESSOAS REAIS em cena: rodam a SPEED_PEOPLE (1.5x), não 2x (regra do usuário 14/12/2026)
+SPEED_PEOPLE=1.5
 MIN_F=2.5      # vão mínimo (s) para virar B-roll; menores são absorvidos pela animação
 MAX_F=12.0     # clipe de B-roll máximo (s)
 PAD=0.0

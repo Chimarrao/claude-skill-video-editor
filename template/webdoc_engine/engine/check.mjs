@@ -20,4 +20,6 @@ for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
 console.log('SOBREPOSIÇÕES:',bad.size);for(const [k,[t,a]] of bad)console.log('  t=',t.toFixed(1),k,a+'px²');
 let runs=0,cur=0,last=-9;for(const [t] of bal){cur=(t-last<=.3)?cur+.25:0;if(cur>=3&&cur<3.25){runs++;console.log('  desequilíbrio t≈',t.toFixed(1),'centro',bal.find(b=>b[0]==t)[1])}last=t}
 console.log('DESEQUILIBRADOS (>=3s seguidos fora do centro):',runs);
+import fs from 'fs';const _sc=fs.readFileSync(new URL('./scene.js',import.meta.url).pathname,'utf8');const _g=[...new Set(_sc.match(/[→←↔⇄⇒⇔➜➔⟶⟷]/g)||[])];
+console.log('SETAS-GLIFO em texto (proibido; usar a seta desenhada `arr`):',_g.length?_g.join(' '):'nenhuma');if(_g.length)process.exitCode=1;
 await b.close();

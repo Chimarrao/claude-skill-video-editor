@@ -78,11 +78,12 @@ clips=[]
 for b in fb:
     if b['k']!='F': continue
     h=[x for x in hints if x[0]<=b['s']+.01]; h=h[-1] if h else hints[0]
-    need=(b['e']-b['s'])*SPEED
-    pref=h[2]+max(0,(b['s']-h[0]))*SPEED
+    SP=SPEED_PEOPLE if h[1] in PEOPLE else SPEED
+    need=(b['e']-b['s'])*SP
+    pref=h[2]+max(0,(b['s']-h[0]))*SP
     ini=alloc(h[1],pref,need)
     b.update(src=h[1],inn=ini)
-    clips.append({'t':b['s'],'dur':round(b['e']-b['s'],2),'src':h[1],'in':ini,'out':round(ini+need,2),'speed':SPEED})
+    clips.append({'t':b['s'],'dur':round(b['e']-b['s'],2),'src':h[1],'in':ini,'out':round(ini+need,2),'speed':SP})
 allb=sorted(blk+[b for b in fb if b['k']=='F'],key=lambda b:b['s'])
 write(allb)
 # janelas do overlay: cada bloco A/P = 1 janela (partes ≤ 14 s só se precisar)
