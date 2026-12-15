@@ -1,7 +1,7 @@
 // uso: node rwin.mjs <worker> <nworkers> <budget_s>  -> ../ov/wNNN.mov (janelas do plan.json, alpha)
 import {createRequire} from 'module';const rq=createRequire(process.env.NODE_PATH+'/x.js');const puppeteer=rq('puppeteer-core');
 import {spawn} from 'child_process';import fs from 'fs';import path from 'path';
-const HERE=path.dirname(new URL(import.meta.url).pathname);const PD=HERE+'/../ov';fs.mkdirSync(PD,{recursive:true});
+const HERE=path.dirname(decodeURIComponent(new URL(import.meta.url).pathname));const PD=HERE+'/../ov';fs.mkdirSync(PD,{recursive:true});
 const PL=JSON.parse(fs.readFileSync(HERE+'/../plan.json'));
 const [w,nw,budget]=process.argv.slice(2).map(Number);const SC=+(process.env.SC||1.5);const T0=Date.now();
 const b=await puppeteer.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox','--allow-file-access-from-files','--disable-gpu','--font-render-hinting=none']});

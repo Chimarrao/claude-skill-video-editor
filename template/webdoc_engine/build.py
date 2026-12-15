@@ -81,7 +81,13 @@ for b in fb:
     SP=SPEED_PEOPLE if h[1] in PEOPLE else SPEED
     need=(b['e']-b['s'])*SP
     pref=h[2]+max(0,(b['s']-h[0]))*SP
-    ini=alloc(h[1],pref,need)
+    try: ini=alloc(h[1],pref,need)
+    except AssertionError:
+        for alt in ALT:
+            if alt==h[1]: continue
+            try: ini=alloc(alt,0,need); h=(h[0],alt,ini); print('ALT',b['s'],h[1],'(fonte curta)'); break
+            except AssertionError: pass
+        else: raise
     b.update(src=h[1],inn=ini)
     clips.append({'t':b['s'],'dur':round(b['e']-b['s'],2),'src':h[1],'in':ini,'out':round(ini+need,2),'speed':SP})
 allb=sorted(blk+[b for b in fb if b['k']=='F'],key=lambda b:b['s'])

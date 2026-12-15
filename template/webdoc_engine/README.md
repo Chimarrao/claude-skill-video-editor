@@ -31,3 +31,11 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 - **Nada cobre nada**: `check.mjs` amostra a cada 0,25 s as peças (bolha, rótulo, selo, texto, card) e falha se houver interseção > 300 px². Meta: 0.
 - **Setas geométricas**: x1=cx1+S/2+18, x2=cx2−S/2−18 (400→880, S=170: 503→777). Texto sobre a seta centralizado (`ctxt`).
 - **Equilíbrio**: grupos centralizados em x=640; item sozinho nasce em 640 e desliza para a posição quando o parceiro chega (`{from:640,at:t}`); o gate acusa >3 s fora do centro.
+
+## Notas (15/12/2026, Windows Modificado)
+- Pasta do projeto com ESPACO no nome: os .mjs usam decodeURIComponent(new URL(import.meta.url).pathname) (corrigido).
+- Rodape obrigatorio no fim de scene_body.js: `tl.to({},{duration:.001},Math.max(DUR,10));window.DROP=DROP;window.DUR=DUR;window.EV=EV;window.READY=true;window.__seek=async t=>{tl.time(t,false)};` (sem ele o build trava em READY).
+- Logos .jpg (hdd, ram): `L()` so monta .png; usar tag <img> propria.
+- Par de bolhas que nao entram juntas: a primeira nasce em 640 e desliza (`from:640,at:t`); ambas terminam no mesmo instante (senao o gate de equilibrio acusa).
+- Icone de texto (TPM, KEY) com strike fica ilegivel: evitar strike nesses.
+- Fontes curtas no HINT: `ALT` em blocks.py = fontes longas de reserva.
