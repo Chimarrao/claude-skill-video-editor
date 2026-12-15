@@ -1,6 +1,6 @@
 // gate: (1) DROP; (2) sobreposição entre peças de animação (bolha/rótulo/selo/texto/card) em qualquer instante; (3) peças fora do centro (desequilíbrio)
 import {createRequire} from 'module';const rq=createRequire(process.env.NODE_PATH+'/x.js');const puppeteer=rq('puppeteer-core');import path from 'path';
-const HERE=path.dirname(new URL(import.meta.url).pathname);
+const HERE=path.dirname(decodeURIComponent(new URL(import.meta.url).pathname));
 const b=await puppeteer.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox','--allow-file-access-from-files','--disable-gpu']});
 const p=await b.newPage();await p.setViewport({width:1280,height:720});p.on('pageerror',e=>console.log('ERR',e.message));
 await p.goto('file://'+HERE+'/stage.html?ov=1');await p.waitForFunction('window.READY',{timeout:30000});
@@ -20,6 +20,6 @@ for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
 console.log('SOBREPOSIÇÕES:',bad.size);for(const [k,[t,a]] of bad)console.log('  t=',t.toFixed(1),k,a+'px²');
 let runs=0,cur=0,last=-9;for(const [t] of bal){cur=(t-last<=.3)?cur+.25:0;if(cur>=3&&cur<3.25){runs++;console.log('  desequilíbrio t≈',t.toFixed(1),'centro',bal.find(b=>b[0]==t)[1])}last=t}
 console.log('DESEQUILIBRADOS (>=3s seguidos fora do centro):',runs);
-import fs from 'fs';const _sc=fs.readFileSync(new URL('./scene.js',import.meta.url).pathname,'utf8');const _g=[...new Set(_sc.match(/[→←↔⇄⇒⇔➜➔⟶⟷]/g)||[])];
+import fs from 'fs';const _sc=fs.readFileSync(decodeURIComponent(new URL('./scene.js',import.meta.url).pathname),'utf8');const _g=[...new Set(_sc.match(/[→←↔⇄⇒⇔➜➔⟶⟷]/g)||[])];
 console.log('SETAS-GLIFO em texto (proibido; usar a seta desenhada `arr`):',_g.length?_g.join(' '):'nenhuma');if(_g.length)process.exitCode=1;
 await b.close();

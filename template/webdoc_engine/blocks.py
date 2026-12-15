@@ -1,6 +1,7 @@
 # Plano do LiberNT: P (print com marca-texto) fixos + dicas de B-roll. Os blocos A (animação) saem da cena (engine/scene.js, via IV)
 # e o B-roll (F, sempre 2x) ocupa os VÃOS entre cenas — animação e B-roll nunca se sobrepõem.
 SRC={'Z':'MN3gutdJ_-I','W':'2lpluSPeQ_0','B':'BAqYTApBoJg','R':'RB7zgjs5t-c','N':'CwAMIQeo8NI','G':'gR4ToUnKxYo','X':'XrH5WlXvitY','M':'o42n2hHKxCk'}
+ALT=[]   # chaves de SRC longas: usadas quando a fonte indicada no HINT nao tem trecho livre
 SPEED=2.0
 PEOPLE=set()   # chaves de SRC com PESSOAS REAIS em cena: rodam a SPEED_PEOPLE (1.5x), não 2x (regra do usuário 14/12/2026)
 SPEED_PEOPLE=1.5
