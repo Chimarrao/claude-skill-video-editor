@@ -66,3 +66,21 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 - Ponto 15/12/2026 (rotulo de novo menor): "Link de video, torrent, Drive" saiu com fonte menor. Reforco: fs padrao em TODO rotulo; texto longo -> quebra em 2 linhas ou encurta; implementar gate no check.mjs que falha se fs de bub != 34.
 - Ponto 15/12/2026 (animacao do hash): a cena "Hash SHA-256: impressao digital" com glifo "#" e fraca. Fazer animacao real: arquivo (icone de arquivo/ISO) -> caixa "SHA-256" -> sequencia hexadecimal de 64 caracteres aparecendo; depois comparar com o hash do site oficial: iguais = check verde, diferentes (1 caractere muda) = X vermelho destacando o caractere diferente. Regra geral: conceito tecnico citado na fala (hash, checksum) merece animacao que MOSTRA o mecanismo, nao um icone com texto.
 - B-roll SSD bom (fonte A rw6qk_ljH-A): usar so 0-8 s e 24-34 s; 8-24 tem "HOT"/bateria queimados, 34-60 tem "Purchasing Links in Video Description", 64+ e site. BAD por fonte esta em blocks.py do projeto Windows Modificado.
+
+
+## Rodada Windows Modificado (16/12/2026) — o que o motor agora FORÇA (e o que conferir sem o usuário apontar)
+- `engine/scene_head.js` (copiar para o projeto; scene.js = scene_head.js + scene_body.js) tem gates que o `check.mjs` imprime e FALHA:
+  ÍCONE-TEXTO (bolha sem <img>/<svg> — chips "C", "SS", "KEY", "?" , "+" proibidos), RÓTULO com fonte fora do padrão (LBL_FS=30 em toda bolha;
+  texto longo quebra em 2 linhas, max 320 px), ÍCONE PEQUENO (<50% da bolha). Fotos (HD, SSD, RAM, logos quadrados) usam `ph('nome')` = preenche o círculo.
+- Ícones de conceito: pacote offline `npm pack @iconify-json/fluent-emoji-flat @iconify-json/fluent-color @iconify-json/logos @iconify-json/simple-icons`
+  (a API do iconify é bloqueada) -> cairosvg 512 px. Já prontos em assets/icones_conceito/ (e_*.png: lupa, tesoura, jornal, balança, cadeado, PC, detetive,
+  engrenagem, ferramentas, boia, vilão, foguete, caixa, chave, joystick, disco, check...). Logos: assets/logos_oficiais/ (cortana, onedrive_cheio,
+  smartscreen, windows10_simbolo, links_trio, copia, foto_hd/ssd/ram, drweb, bittorrent roxo, cachyos, puppy, ativador borrado).
+- Conceito técnico falado = animação do mecanismo (ex.: hashScene em scene_body.js do Windows Modificado: ISO -> SHA-256 -> hex digitado -> compara com o
+  hash do site oficial -> check verde + IGUAL = ORIGINAL). Nunca um glifo "#" numa bolha.
+- B-roll: `FIXED` em blocks.py = trechos que o usuário escolheu à mão no CapCut (ler o rascunho dele antes de refazer e fixar; build.py respeita).
+  `gate_texto_queimado.py` (OCR) roda até "FALHAS 0": o que for UI ampliada (regedit, Configurações, logo de boot) vai para `ocr_ok.json` DEPOIS de olhar
+  o quadro; o resto vira BAD. O OCR NÃO pega tudo (ex.: "APPS TO KEEP ENABLED" estilizado no V): sempre montar contact sheet de TODOS os clipes (4 quadros)
+  e olhar; para fonte suspeita, sheet denso a cada 3 s e marcar BAD por faixa. Vídeo promocional oficial com frases de marketing também sai (texto só o nosso).
+- Rascunho: antes de sobrescrever, copiar os JSONs do rascunho para `<projeto>/_backup_rascunho_<data>`; mover w*.mov antigos de media/ para
+  `<drafts>/_lixo_para_apagar_<video>` (o precopy só compara tamanho).

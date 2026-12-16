@@ -5,6 +5,10 @@ const b=await puppeteer.launch({executablePath:process.env.CHROME,headless:true,
 const p=await b.newPage();await p.setViewport({width:1280,height:720});p.on('pageerror',e=>console.log('ERR',e.message));
 await p.goto('file://'+HERE+'/stage.html?ov=1');await p.waitForFunction('window.READY',{timeout:30000});
 console.log('DROP:',(await p.evaluate('window.DROP')).join(' | '));
+{const ti=await p.evaluate('window.TXTICON||[]'),fx=await p.evaluate('window.FSX||[]'),si=await p.evaluate('window.SMALLICON||[]');
+ console.log('ÍCONE-TEXTO em bolha (proibido; usar logo/ícone real):',ti.length?ti.join(' | '):'nenhum');
+ console.log('RÓTULO com fonte fora do padrão:',fx.length?fx.join(' | '):'nenhum');
+ console.log('ÍCONE PEQUENO (<50% da bolha):',si.length?si.join(' | '):'nenhum');if(ti.length||fx.length||si.length)process.exitCode=1}
 const END=await p.evaluate('window.DUR');const bad=new Map();const bal=[];
 for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
  const r=await p.evaluate(()=>{const op=e=>{let o=1;for(let x=e;x&&x!==document.body;x=x.parentElement)o*=parseFloat(getComputedStyle(x).opacity);return o};

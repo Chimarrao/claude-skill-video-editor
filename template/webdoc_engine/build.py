@@ -46,6 +46,15 @@ F=[];cur=0.0
 for b in blk+[{'s':END,'e':END}]:
     if b['s']-cur>0.05: F.append([cur,b['s']])
     cur=max(cur,b['e'])
+# CUTS: separa vãos em pontos de troca de fonte (cada pedaço ≥ MIN_F)
+_cuts=sorted(tt(c) for c in CUTS)
+F2=[]
+for s,e in F:
+
+    cs=[c for c in _cuts if s+MIN_F<=c<=e-MIN_F]
+    p=[s]+cs+[e]
+    for i in range(len(p)-1): F2.append([p[i],p[i+1]])
+F=F2
 fb=[]
 for s,e in F:
     d=e-s
@@ -60,6 +69,8 @@ for k,v in SRC.items():
     f=glob.glob(f'{HERE}/../Assets/videos/{v}*')[0]
     dur[k]=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f]))
 used={k:[] for k in SRC}
+for _k,_v in BAD.items():
+    used.setdefault(_k,[]).extend(_v)
 def alloc(src,pref,need):
     c=pref
     for _ in range(200):
@@ -77,6 +88,9 @@ def alloc(src,pref,need):
 clips=[]
 for b in fb:
     if b['k']!='F': continue
+    fx=[f for f in globals().get('FIXED',[]) if abs(f[0]-b['s'])<.6]
+    if fx:
+        _,fs_,fin,fsp=fx[0]; clips.append({'t':b['s'],'dur':round(b['e']-b['s'],2),'src':fs_,'in':fin,'out':round(fin+(b['e']-b['s'])*fsp,2),'speed':fsp,'fixo':1}); b.update(src=fs_,inn=fin); continue
     h=[x for x in hints if x[0]<=b['s']+.01]; h=h[-1] if h else hints[0]
     SP=SPEED_PEOPLE if h[1] in PEOPLE else SPEED
     need=(b['e']-b['s'])*SP
