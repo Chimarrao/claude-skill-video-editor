@@ -4,7 +4,7 @@
  - avatar: avatar do KIT (loop alpha) no lugar do avatar do pacote de marca
  - SFX: UM segmento por efeito (não um áudio contínuo)
  - legendas nativas do usuário reinjetadas (trilha de texto própria)"""
-import json,uuid,os,glob,shutil
+import json,uuid,os,glob,shutil,re
 from copy import deepcopy
 D=os.path.expanduser('~/mnt/com.lveditor.draft/LiberNT')
 H=os.path.expanduser('~/mnt/Tecnologia/LiberNT/animacao')
@@ -71,3 +71,15 @@ def fix(path):
     json.dump(d,open(path,'w'),ensure_ascii=False,separators=(',',':'))
     print(path[-45:],[(t.get('name') or t['type'],len(t['segments'])) for t in tr])
 for p in [D+'/draft_info.json',D+'/draft_content.json']+glob.glob(D+'/Timelines/*/draft_info.json'): fix(p)
+
+# ---- GATE: toda mídia do rascunho existe em <draft>/media (senão o CapCut abre "Media Not Found / Vincular mídia") ----
+_av=H+'/ov/avatar_loop.mov'
+if os.path.exists(_av) and not os.path.exists(D+'/media/avatar_loop.mov'): shutil.copyfile(_av,D+'/media/avatar_loop.mov'); print('avatar_loop.mov copiado para media/')
+_miss=set()
+for _p in [D+'/draft_info.json',D+'/draft_content.json']+glob.glob(D+'/Timelines/*/draft_info.json'):
+    for _m in re.findall(r'"path":"([^"]+)"',open(_p,encoding='utf8').read()):
+        _f=_m.replace('##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##',D) if 'draftpath_placeholder' in _m else _m
+        if _f.startswith('/') and not os.path.exists(_f) and not _f.startswith('/Applications') and '/Resources/' not in _f and 'com.lveditor' not in _f.split('/media/')[0] : _miss.add(_f)
+        elif 'draftpath_placeholder' in _m and not os.path.exists(_f): _miss.add(_f)
+print('GATE MÍDIA:','FALTAM '+str(len(_miss))+' arquivos '+str(sorted(_miss)[:5]) if _miss else 'ok, toda mídia presente em media/')
+if _miss: sys.exit(1)
