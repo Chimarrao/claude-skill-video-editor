@@ -41,3 +41,5 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 - Fontes curtas no HINT: `ALT` em blocks.py = fontes longas de reserva.
 
 - GATE de mídia (15/12/2026): o final do postprocess_draft.py copia ov/avatar_loop.mov para <draft>/media e FALHA (exit 1) se qualquer mídia do rascunho não existir lá; evita o aviso "Media Not Found / Vincular mídia" do CapCut. Só entregar o rascunho com "GATE MÍDIA: ok".
+
+- Ajustes 15/12/2026 (Windows Modificado, feedback do usuario): (1) carimbos/mensagens SEMPRE retos (rotate 0; stamp/cstamp ignoram o parametro rot); (2) NUNCA usar fonte de B-roll com marca d'agua (ex.: IT. Next 3C1n0S0E-k8) - tirar de SRC/ALT e realocar; conferir contact sheet de todo clipe novo (sem legenda queimada, sem logo do canal, sem nome do sistema quando o usuario pedir anonimato); (3) icones: usar o logo real e famoso (BitTorrent roxo; ativador = KMSpico borrado; CachyOS e Puppy em disco branco redondo) - nunca chip de texto quando existe logo; (4) se o usuario pedir, descartar edicoes dele e reconstruir o rascunho do zero.
