@@ -84,3 +84,10 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
   e olhar; para fonte suspeita, sheet denso a cada 3 s e marcar BAD por faixa. Vídeo promocional oficial com frases de marketing também sai (texto só o nosso).
 - Rascunho: antes de sobrescrever, copiar os JSONs do rascunho para `<projeto>/_backup_rascunho_<data>`; mover w*.mov antigos de media/ para
   `<drafts>/_lixo_para_apagar_<video>` (o precopy só compara tamanho).
+
+- Ajuste 16/12/2026 (cena do hash): o hex verde com `textShadow` verde translúcido (brilho) virou MANCHA no CapCut (o CapCut trata mal pixels coloridos
+  semitransparentes do ProRes alpha; o ffmpeg compõe certo, por isso a conferência por ffmpeg não pega). Regra: nada de glow/sombra COLORIDA translúcida no
+  overlay — só sombra preta ou painel opaco (ex.: hex dentro de caixa #08111f com borda verde). Gate no check.mjs: "BRILHO-COLORIDO".
+- Trocar um trecho só (ajuste pontual): `node engine/rwin_one.mjs <frame_ini> <frame_fim> <saida.mov>` (frames = round(t*30) das janelas do plan.json;
+  dividir em partes de ~220 quadros por chamada) e juntar RECODIFICANDO (concat filter + prores_ks 4444 alpha). Concat com `-c copy` quebra o tempo da 2ª parte.
+  Entregar como ajusteN.mov na pasta do vídeo, cobrindo exatamente as janelas wNNN substituídas, e dizer quais janelas e o ponto de início.

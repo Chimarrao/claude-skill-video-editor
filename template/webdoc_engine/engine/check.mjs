@@ -25,5 +25,6 @@ console.log('SOBREPOSIÇÕES:',bad.size);for(const [k,[t,a]] of bad)console.log(
 let runs=0,cur=0,last=-9;for(const [t] of bal){cur=(t-last<=.3)?cur+.25:0;if(cur>=3&&cur<3.25){runs++;console.log('  desequilíbrio t≈',t.toFixed(1),'centro',bal.find(b=>b[0]==t)[1])}last=t}
 console.log('DESEQUILIBRADOS (>=3s seguidos fora do centro):',runs);
 import fs from 'fs';const _sc=fs.readFileSync(decodeURIComponent(new URL('./scene.js',import.meta.url).pathname),'utf8');const _g=[...new Set(_sc.match(/[→←↔⇄⇒⇔➜➔⟶⟷]/g)||[])];
+{const _gl=(_sc.match(/(text-?[sS]hadow|box-?[sS]hadow)[^;'"]*rgba\((?!0\s*,\s*0\s*,\s*0)[^)]*\)/g)||[]);console.log('BRILHO-COLORIDO translúcido (proibido: no CapCut vira mancha; usar sombra preta ou painel opaco):',_gl.length?_gl.length+' ocorrência(s)':'nenhum');if(_gl.length)process.exitCode=1}
 console.log('SETAS-GLIFO em texto (proibido; usar a seta desenhada `arr`):',_g.length?_g.join(' '):'nenhuma');if(_g.length)process.exitCode=1;
 await b.close();
