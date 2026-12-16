@@ -39,3 +39,5 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 - Par de bolhas que nao entram juntas: a primeira nasce em 640 e desliza (`from:640,at:t`); ambas terminam no mesmo instante (senao o gate de equilibrio acusa).
 - Icone de texto (TPM, KEY) com strike fica ilegivel: evitar strike nesses.
 - Fontes curtas no HINT: `ALT` em blocks.py = fontes longas de reserva.
+
+- GATE de mídia (15/12/2026): o final do postprocess_draft.py copia ov/avatar_loop.mov para <draft>/media e FALHA (exit 1) se qualquer mídia do rascunho não existir lá; evita o aviso "Media Not Found / Vincular mídia" do CapCut. Só entregar o rascunho com "GATE MÍDIA: ok".
