@@ -5,7 +5,7 @@ Falha se achar palavra GRANDE (altura >= 6% do quadro, conf>=55) = banner/legend
 Uso: python3 gate_texto_queimado.py [orcamento_s=150]  (retomavel: cache em /tmp/ocrgate.json)"""
 import json,glob,os,subprocess,sys,time,csv,io
 from blocks import SRC
-H=os.path.expanduser('~/mnt/Tecnologia/Windows Modificado/Assets/videos'); STEP=1.5; MINH=0.045
+H=os.path.expanduser('~/mnt/Tecnologia/LMDE vs Linux Mint/Assets/videos'); STEP=1.5; MINH=0.045
 budget=float([a for a in sys.argv[1:] if not a.startswith('--')][0]) if [a for a in sys.argv[1:] if not a.startswith('--')] else 150; t0=time.time()
 C=json.load(open('/tmp/ocrgate.json')) if os.path.exists('/tmp/ocrgate.json') else {}
 P=json.load(open('plan.json')); bad=[]; left=0

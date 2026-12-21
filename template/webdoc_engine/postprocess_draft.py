@@ -6,8 +6,9 @@
  - legendas nativas do usuário reinjetadas (trilha de texto própria)"""
 import json,uuid,os,glob,shutil,re
 from copy import deepcopy
-D=os.path.expanduser('~/mnt/com.lveditor.draft/LiberNT')
-H=os.path.expanduser('~/mnt/Tecnologia/LiberNT/animacao')
+import os as _os,sys as _sys;_sys.path.insert(0,_os.path.dirname(_os.path.abspath(__file__)));import promo as PR
+D=PR.DRAFT
+H=PR.PASTA+'/animacao'
 SFX=os.path.expanduser('~/mnt/Tecnologia/.claude/skills/animacao-narracao/assets/sfx')
 import sys;sys.path.insert(0,os.path.expanduser('~/mnt/Tecnologia/.claude/skills/animacao-narracao/scripts/capcut'))
 import native_captions as NC
@@ -17,6 +18,11 @@ elif NC.enabled(H): LEG=NC.build(H+'/transcription.json')
 else: LEG={'tracks':[],'materials':{}}
 PLAN=json.load(open(H+'/plan.json'));EV=json.load(open(H+'/ev.json'))['ev']
 VOL={'whoosh':.20,'pop':.22,'tick':.15,'hit':.35};SFX_GAIN=0.5      # mesmo ganho efetivo da trilha contínua anterior
+import sys;sys.path.insert(0,H);import promo as PR;PT,RS,_l,_n=PR.cut();_pv=PR.PROMO_VIDEO
+import subprocess as _sp
+PD=float(_sp.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',_pv]))
+SHIFT=lambda t:(t if t<=PT else t+PD-(RS-PT))
+PEV=json.load(open(PR.PROMO_EV))['ev']
 def uid(): return str(uuid.uuid4()).upper()
 def wav_dur(n):
     import subprocess;return int(float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'{SFX}/{n}.wav']))*1e6)
@@ -42,11 +48,13 @@ def fix(path):
     ia=[i for i,t in enumerate(tr) if t.get('name')=='avatar'];pos=ia[0];tr.pop(pos)
     kind,omat=byid[oseg0['material_id']]
     mat=deepcopy(omat);mid=uid();mat.update(id=mid,duration=10_000_000,path=omat['path'].rsplit('/',1)[0]+'/avatar_loop.mov',material_name='avatar_loop.mov');M[kind].append(mat)
-    segs=[];t=0;L=10_000_000
-    while t<fstart:
-        dur=min(L,fstart-t);s=deepcopy(oseg0);s['id']=uid();s['material_id']=mid
-        s['target_timerange']={'start':t,'duration':dur};s['source_timerange']={'start':0,'duration':dur};s['render_index']=3
-        s['extra_material_refs']=clone_refs(oseg0,byid,M);segs.append(s);t+=dur
+    segs=[];L=10_000_000
+    for a0,a1 in [(0,fstart)]:   # avatar CONTÍNUO, inclusive durante a propaganda (pedido do usuário 21/12/2026)
+        t=a0
+        while t<a1:
+            dur=min(L,a1-t);s=deepcopy(oseg0);s['id']=uid();s['material_id']=mid
+            s['target_timerange']={'start':t,'duration':dur};s['source_timerange']={'start':0,'duration':dur};s['render_index']=3
+            s['extra_material_refs']=clone_refs(oseg0,byid,M);segs.append(s);t+=dur
     tr.insert(pos,{'id':uid(),'type':'video','name':'avatar','segments':segs,'flag':0,'attribute':0,'is_default_name':False})
     # 3) SFX: um segmento por efeito
     st=next(t for t in tr if t.get('name')=='SFX');aseg0=deepcopy(st['segments'][0]);akind,amat0=byid[aseg0['material_id']]
@@ -56,13 +64,19 @@ def fix(path):
         if 'material_name' in m: m['material_name']=f'sfx_{n}.wav'
         M[akind].append(m);mats[n]=m
     ss=[]
-    for tsec,n in sorted(EV):
+    _EVS=sorted([(SHIFT(t),k) for t,k in EV if t<=PT or t>=RS]+[(PT+t,k) for t,k in PEV])
+    for tsec,n in _EVS:
         if n not in VOL: continue
         dur=mats[n]['duration'];s=deepcopy(aseg0);s['id']=uid();s['material_id']=mats[n]['id']
         s['target_timerange']={'start':int(tsec*1e6),'duration':dur};s['source_timerange']={'start':0,'duration':dur};s['volume']=VOL[n]*SFX_GAIN
         s['extra_material_refs']=clone_refs(aseg0,byid,M);ss.append(s)
-    st['segments']=ss
-    # 4) legendas do usuário
+    hits=[x for x in ss if x['material_id']==mats['hit']['id']];st['segments']=[x for x in ss if x['material_id']!=mats['hit']['id']]
+    th=deepcopy(st);th['id']=uid();th['name']='SFX hits';th['segments']=hits;tr.insert(tr.index(st)+1,th)   # o usuário separou os "hit" numa trilha própria (21/12/2026)
+    # 4) legendas do usuário (deslocadas pela propaganda)
+    if not d.get('_leg_shifted_'):
+        for t_ in LEG['tracks']:
+            for sg in t_['segments']:
+                if sg['target_timerange']['start']>=int(RS*1e6)-1000 and not sg.get('_sh'): sg['target_timerange']['start']+=int((PD-(RS-PT))*1e6);sg['_sh']=1
     for k,v in LEG['materials'].items():
         M.setdefault(k,[]);have={m['id'] for m in M[k]};M[k]+=[m for m in v if m['id'] not in have]
     ni=[i for i,t in enumerate(tr) if t['type']=='audio'][0]

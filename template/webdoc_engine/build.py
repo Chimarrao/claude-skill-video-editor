@@ -125,3 +125,5 @@ for b in allb:
         for o in allb:
             if o['k'] in 'AP' and o['s']<b['e']-.01 and o['e']>b['s']+.01: print('!! B-roll sobreposto à animação',b,o);bad+=1
 if bad: sys.exit(1)
+import gate_qualidade_broll as _GQ
+_GQ.check(False) or print('!! ATENÇÃO: B-roll fora de 1080p (gate_qualidade_broll.py)')
