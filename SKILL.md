@@ -561,3 +561,6 @@ trilha de texto nativa do CapCut preservando as do usuário; SFX em trilha separ
 
 ## Patrocínio (HostGator) — REGRA FIXA
 Antes de montar QUALQUER vídeo do canal, ler `references/patrocinio_hostgator.md` (qual peça usar em cada tipo de vídeo, slot, no máx. 1 peça, gates de logo/link/preço).
+
+## Classificação automática do roteiro (21/12/2026)
+O usuário não informa o tipo de edição: a skill lê o roteiro e escolhe/mistura sozinha (webdoc + rounds + perfis + lista "pra quem é"). O vídeo LMDE vs Mint, p.ex., é MIX: base webdoc + 5 rounds (kit ROUNDS: cartela, VS, placar corrente, selo, tira de placar) + perfis. Regras completas em `template/webdoc_engine/README.md` (seções "CLASSIFICAÇÃO AUTOMÁTICA" e "KIT ROUNDS"). Setas desenhadas sempre que a fala encadeia antes→depois.

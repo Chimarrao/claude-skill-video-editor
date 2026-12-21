@@ -63,3 +63,33 @@ function cstamp(txt,t0,t1,y,col,rot,fs,big){const f=fitA(t0,t1,'stamp '+txt);if(
 function ctxt(t0,t1,html,y,css){const f=fitA(t0,t1,'txt '+html.replace(/<[^>]+>/g,'').slice(0,30));if(!f)return stubD();[t0,t1]=f;const w=mk('',null,null,{position:'absolute',left:0,top:y,width:1280,display:'flex',justifyContent:'center',zIndex:6});
   reg(mk('',html,w,Object.assign({font:'800 36px Inter,sans-serif',color:'#fff',textShadow:'0 3px 12px #000',textAlign:'center',whiteSpace:'nowrap'},css||{})),'txt').parentNode._t=[t0,t1];gsap.set(w,{opacity:0});
   tl.fromTo(w,{opacity:0,y:16},{opacity:1,y:0,duration:.4,ease:E,immediateRender:false},t0);tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}
+/* ================= KIT ROUNDS (ringue/versus) — mesmo padrão visual do webdoc =================
+   SIDE(logo,nome,cor) · roundCard · verdict (placar corrente + selo reto + vencedor em destaque) · scoreStrip · vsBadge
+   Regras: carimbo SEMPRE reto; sem brilho colorido translúcido; logo oficial (ph) dentro de disco; nada sobreposto; centrado. */
+const SIDE=(logo,name,col)=>({logo,name,col});
+const DISC=(S,sz,dim)=>`<div style="width:${sz}px;height:${sz}px;border-radius:50%;border:5px solid ${S.col};overflow:hidden;background:linear-gradient(160deg,#2f5a94,#183056);box-shadow:0 0 30px rgba(0,0,0,.5);${dim?'filter:brightness(.4) saturate(.6);':''}">${ph(S.logo)}</div>`;
+function roundCard(n,title,sub,A,B,t0,t1){const f=fitA(t0,t1,'round '+n);if(!f)return stubD();[t0,t1]=f;
+ const w=mk('',null,null,{position:'absolute',inset:0,zIndex:6});w._t=[t0,t1];
+ const side=(S,cx)=>{const d=mk('',DISC(S,190)+`<div class="ant" style="margin-top:16px;font-size:40px;color:${S.col};white-space:nowrap">${S.name}</div>`,w,{position:'absolute',left:cx-170,top:200,width:340,display:'flex',flexDirection:'column',alignItems:'center'});reg(d.firstChild,'bub');reg(d.lastChild,'txt');return d};
+ const a=side(A,250),b=side(B,1030);
+ const c=mk('',`<div class="ant" style="font-size:150px;line-height:1;color:#fff;white-space:nowrap">ROUND ${n}</div><div style="font:800 40px Inter,sans-serif;color:${AMB};margin-top:6px;white-space:nowrap">${title}</div>${sub?`<div style="font:600 28px Inter,sans-serif;color:#fff;margin-top:6px;white-space:nowrap">${sub}</div>`:''}`,w,{position:'absolute',left:340,top:170,width:600,display:'flex',flexDirection:'column',alignItems:'center',textShadow:'0 4px 14px #000'});
+ reg(c.children[0],'txt');reg(c.children[1],'txt');if(c.children[2])reg(c.children[2],'txt');
+ gsap.set(w,{opacity:0});gsap.set(a,{x:-80});gsap.set(b,{x:80});gsap.set(c,{scale:.7});
+ tl.to(w,{opacity:1,duration:.25,immediateRender:false},t0);tl.to(a,{x:0,duration:.5,ease:E,immediateRender:false},t0);tl.to(b,{x:0,duration:.5,ease:E,immediateRender:false},t0);tl.to(c,{scale:1,duration:.5,ease:'back.out(1.6)',immediateRender:false},t0);
+ ev(t0,'hit');ev(t0-.05,'whoosh');tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}
+/* verdict: placar corrente (scoreA x scoreB), vencedor em destaque ('A'|'B'|'='), selo reto embaixo */
+function verdict(rn,rname,A,B,sa,sb,win,label,t0,t1){const f=fitA(t0,t1,'verdict '+rn);if(!f)return stubD();[t0,t1]=f;
+ const w=mk('',null,null,{position:'absolute',inset:0,zIndex:6});w._t=[t0,t1];
+ mk('',`ROUND ${rn} · ${rname}`,w,{position:'absolute',left:0,width:1280,top:120,textAlign:'center',font:'800 34px Inter,sans-serif',color:AMB,textShadow:'0 3px 12px #000'});reg(w.lastChild,'txt');
+ const box=(S,cx,dim,sc)=>{const d=mk('',DISC(S,150,dim)+`<div class="ant" style="margin-top:12px;font-size:34px;color:${S.col};white-space:nowrap;${dim?'opacity:1;filter:brightness(.7)':''}">${S.name}</div>`,w,{position:'absolute',left:cx-170,top:190,width:340,display:'flex',flexDirection:'column',alignItems:'center'});reg(d.firstChild,'bub');reg(d.lastChild,'txt');
+  const n=mk('ant',String(sc),w,{position:'absolute',left:cx<640?470:700,top:215,width:110,textAlign:'center',fontSize:'120px',lineHeight:1,color:dim?'#8a94a6':'#fff',textShadow:'0 4px 14px #000'});reg(n,'txt');return d};
+ box(A,250,win==='B',sa);box(B,1030,win==='A',sb);
+ mk('ant','×',w,{position:'absolute',left:590,top:228,width:100,textAlign:'center',fontSize:'90px',color:'#fff',textShadow:'0 4px 14px #000'});reg(w.lastChild,'txt');
+ const col=win==='A'?A.col:win==='B'?B.col:AMB;const txt=win==='A'?'PONTO: '+A.name:win==='B'?'PONTO: '+B.name:'EMPATE';
+ const sw=mk('',null,w,{position:'absolute',left:0,top:410,width:1280,display:'flex',justifyContent:'center'});const s=mk('ant',label||txt,sw,{fontSize:'58px',color:col,border:'4px solid '+col,padding:'0 24px',borderRadius:8,background:'rgba(5,11,22,.92)',whiteSpace:'nowrap'});reg(s,'stamp');
+ gsap.set(w,{opacity:0});gsap.set(s,{scale:1.6});tl.to(w,{opacity:1,duration:.25,immediateRender:false},t0);tl.to(s,{scale:1,duration:.25,ease:'power4.out',immediateRender:false},t0+.3);ev(t0+.3,'hit');tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}
+/* placar final: uma carta por round (nome + vencedor), preenchidas conforme a fala */
+function scoreStrip(rows,t0,t1,y){const f=fitA(t0,t1,'strip');if(!f)return stubD();[t0,t1]=f;y=y||230;const n=rows.length,cw=206,gap=14,x0=640-(n*cw+(n-1)*gap)/2;
+ const w=mk('',null,null,{position:'absolute',inset:0,zIndex:6});w._t=[t0,t1];gsap.set(w,{opacity:0});tl.to(w,{opacity:1,duration:.3,immediateRender:false},t0);tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);
+ rows.forEach((r,i)=>{const S=r.win;const c=mk('',`<div style="font:800 24px Inter,sans-serif;color:${AMB}">ROUND ${i+1}</div><div style="font:800 24px Inter,sans-serif;color:#fff;margin:6px 0 14px;white-space:nowrap">${r.name}</div><div class="win" style="height:96px;display:flex;align-items:center;justify-content:center">${S?`<div style="width:90px;height:90px;border-radius:50%;border:4px solid ${S.col};overflow:hidden;background:linear-gradient(160deg,#2f5a94,#183056)">${ph(S.logo)}</div>`:`<span class="ant" style="font-size:54px;color:${r.q?'#8a94a6':AMB}">${r.q?'?':'='}</span>`}</div>`,w,{position:'absolute',left:x0+i*(cw+gap),top:y,width:cw,padding:'14px 8px',textAlign:'center',background:'rgba(10,16,30,.95)',border:'2px solid '+(S?S.col:AMB),borderRadius:16});reg(c,'card');
+  const win=c.querySelector('.win');if(r.t!=null){gsap.set(win,{opacity:0,scale:.5});tl.to(win,{opacity:1,scale:1,duration:.4,ease:'back.out(1.7)',immediateRender:false},A(r.t));ev(A(r.t),'pop')}});return w}

@@ -105,3 +105,19 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 - Sempre que a fala encadeia causa→efeito, antes→depois, A leva a B (versões, evolução, "do X pro Y", kernel→bloqueio), desenhar a seta `arr` entre as bolhas: `seqRow(items,tt,te,sp,cy,1)` (6º argumento = setas; só linhas de 2–3 itens; aparecem quando o último item entra).
 - Não usar em listas sem relação de sequência. Nunca glifo de seta no texto.
 - Ao montar `scene_body.js` de um vídeo novo, revisar as linhas de 2–3 bolhas e marcar com `,1` as que são sequência.
+
+## CLASSIFICAÇÃO AUTOMÁTICA DO ROTEIRO (feedback 21/12) — o usuário NÃO diz o tipo; a skill descobre
+Ao receber um roteiro (narração .txt/.odt), ANTES de escrever `anchors.txt`/`scene_body.js`, ler e marcar trecho a trecho:
+- **ROUND / comparativo** — a fala diz "Round N", "ponto pro X", "placar", "X contra Y", "A vs B", e termina cada bloco com veredito → usar o KIT ROUNDS (abaixo).
+- **WEBDOC** — narrativa/explicação (história, ficha técnica, "por que existe", cronologia, números) → bolhas, fichas (`spec`), selos, setas.
+- **PERFIL / veredito final** — "se você é X, instale Y" → `seqRow(...,1)` (perfil → distro, com seta).
+- **LISTA "pra quem é"** (um item por distro/produto com selo "PRA QUEM: …") → ficha + `cstamp`.
+Um vídeo costuma ser MIX (ex.: LMDE vs Mint = base webdoc + 5 rounds + perfis; Ubuntu×Debian servidor = webdoc + 5 rounds + ritual; Distros 2027 = webdoc/lista). Registrar a classificação em `PRE_EDICAO.md` (tabela trecho → tipo) e conferir contra o roteiro antes de montar.
+
+### KIT ROUNDS (em `engine/scene_head.js`, mesmo visual das bolhas/setas)
+- `const A=SIDE('logo','NOME',cor), B=SIDE(...)` (logo oficial dentro de disco; cor por lado; nome em maiúsculas).
+- `roundCard(n,'Tema','subtítulo',A,B,t0,t1)` — cartela do round: discos nas pontas, "ROUND N" grande no centro, tema âmbar. Abre com a fala "Round N"; fecha antes do 1º conteúdo (`Math.min(t(a_rN,3.2),t(primeiro,-.5))`).
+- Conteúdo do round = bolhas/`seqRow` com borda na cor do lado que fala. Comparação direta usa `seqRow(...,'vs')` (selo VS redondo entre as bolhas); sequência/causa usa `seqRow(...,1)` (seta desenhada).
+- `verdict(n,'Tema',A,B,placarA,placarB,'A'|'B'|'=',null,t0,t1)` — placar corrente (discos, números grandes, perdedor escurecido) + selo RETO "PONTO: X" (ou EMPATE); entra quando a fala dá o veredito.
+- `scoreStrip(rows,t0,t1,y)` — uma carta por round. Abertura: `rows=[{name,q:true}…]` (pontos de interrogação); final: `{name,win:SIDE,t:tempo}` revelando um a um; o selo "N x M PARA X" vai embaixo (`cstamp(...,470)`).
+- Gates iguais (sobreposição, equilíbrio, brilho colorido, glifo de seta). Nada de carimbo torto.
