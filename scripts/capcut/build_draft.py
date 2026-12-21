@@ -547,7 +547,7 @@ def build(spec, backup=True, force=False):
 
     # EFEITOS SONOROS em trilha SEPARADA ("SFX"): o usuário baixa/ajusta o volume à mão; depois a skill lê os tempos no rascunho
     sfx_spec = spec.get("sfx")
-    if sfx_spec and Path(sfx_spec["file"]).exists() and not (brand_spec and brand_spec.get("promo_t") is not None):
+    if sfx_spec and Path(sfx_spec["file"]).exists() and (sfx_spec.get("shifted") or not (brand_spec and brand_spec.get("promo_t") is not None)):
         sf = Path(sfx_spec["file"])
         copy_media(sf, media_dir / sf.name)
         s_us = us(audio_duration(sf))
