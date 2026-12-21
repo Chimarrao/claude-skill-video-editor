@@ -100,3 +100,8 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 4. Logos novas: PNG oficial em `assets/logos_oficiais`, conferidas com `folha_logos.py` (fundo claro e escuro) e registradas no DB com sufixo `_oficial`; copiar para `engine/assets/logos` do projeto.
 5. Escrever `scene_body.js` por âncora (rodapé obrigatório) e `blocks.py` com HINTS (chutes) para refinar quando houver áudio.
 6. Todo ajuste pontual vira gate/regra na skill e commit.
+
+## Setas (feedback 21/12): usar com moderação, mas nunca esquecer
+- Sempre que a fala encadeia causa→efeito, antes→depois, A leva a B (versões, evolução, "do X pro Y", kernel→bloqueio), desenhar a seta `arr` entre as bolhas: `seqRow(items,tt,te,sp,cy,1)` (6º argumento = setas; só linhas de 2–3 itens; aparecem quando o último item entra).
+- Não usar em listas sem relação de sequência. Nunca glifo de seta no texto.
+- Ao montar `scene_body.js` de um vídeo novo, revisar as linhas de 2–3 bolhas e marcar com `,1` as que são sequência.
