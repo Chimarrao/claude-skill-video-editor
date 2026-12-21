@@ -27,3 +27,9 @@ Peças em `Tecnologia/_patrocinio HostGator/pronto/` (assets oficiais em `.../as
 - Na fala/tela, só o que está na página da oferta: sem preço em destaque, sem "acesso root", sem lista de sistemas operacionais.
 - Descrição e comentário fixado: quem faz é o chat de roteiros (o editor não gera).
 - Webdoc (mkspec.py -> build_draft.py): o spec precisa levar brand.promo_t + brand.custom_promo para o slot existir (spec_from_plan.py já faz).
+
+## Atualização 21/12/2026 (ajustes do usuário no LMDE)
+- O avatar (bolinha) FICA durante a propaganda (contínuo 0→final); a regra antiga "some na propaganda" caiu.
+- Corte da propaganda: PT = fim da última palavra + 0,7 s; RESUME = início da próxima palavra − 0,28 s (sem "som vazio"). Gate em promo.py.
+- Os "hit" do SFX vão numa trilha separada ("SFX hits").
+- B-roll: mínimo 1080p (gate_qualidade_broll.py); 4K→1080 com converter_para_1080.sh; nunca ampliar 720p; baixar com baixar_1080.sh.
