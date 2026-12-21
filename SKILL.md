@@ -557,3 +557,7 @@ trilha de texto nativa do CapCut preservando as do usuário; SFX em trilha separ
 ### Aprendizados do HarmonyOS (14/12/2026) — "edição ótima"; dois ajustes para os próximos vídeos
 - **B-roll com PESSOAS REAIS em cena (comerciais, pessoas usando o aparelho, apresentadores): 1,5x, não 2x.** A 2x o movimento das pessoas fica artificial. Telas, paisagens, drones, UI e produtos continuam a 2x. No motor: liste em `blocks.py` as chaves de `SRC` com gente em `PEOPLE={...}` (`SPEED_PEOPLE=1.5`); o `build.py` usa a velocidade por fonte (o clipe ocupa o mesmo tempo na timeline, então o trecho da fonte é 1,5x o vão em vez de 2x). Triagem dos clipes: marcar quais têm pessoas.
 - **Nunca usar glifo de seta (→ ← ↔ ⇄) dentro de texto/rótulo da animação.** A fonte cai em fallback e a seta sai torta/deslocada/minúscula (ex.: "NEXT · 2023 → 2024", "iPhone ↔ Mac"). Use a seta desenhada do motor (`arr`, centralizada e terminando no alvo) ou separe em duas peças. O `engine/check.mjs` agora reprova glifos de seta no `scene.js`.
+
+
+## Patrocínio (HostGator) — REGRA FIXA
+Antes de montar QUALQUER vídeo do canal, ler `references/patrocinio_hostgator.md` (qual peça usar em cada tipo de vídeo, slot, no máx. 1 peça, gates de logo/link/preço).
