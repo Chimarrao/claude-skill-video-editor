@@ -91,3 +91,4 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 - Trocar um trecho só (ajuste pontual): `node engine/rwin_one.mjs <frame_ini> <frame_fim> <saida.mov>` (frames = round(t*30) das janelas do plan.json;
   dividir em partes de ~220 quadros por chamada) e juntar RECODIFICANDO (concat filter + prores_ks 4444 alpha). Concat com `-c copy` quebra o tempo da 2ª parte.
   Entregar como ajusteN.mov na pasta do vídeo, cobrindo exatamente as janelas wNNN substituídas, e dizer quais janelas e o ponto de início.
+- Ajuste pontual (21/12/2026): entregar SEMPRE como `ajusteN.mp4` na pasta do vídeo (1920x1080, composto sobre o fundo A-roll, com o `rwin_one.mjs` + ffmpeg overlay), N sequencial. Linha de ícones (`seqRow`) com 5 itens: espaçamento ≤260 e rótulos curtos, senão estoura a tela/sobrepõe (gate SOBREPOSIÇÕES pega o rótulo; o estouro lateral conferir olhando um frame).
