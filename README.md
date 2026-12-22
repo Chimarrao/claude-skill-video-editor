@@ -109,3 +109,8 @@ scripts/quality/run_gates.sh [--frames]               # todos os gates em sequê
 - Triagem de B-roll: `srcsheet.py <letras>` gera folhas densas por fonte; o OCR NÃO pega legenda amarela queimada — sempre olhar as folhas.
 - Janelas de animação não podem cruzar o corte da propaganda: manter vão >= 2.5 s (MIN_F) em volta de PT..RS, senão os blocos se fundem.
 - bgshot grava `fundo_<slug>.png` (slug do projeto).
+
+## Cuidados pós-feedback Ubuntu vs Debian (22/12, valem para os próximos vídeos)
+1. Logo do Debian em bolha: o redemoinho vermelho fica "comido" no recorte circular. Em bolha usar a versão do selo inteira com margem (ícone ~80% da bolha, sem cortar as bordas), conferir no preview.
+2. Terminal (`term`): abrir já no tamanho máximo (quase a tela toda, como a caixa vermelha do print do CapCut), sem crescer aos poucos; os comandos entram digitados e, se o conteúdo passar da altura, rolar a barra lateral (scroll) em vez de reduzir a janela.
+3. Livepatch: usar o logo oficial (círculo laranja Ubuntu com seta circular branca, "restaurar"). Adicionar ao banco de assets como `logo_livepatch` assim que o arquivo estiver acessível.
