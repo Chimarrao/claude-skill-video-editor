@@ -104,3 +104,8 @@ scripts/quality/run_gates.sh [--frames]               # todos os gates em sequê
 ## Observações
 - Logos e fotos de terceiros pertencem aos respectivos donos; use conforme a licença/uso justo do seu canal.
 - `scripts/publish.sh "mensagem"` faz commit + push e regenera o banco público sem dados pessoais.
+
+## Lições (Ubuntu vs Debian, 22/12)
+- Triagem de B-roll: `srcsheet.py <letras>` gera folhas densas por fonte; o OCR NÃO pega legenda amarela queimada — sempre olhar as folhas.
+- Janelas de animação não podem cruzar o corte da propaganda: manter vão >= 2.5 s (MIN_F) em volta de PT..RS, senão os blocos se fundem.
+- bgshot grava `fundo_<slug>.png` (slug do projeto).
