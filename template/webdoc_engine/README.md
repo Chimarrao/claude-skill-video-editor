@@ -121,3 +121,10 @@ Um vídeo costuma ser MIX (ex.: LMDE vs Mint = base webdoc + 5 rounds + perfis; 
 - `verdict(n,'Tema',A,B,placarA,placarB,'A'|'B'|'=',null,t0,t1)` — placar corrente (discos, números grandes, perdedor escurecido) + selo RETO "PONTO: X" (ou EMPATE); entra quando a fala dá o veredito.
 - `scoreStrip(rows,t0,t1,y)` — uma carta por round. Abertura: `rows=[{name,q:true}…]` (pontos de interrogação); final: `{name,win:SIDE,t:tempo}` revelando um a um; o selo "N x M PARA X" vai embaixo (`cstamp(...,470)`).
 - Gates iguais (sobreposição, equilíbrio, brilho colorido, glifo de seta). Nada de carimbo torto.
+
+### KIT TERMINAL (motor novo, 22/12) — `term(t0,t1,opts)` em `engine/scene_head.js`
+Janela de terminal no estilo novo: opaca (sem brilho colorido), barra com 3 pontos, JetBrains Mono, borda na cor do tema/lado, centrada, digitação do comando (clip em passos), saída linha a linha (`c:'ok|warn|err|dim'`), marca-texto de uma cor (`mk`/`mt`: realça o termo na hora em que é falado) e PÁGINAS (cada passo troca o conteúdo; sem rolagem).
+- Um terminal: `term(t('a_x',-.3),t('a_y',-.5),{title:'deploy@servidor: ~',col:GRN,pages:[{lines:[{t:t('a_x',.3),cm:'# 1. atualizar'},{t:..,cmd:'sudo apt update',mk:'apt update',mt:t('a_x',1.2)},{t:..,out:'Done',c:'ok'}]}]})`
+- Dois terminais lado a lado (mesmo comando nos dois lados, ex. Ubuntu × Debian): duas chamadas com `x:50`/`x:660`, `w:570`, `fs:21`, cor de cada lado.
+- Limites avisados pelo gate (DROP): linha longa (>~58 car. com prompt), página com mais linhas que a janela. Use `# comentário` (cm) para "passo N".
+- `mock_gates.sh "<narração>.txt"` roda todos os gates sem áudio, com tempos simulados; renderizar stills com `still` (janelas curtas no mock são normais).

@@ -93,3 +93,28 @@ function scoreStrip(rows,t0,t1,y){const f=fitA(t0,t1,'strip');if(!f)return stubD
  const w=mk('',null,null,{position:'absolute',inset:0,zIndex:6});w._t=[t0,t1];gsap.set(w,{opacity:0});tl.to(w,{opacity:1,duration:.3,immediateRender:false},t0);tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);
  rows.forEach((r,i)=>{const S=r.win;const c=mk('',`<div style="font:800 24px Inter,sans-serif;color:${AMB}">ROUND ${i+1}</div><div style="font:800 24px Inter,sans-serif;color:#fff;margin:6px 0 14px;white-space:nowrap">${r.name}</div><div class="win" style="height:96px;display:flex;align-items:center;justify-content:center">${S?`<div style="width:90px;height:90px;border-radius:50%;border:4px solid ${S.col};overflow:hidden;background:linear-gradient(160deg,#2f5a94,#183056)">${ph(S.logo)}</div>`:`<span class="ant" style="font-size:54px;color:${r.q?'#8a94a6':AMB}">${r.q?'?':'='}</span>`}</div>`,w,{position:'absolute',left:x0+i*(cw+gap),top:y,width:cw,padding:'14px 8px',textAlign:'center',background:'rgba(10,16,30,.95)',border:'2px solid '+(S?S.col:AMB),borderRadius:16});reg(c,'card');
   const win=c.querySelector('.win');if(r.t!=null){gsap.set(win,{opacity:0,scale:.5});tl.to(win,{opacity:1,scale:1,duration:.4,ease:'back.out(1.7)',immediateRender:false},A(r.t));ev(A(r.t),'pop')}});return w}
+/* ================= KIT TERMINAL (motor novo) — janela de terminal opaca, digitação, saída por linha, marca-texto (1 cor), páginas =================
+   term(t0,t1,{title,x,w,y,h,fs,col,prompt,pages:[{lines:[{t,cmd|out|cm,c:'ok|warn|err|dim',mk:'trecho'|[..],mt:tempo|[..]}]}]})
+   Regras: janela opaca (sem brilho colorido), borda na cor do lado/tema, centrada (x padrão), linhas ≤ 58 car. (fs 26, w 1000); páginas trocam o conteúdo (sem rolagem). */
+function term(t0,t1,o){const f=fitA(t0,t1,'terminal '+(o.title||''));if(!f)return stubD();[t0,t1]=f;
+ const fs=o.fs||26,lh=Math.round(fs*1.5),w=o.w||1000,x=o.x==null?(1280-w)/2:o.x,y=o.y||120,col=o.col||'#fff',mx=Math.max(...(o.pages||[{lines:o.lines}]).map(g=>g.lines.length)),cap=Math.max(o.cap||mx,mx,3),bodyH=lh*Math.max(mx,3)+24,cw=fs*.6,maxc=Math.floor((w-70)/cw);
+ const prompt=o.prompt||'deploy@servidor:~$ ';const C={ok:'#6cf08e',warn:'#ffb000',err:'#ff6b6b',dim:'#8a94a6'};
+ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const win=mk('',null,null,{position:'absolute',left:x,top:y,width:w,background:'#0b1220',border:'3px solid '+col,borderRadius:14,overflow:'hidden',zIndex:7,boxShadow:'0 8px 24px rgba(0,0,0,.6)'});reg(win,'card');win._t=[t0,t1];
+ mk('',`<span style="width:14px;height:14px;border-radius:50%;background:#ff5f57;display:inline-block"></span><span style="width:14px;height:14px;border-radius:50%;background:#febc2e;display:inline-block"></span><span style="width:14px;height:14px;border-radius:50%;background:#28c840;display:inline-block"></span><span style="flex:1;text-align:center;margin-right:52px;font:600 ${Math.round(fs*.68)}px Inter,sans-serif;color:#aab4c5">${esc(o.title||'')}</span>`,win,{display:'flex',alignItems:'center',gap:10,padding:'0 18px',height:44,background:'#1b2438'});
+ const body=mk('',null,win,{position:'relative',height:bodyH,overflow:'hidden',font:`400 ${fs}px JBM,monospace`,color:'#e6edf7'});
+ gsap.set(win,{opacity:0,scale:.94});tl.to(win,{opacity:1,scale:1,duration:.4,ease:E,immediateRender:false},t0);ev(t0,'pop');tl.to(win,{opacity:0,duration:.3,immediateRender:false},t1);
+ const P=o.pages||[{lines:o.lines}];
+ P.forEach((pg,pi)=>{const L0=pg.lines,tp=A(L0[0].t),nx=P[pi+1]?A(P[pi+1].lines[0].t)-.05:t1;
+  if(L0.length>cap)DROP.push('DROP terminal: página '+(pi+1)+' com '+L0.length+' linhas (cap '+cap+')');
+  const pgd=mk('',null,body,{position:'absolute',left:22,right:22,top:12});gsap.set(pgd,{opacity:0});tl.set(pgd,{opacity:1},tp-.02);if(P[pi+1])tl.set(pgd,{opacity:0},nx);
+  L0.forEach((l,i)=>{const raw=l.cmd||l.out||l.cm||'';if(raw.length+(l.cmd?prompt.length:0)>maxc)DROP.push('DROP terminal: linha longa ('+raw.length+'>'+maxc+') '+raw.slice(0,30));
+   let tt=Math.min(A(l.t),nx-.7);if(i>0)tt=Math.max(tt,A(L0[i-1].t)+.1);const nxt=L0[i+1]?Math.max(A(L0[i+1].t),tt+.2):nx;
+   let h=esc(raw);const mks=l.mk?[].concat(l.mk):[];mks.forEach(m=>{const e=esc(m);h=h.replace(e,`<span class="m" style="border-radius:4px;padding:0 3px;margin:0 -3px;background:linear-gradient(#ffc400,#ffc400) no-repeat left center/0% 100%">${e}</span>`)});
+   const cc=l.c?C[l.c]:(l.cm?C.dim:'#e6edf7');
+   const ln=mk('',l.cmd?`<span style="color:#6cf08e;font-weight:700">${esc(prompt)}</span><span class="ty" style="display:inline-block;clip-path:inset(0 100% 0 0);white-space:pre">${h}</span><span class="cur" style="color:#fff;opacity:0">█</span>`:`<span style="color:${cc}">${h}</span>`,pgd,{height:lh,lineHeight:lh+'px',whiteSpace:'pre',overflow:'hidden'});
+   gsap.set(ln,{opacity:0});tl.set(ln,{opacity:1},tt);let dur=0;
+   if(l.cmd){const n=Math.max(1,raw.length);dur=Math.min(.05*n+.15,2.2);tl.to(ln.querySelector('.ty'),{clipPath:'inset(0 0% 0 0)',duration:dur,ease:'steps('+n+')',immediateRender:false},tt);ev(tt,'tick');
+    const cur=ln.querySelector('.cur');tl.set(cur,{opacity:1},tt+dur);tl.set(cur,{opacity:0},nxt)}
+   ln.querySelectorAll('.m').forEach((m,k)=>{const mt=[].concat(l.mt==null?[]:l.mt)[k];const tm=mt!=null?A(mt):tt+dur+.35+k*.6;tl.to(m,{backgroundSize:'100% 100%',color:'#111',duration:.5,ease:'power2.inOut',immediateRender:false},Math.min(tm,nxt-.6));if(k===0)ev(Math.min(tm,nxt-.6),'tick')})})});
+ return win}
