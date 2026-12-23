@@ -22,7 +22,7 @@ Desenvolvimento do front com recarga: `npm run dev` (porta 5173, proxy para a 91
 | Biblioteca de imagens | grade/tabela, busca e filtros (tipo, qualidade, licença, nonfree, "vai ao GitHub", assunto, sem arquivo), detalhe com edição de metadados, enviar (arrastar), baixar por URL, renomear, excluir, ações em lote (qualidade, assunto, tag, licença, ZIP), duplicatas (sha1) e conferência catálogo × disco |
 | Biblioteca de vídeos | vídeos de stock: miniatura, reprodução, busca, envio, edição dos dados, exclusão e envio ao Telegram Drive |
 | Assuntos de coleta | edita `scripts/images/subjects.py` (com backup), colhe assuntos (tarefa), busca de jogos na Steam |
-| Banco de dados | visão geral/consistência, transcrições, vídeos referenciados, variações de lista, console SQL **somente leitura**, sync/público/curadoria, sincronizar com o Backblaze |
+| Banco de dados | visão geral/consistência, transcrições, vídeos referenciados, variações de lista, console SQL **somente leitura**, sync/público/curadoria, sincronizar com o Backblaze (a tarefa "Ligar o backup diário" agenda para todo dia) |
 | Skills | árvore de arquivos, editor (⌘S, backup a cada salvamento, histórico com diff), busca, seções do SKILL.md |
 | Projetos de vídeo | acha `*/animacao/plan_data.py`: duração, B-roll %, gates, render, linha do tempo das janelas, logs, abrir no Finder |
 | Tarefas | presets seguros (colher, steam, curadoria, sync, banco público, testes, commit, publicar) com log ao vivo e cancelar |

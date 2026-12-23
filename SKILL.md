@@ -13,7 +13,7 @@ Execute de ponta a ponta, sem perguntar; avise só no final (nº de cenas, % tex
 ## COMMIT É SEMPRE; O PUSH É DO USUÁRIO
 Toda alteração em qualquer arquivo da skill termina em commit: `scripts/publish.sh "mensagem"` confere o catálogo de imagens, atualiza o banco público e grava. **Nunca dar push por conta própria**: avisar que falta o `git push`, que é do usuário.
 - **Mensagem**: uma linha, sem corpo, dizendo de forma genérica e clara o que mudou. Sem nome de canal, de vídeo ou de patrocinador.
-- **Antes do commit**: `python3 -m pytest tests` (as partes que dependem de programas ausentes são puladas).
+- **Antes do commit**: `bash scripts/run_tests.sh` (as partes que dependem de programas ausentes são puladas).
 - **Código**: nomes em inglês, comentários em pt-br, docblock em todo módulo, classe e função, comentário em constante que não se explica. Shell com comentário de uso no topo. Tudo roda em macOS e Linux. Código novo vem com teste em `tests/`; a própria suíte cobra os docblocks e a portabilidade.
 
 ## MENU EM ESTILO TERMINAL (variação V07 "Terminal ls", escolhida pelo usuário em 2026-10-14)

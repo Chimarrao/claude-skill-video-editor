@@ -47,10 +47,12 @@ def presets() -> dict:
         "build_public": dict(title="Gerar banco público", desc="Regenera assets.publico.db e images/public (só logos livres, reduzidas).", params=[]),
         "backup_check": dict(title="Conferir o backup (Backblaze)", desc="Mostra o que falta enviar e apagar, e quanto espaço está em uso. Não altera nada.", params=[]),
         "backup_sync": dict(title="Sincronizar com o Backblaze", desc="Envia as imagens novas e apaga de lá as que foram apagadas aqui, sem passar do limite de espaço.", params=[]),
+        "backup_schedule": dict(title="Ligar o backup diário", desc="Agenda a sincronização com o Backblaze para todo dia às 13h10 e já roda uma vez para testar.", params=[]),
         "videos_check": dict(title="Conferir vídeos a enviar (Telegram Drive)", desc="Lista os vídeos de stock que ainda não estão na nuvem. Não envia nada.", params=[]),
         "videos_send": dict(title="Enviar vídeos ao Telegram Drive", desc="Envia os vídeos de stock que faltam. O Telegram Drive precisa estar aberto.", params=[], danger=True),
         "git_commit": dict(title="Commit (sem push)", desc="git add -A e commit local.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
         "publish": dict(title="Publicar (commit + push)", desc="scripts/publish.sh: regenera o banco público, commita e ENVIA para o GitHub.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
+        "test_all": dict(title="Rodar todos os testes", desc="Roda a suíte completa neste computador. A primeira vez demora mais, porque prepara o ambiente.", params=[]),
         "test": dict(title="Rodar um teste da skill", desc="Executa scripts/tests/<arquivo>. Alguns testes precisam rodar dentro de um projeto (animacao/).", params=[dict(name="file", label="Arquivo", required=True, options=_tests()), dict(name="cwd", label="Pasta de execução (opcional: caminho do projeto animacao/)", required=False)]),
     }
 
@@ -85,6 +87,10 @@ def _cmd(preset: str, p: dict):
         return [PY, str(S / "scripts/build_public_db.py")], S
     if preset in ("backup_check", "backup_sync"):
         return [PY, str(S / "scripts/backup/backup_assets.py")] + (["--dry-run"] if preset == "backup_check" else []), S
+    if preset == "backup_schedule":
+        return ["bash", str(S / "scripts/backup/install_schedule.sh")], S
+    if preset == "test_all":
+        return ["bash", str(S / "scripts/run_tests.sh")], S
     if preset in ("videos_check", "videos_send"):
         return [PY, str(S / "scripts/backup/upload_videos.py")] + (["--send"] if preset == "videos_send" else []), S
     if preset == "git_commit":

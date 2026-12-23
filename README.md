@@ -97,7 +97,7 @@ Copie `.env.example` para `.env` e preencha só o que for usar. O `.env` nunca v
 ## Testes
 ```bash
 pip install pytest numpy pillow scipy opencv-python-headless
-python3 -m pytest tests            # tudo que roda sem um projeto de vídeo
+bash scripts/run_tests.sh           # tudo que roda sem um projeto de vídeo
 scripts/quality/run_gates.sh       # todos os gates de um projeto (rodar em animacao/)
 ```
 A suíte cria a própria mídia com o ffmpeg. O que depende de um programa ausente (tesseract, melt, FastAPI) é pulado, e o resumo mostra quantos foram.

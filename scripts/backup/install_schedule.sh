@@ -4,6 +4,7 @@
 # Uso: install_schedule.sh [hora=13]     liga (ou troca o horário)
 #      install_schedule.sh --remove      desliga
 # macOS: usa o launchd; se o computador estiver dormindo na hora, roda quando ele acordar. Linux: usa o crontab.
+# Pode ser chamado de qualquer pasta. No macOS, roda uma vez na hora para conferir se funciona.
 # O resultado de cada execução fica em ~/Library/Logs/skill-backup.log (no Linux, ~/.skill-backup.log).
 set -euo pipefail
 
@@ -35,6 +36,19 @@ if [ "$(uname)" = "Darwin" ]; then
 </dict></plist>
 PLIST
   launchctl bootstrap "gui/$(id -u)" "$file"
+  # roda uma vez já: se o macOS pedir licença para ler a pasta, o aviso aparece agora, e não às ${option}h10
+  : > "$log"
+  launchctl kickstart "gui/$(id -u)/$label"
+  echo "testando o backup agora (se o macOS pedir acesso à pasta, permita)..."
+  for _ in $(seq 60); do
+    if grep -qE "enviados|Error|!!|faltam B2|sumiu" "$log"; then break; fi
+    sleep 2
+  done
+  cat "$log"
+  if ! grep -q "^enviados" "$log"; then
+    echo "o teste do backup não terminou bem: veja $log" >&2
+    exit 1
+  fi
 else
   log="$HOME/.skill-backup.log"
   others="$(crontab -l 2>/dev/null | grep -v "$script" || true)"
