@@ -21,6 +21,12 @@ PART_SECONDS = 2
 VIDEO_OPTIONS = ("-c:v", "libx264", "-preset", "superfast", "-crf", "15", "-bf", "0", "-pix_fmt", "yuv420p")
 
 
+# Formatos que já servem como estão
+READY_CODECS = ("h264", "hevc")
+# Começo do nome dos formatos de cor com transparência
+ALPHA_FORMATS = ("yuva", "argb", "rgba", "bgra", "abgr", "gbrap", "ya")
+
+
 class OutOfTime(Exception):
     """O tempo dado acabou; a conversão continua na próxima vez."""
 
@@ -59,6 +65,19 @@ def read_frames(path):
         raise stock_videos.VideoError(f"{Path(path).name}: não deu para contar os quadros") from error
 
 
+def has_alpha(path):
+    """Diz se o vídeo tem fundo transparente, que o H.264 não guarda.
+
+    Args:
+        path (Path): O arquivo.
+
+    Returns:
+        bool: True se tiver.
+    """
+    command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=pix_fmt", "-of", "csv=p=0", str(path)]
+    return subprocess.run(command, capture_output=True, text=True).stdout.strip().startswith(ALPHA_FORMATS)
+
+
 def convert_video(path, deadline=math.inf):
     """Converte um vídeo para H.264, na mesma resolução e com os mesmos quadros.
 
@@ -71,13 +90,15 @@ def convert_video(path, deadline=math.inf):
 
     Raises:
         OutOfTime: Se o tempo acabar antes do fim.
-        VideoError: Se o resultado não tiver os mesmos quadros.
+        VideoError: Se ele tiver transparência ou o resultado não tiver os mesmos quadros.
     """
     path = Path(path)
     folder = store.ROOT / FOLDER
     target, parts = folder / f"{path.stem}.mp4", folder / f"{path.stem}.parts"
     if target.exists():
         return target
+    if has_alpha(path):
+        raise stock_videos.VideoError(f"{path.name} tem fundo transparente, que o H.264 perde: inclua no formato original")
     parts.mkdir(parents=True, exist_ok=True)
     frames, rate = read_frames(path)
     step = round(rate * PART_SECONDS)
@@ -172,14 +193,14 @@ def read_pending():
     """Lê a lista pendente.
 
     Returns:
-        list: Dados de cada vídeo: file, subject e os outros campos de stock_videos.EDITABLE.
+        list: Dados de cada vídeo: file, subject, keep (true = não converter) e os outros campos de stock_videos.EDITABLE.
     """
-    path = pending_path()
-    return json.loads(path.read_text(encoding="utf8")) if path.exists() else []
+    lists = sorted(pending_path().parent.glob("*.json"), key=lambda path: (path != pending_path(), path.name))
+    return [item for path in lists for item in json.loads(path.read_text(encoding="utf8"))]
 
 
 def write_pending(items):
-    """Grava a lista pendente, ou apaga o arquivo se ela acabou.
+    """Grava a lista pendente num arquivo só, ou apaga se ela acabou.
 
     Args:
         items (list): O que ainda falta.
@@ -187,11 +208,14 @@ def write_pending(items):
     path = pending_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     if not items:
-        path.unlink(missing_ok=True)
+        for finished in path.parent.glob("*.json"):
+            finished.unlink()
         return
     unfinished = path.with_suffix(".tmp")
     unfinished.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf8")
     unfinished.replace(path)
+    for merged in set(path.parent.glob("*.json")) - {path}:
+        merged.unlink()
 
 
 def copy_with_hash(source, target):
@@ -213,7 +237,7 @@ def copy_with_hash(source, target):
 
 
 def import_item(item):
-    """Converte um vídeo da lista e o inclui na biblioteca.
+    """Inclui um vídeo da lista, convertendo antes se ele for pesado para editar e não tiver transparência.
 
     Args:
         item (dict): Dados dele.
@@ -225,7 +249,7 @@ def import_item(item):
         VideoError: Se o original não estiver acessível ou a conversão falhar.
     """
     details = dict(item)
-    source, subject = Path(details.pop("file")), details.pop("subject")
+    source, subject, keep = Path(details.pop("file")), details.pop("subject"), details.pop("keep", False)
     if not source.exists():
         raise stock_videos.VideoError("arquivo não encontrado: o HD está ligado?")
     folder = store.ROOT / FOLDER
@@ -236,8 +260,12 @@ def import_item(item):
         twin = stock_videos.find_twin(digest)
         if twin:
             return f"repetido de {twin}, pulado"
+        ready = keep or stock_videos.read_details(copy)["codec"] in READY_CODECS or has_alpha(copy)
+        name = details.get("title") or source.stem
+        if ready:
+            return f"incluído no formato original como {stock_videos.add_video(copy, subject, name=name, **details)['name']}"
         converted = convert_video(copy)
-        video = stock_videos.add_video(converted, subject, name=details.get("title"), original_sha256=digest, **details)
+        video = stock_videos.add_video(converted, subject, name=name, original_sha256=digest, **details)
         converted.unlink()
         return f"{source.stat().st_size / 1e9:.2f} GB → {video['bytes'] / 1e9:.2f} GB, incluído como {video['name']}"
     finally:
@@ -251,6 +279,7 @@ def import_pending():
         int: 0 se deu tudo certo, 1 se algo falhou.
     """
     items = read_pending()
+    write_pending(items)
     failed = []
     for number, item in enumerate(items, 1):
         label = f"[{number}/{len(items)}] {Path(item['file']).name}:"

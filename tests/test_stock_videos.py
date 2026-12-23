@@ -3,6 +3,7 @@
 import json
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -194,6 +195,24 @@ def test_convert(library, tmp_path, capsys):
             stock_videos.add_video(repeated, "outro")
     stock_convert.convert_all([source])
     assert "mesmo conteúdo de bruto," in capsys.readouterr().out
+
+
+@needs_ffmpeg
+def test_import_keeps_ready_and_transparent(library, tmp_path):
+    """Entra como está o que já é H.264, o que tem transparência e o que foi marcado; as listas são juntadas."""
+    ready = make_video(tmp_path / "pronto.mp4", 3, "1920x1080")
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(ready), "-frames:v", "25", "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", str(tmp_path / "alfa.mov")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(ready), "-frames:v", "26", "-c:v", "prores_ks", str(tmp_path / "bruto.mov")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(ready), "-frames:v", "27", "-c:v", "prores_ks", str(tmp_path / "verde.mov")], check=True)
+    with pytest.raises(stock_videos.VideoError, match="transparente"):
+        stock_convert.convert_video(tmp_path / "alfa.mov")
+    items = [{"file": str(tmp_path / name), "subject": "x", "title": name} for name in ("pronto.mp4", "alfa.mov", "bruto.mov")]
+    stock_convert.write_pending(items)
+    (stock_convert.pending_path().parent / "outra.json").write_text(json.dumps([{"file": str(tmp_path / "verde.mov"), "subject": "x", "title": "verde", "keep": True}]))
+    assert len(stock_convert.read_pending()) == 4 and stock_convert.import_pending() == 0
+    codecs = {video["title"]: video["codec"] for video in stock_videos.find_videos()}
+    assert codecs == {"pronto.mp4": "h264", "alfa.mov": "prores", "bruto.mov": "h264", "verde": "prores"}
+    assert stock_convert.has_alpha(stock_videos.video_path(stock_videos.get_video("alfa_mov"))) and not list(stock_convert.pending_path().parent.glob("*.json"))
 
 
 @needs_ffmpeg
