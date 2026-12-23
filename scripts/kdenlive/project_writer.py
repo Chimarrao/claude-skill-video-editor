@@ -296,8 +296,11 @@ class ProjectWriter:
         return self.root
 
 
-def write_project(timeline, name, output):
-    """Grava o projeto e, ao lado, as legendas com o nome que o Kdenlive espera. Devolve os arquivos criados."""
+def write_project(timeline, name, output, translate_path=str):
+    """Grava o projeto e, ao lado, as legendas com o nome que o Kdenlive espera. Devolve os arquivos criados.
+
+    `translate_path` converte o caminho das legendas para o do computador onde o projeto vai abrir.
+    """
     output = Path(output)
     created = [output]
     subtitle_path = None
@@ -305,7 +308,7 @@ def write_project(timeline, name, output):
         subtitle_path = output.with_name(output.name + ".srt")
         subtitle_path.write_text(srt_text(timeline.captions), encoding="utf8")
         created.append(subtitle_path)
-    root = ProjectWriter(timeline, name).build(str(subtitle_path) if subtitle_path else None)
+    root = ProjectWriter(timeline, name).build(translate_path(str(subtitle_path)) if subtitle_path else None)
     ElementTree.indent(root, " ")
     ElementTree.ElementTree(root).write(output, encoding="utf-8", xml_declaration=True)
     return created

@@ -18,14 +18,13 @@ import draft_reader
 import project_writer
 
 
-def replace_prefixes(timeline, replacements):
-    """Aplica as trocas `antigo=novo` ao começo dos caminhos de mídia."""
-    for track in timeline.tracks:
-        for clip in track.clips:
-            for replacement in replacements:
-                old, new = replacement.split("=", 1)
-                if clip.path.startswith(old):
-                    clip.path = new + clip.path[len(old) :]
+def replace_prefix(path, replacements):
+    """Aplica a primeira troca `antigo=novo` que servir ao começo do caminho."""
+    for replacement in replacements:
+        old, new = replacement.split("=", 1)
+        if path.startswith(old):
+            return new + path[len(old) :]
+    return path
 
 
 def main(arguments=None):
@@ -43,7 +42,9 @@ def main(arguments=None):
         return 1
     # Confere antes de trocar os caminhos: os novos podem ser de outro computador
     missing = draft_reader.missing_files(timeline)
-    replace_prefixes(timeline, options.replace)
+    for track in timeline.tracks:
+        for clip in track.clips:
+            clip.path = replace_prefix(clip.path, options.replace)
     if missing:
         print(f"arquivos que não existem neste computador ({len(missing)}):")
         print("\n".join(f"  {path}" for path in missing))
@@ -51,7 +52,7 @@ def main(arguments=None):
             print("!! nada foi gravado (use --allow-missing para gerar assim mesmo)")
             return 1
     output = options.output or options.draft / f"{options.draft.name}.kdenlive"
-    created = project_writer.write_project(timeline, options.draft.name, output)
+    created = project_writer.write_project(timeline, options.draft.name, output.absolute(), lambda path: replace_prefix(path, options.replace))
     print(f"Kdenlive: {len(timeline.tracks)} trilhas, {len(timeline.captions)} legendas -> {created[0]}")
     return 0
 

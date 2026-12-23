@@ -13,7 +13,7 @@ MAX_F=12.0        # clipe mais longo que isso é dividido
 PAD=0.0
 PAGES=[]          # prints com marca-texto: (âncora, duração, página, [(marca, âncora)])
 CUTS=[]           # âncoras em que o B-roll troca de fonte
-HINTS=[]          # (âncora, letra, segundo da fonte), escolhidos olhando as folhas (srcsheet.py)
+HINTS=[]          # (âncora, letra, segundo da fonte), escolhidos olhando as folhas (broll_sheets.py)
 FIXED=[]          # trechos escolhidos à mão pelo usuário no CapCut: (início, letra, segundo, velocidade)
 import json as _j,os as _o
 _f=_o.path.join(_o.path.dirname(_o.path.abspath(__file__)),'bad_auto.json')

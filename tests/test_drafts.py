@@ -235,6 +235,10 @@ def test_export_script(draft, tmp_path):
     output = tmp_path / "v.kdenlive"
     run_script("scripts/kdenlive/export_kdenlive.py", draft, "--output", output, "--replace", f"{draft}=/outro")
     assert "/outro/media/clipe.mp4" in output.read_text(encoding="utf8") and str(draft) not in output.read_text(encoding="utf8")
+    exporter = load("scripts/kdenlive/export_kdenlive.py")
+    assert exporter.replace_prefix("/a/b.mp4", ["/x=/y", "/a=/c"]) == "/c/b.mp4"
+    project_writer.write_project(sample_timeline(tmp_path), "V", tmp_path / "w.kdenlive", lambda path: path.replace(str(tmp_path), "/fora"))
+    assert "/fora/w.kdenlive.srt" in (tmp_path / "w.kdenlive").read_text(encoding="utf8")
     broken = tmp_path / "Quebrado"
     shutil.copytree(draft, broken, symlinks=True)
     (broken / "media" / "clipe.mp4").unlink()

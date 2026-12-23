@@ -1,5 +1,5 @@
 # Links de imagens mais usadas (fonte oficial/confiável)
-Use sempre a biblioteca `assets/` primeiro; estes links servem para baixar o que ainda não existir (e atualize esta lista quando achar uma nova fonte).
+Use sempre o catálogo `images/public/` primeiro; estes links servem para baixar o que ainda não existir (e atualize esta lista quando achar uma nova fonte).
 Download Wikimedia: `curl -sL -A "canal-anim/1.0 (email)" -o x.png "https://commons.wikimedia.org/wiki/Special:FilePath/<Arquivo>?width=800"` (sleep ≥1,5 s entre chamadas; 429 = rate limit). Simple Icons: `https://cdn.simpleicons.org/<slug>[/cor]`.
 
 ## Microsoft / Windows
