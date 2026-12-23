@@ -1,16 +1,19 @@
-"""Biblioteca de vídeos de stock: lista, miniatura, reprodução, envio, edição e exclusão."""
+"""Biblioteca de vídeos de stock: lista, miniatura, reprodução, inclusão e edição. O que envolve o Telegram roda como tarefa (jobs.py)."""
 
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from . import audit, auth, config
-from asset_store import stock_videos
+from asset_store import stock_videos, video_cloud
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
+# Segundos entre as olhadas nos pedidos da skill
+REQUEST_INTERVAL = 2
 
 
 def find_or_404(name: str) -> dict:
@@ -32,23 +35,28 @@ def find_or_404(name: str) -> dict:
 
 
 @router.get("")
-def list_videos(q: str = "", subject: str = "", place: str = "", user=Depends(auth.current_user)):
+def list_videos(q: str = "", subject: str = "", state: str = "", sort: str = "bytes", user=Depends(auth.current_user)):
     """Vídeos que combinam com os filtros.
 
     Args:
         q (str): Palavras procuradas.
         subject (str): Assunto exato.
-        place (str): cloud, para os que estão na nuvem, ou pending, para os que faltam enviar.
+        state (str): Situação, como em stock_videos.state_of.
+        sort (str): Campo da ordem: name, ou bytes, duration e added, do maior para o menor.
         user (dict): Usuário conectado.
 
     Returns:
-        dict: items, subjects (todos os assuntos) e o total de bytes.
+        dict: items, subjects (todos os assuntos) e totals, com quantidade e bytes de cada situação da biblioteca inteira.
     """
-    found = stock_videos.find_videos(q, subject)
-    if place:
-        found = [video for video in found if bool(video["remote_id"]) == (place == "cloud")]
-    subjects = sorted({video["subject"] for video in stock_videos.find_videos()})
-    return dict(items=found, subjects=subjects, bytes=sum(video["bytes"] for video in found))
+    library = stock_videos.find_videos()
+    totals = {name: dict(count=0, bytes=0) for name in stock_videos.PLACES}
+    for video in library:
+        totals[video["state"]]["count"] += 1
+        totals[video["state"]]["bytes"] += video["bytes"]
+    found = [video for video in stock_videos.find_videos(q, subject) if state in ("", video["state"])]
+    field = sort if sort in ("name", "duration", "added") else "bytes"
+    found.sort(key=lambda video: video[field], reverse=field != "name")
+    return dict(items=found, subjects=sorted({video["subject"] for video in library}), totals=totals)
 
 
 @router.get("/{name}/thumb")
@@ -82,13 +90,13 @@ def file(name: str, user=Depends(auth.current_user)):
     """
     path = stock_videos.video_path(find_or_404(name))
     if not path.exists() or not config.inside(path, config.SKILL_ROOT / stock_videos.FOLDER):
-        raise HTTPException(404, "O arquivo não está neste computador")
+        raise HTTPException(404, "O vídeo está só no Telegram: baixe antes")
     return FileResponse(path)
 
 
 @router.post("")
 def add(
-    file: UploadFile = File(...), subject: str = Form(...), description: str = Form(""), tags: str = Form(""), source: str = Form(""), source_url: str = Form(""),
+    file: UploadFile = File(...), subject: str = Form(...), title: str = Form(""), description: str = Form(""), tags: str = Form(""), source: str = Form(""), source_url: str = Form(""),
     artist: str = Form(""), license: str = Form(""), exception: str = Form(""), user=Depends(auth.editor),
 ):
     """Inclui um vídeo enviado pelo navegador.
@@ -96,6 +104,7 @@ def add(
     Args:
         file (UploadFile): Vídeo recebido.
         subject (str): Assunto.
+        title (str): Título.
         description (str): Descrição.
         tags (str): Palavras-chave.
         source (str): Banco de origem.
@@ -121,7 +130,7 @@ def add(
             shutil.copyfileobj(file.file, target, stock_videos.store.BLOCK)
         try:
             video = stock_videos.add_video(
-                path, subject, exception.strip() or None, original.stem, description=description, tags=tags, source=source, source_url=source_url, artist=artist, license=license,
+                path, subject, exception.strip() or None, original.stem, title=title, description=description, tags=tags, source=source, source_url=source_url, artist=artist, license=license,
             )
         except stock_videos.VideoError as error:
             raise HTTPException(400, str(error).replace(path.name, original.name)) from error
@@ -153,18 +162,11 @@ def edit(name: str, body: dict = Body(...), user=Depends(auth.editor)):
     return video
 
 
-@router.delete("/{name}")
-def remove(name: str, user=Depends(auth.editor)):
-    """Apaga um vídeo daqui. A cópia do Telegram Drive, se houver, não é tocada.
-
-    Args:
-        name (str): Nome.
-        user (dict): Usuário conectado.
-
-    Returns:
-        dict: Confirmação.
-    """
-    find_or_404(name)
-    stock_videos.remove_video(name)
-    audit.log(user["username"], "video.excluir", name)
-    return dict(ok=True)
+def serve_downloads():
+    """Fica de olho nos vídeos que a skill pede e que estão só no Telegram."""
+    while True:
+        try:
+            video_cloud.serve_requests()
+        except Exception as error:  # um pedido ruim não pode parar a fila
+            print(f"pedidos de vídeo: {error}")
+        time.sleep(REQUEST_INTERVAL)

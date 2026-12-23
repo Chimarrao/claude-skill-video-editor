@@ -1,5 +1,6 @@
 """Pedidos HTTP com a biblioteca padrão do Python."""
 
+import http.client
 import json
 import ssl
 import urllib.error
@@ -68,5 +69,5 @@ def request_json(url, headers=None, body=None, timeout=60, method=None):
             return json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as error:
         raise HttpError(error.code, error.read().decode("utf8", "replace")) from error
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, http.client.HTTPException) as error:
         raise HttpError(0, str(error)) from error

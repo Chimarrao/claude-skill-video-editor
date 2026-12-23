@@ -34,6 +34,8 @@ from web import HttpError  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 # O que vai para o backup, do mais ao menos importante: se faltar espaço, o fim da lista fica de fora
 FOLDERS = ("private", "images/private/bank", "images/private/variations", "images/private/originals")
+# Pasta que pode não existir. Os vídeos em si vão para o Telegram; aqui ficam só as miniaturas
+THUMBS = "videos/stock/.thumbs"
 # Catálogo das imagens, o primeiro a subir
 CATALOG = "database/image_catalog.json"
 # Banco privado
@@ -92,6 +94,7 @@ def local_files(root=ROOT):
         if not found:
             raise SystemExit(f"a pasta {folder} sumiu ou está vazia: o backup não foi alterado")
         files.update((path.relative_to(root).as_posix(), path) for path in found)
+    files.update((path.relative_to(root).as_posix(), path) for path in sorted((root / THUMBS).glob("*.jpg")))
     return files
 
 

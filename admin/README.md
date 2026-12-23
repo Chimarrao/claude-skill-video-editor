@@ -20,7 +20,7 @@ Desenvolvimento do front com recarga: `npm run dev` (porta 5173, proxy para a 91
 |---|---|
 | Dashboard | números gerais, armazenamento, git, atividade recente |
 | Biblioteca de imagens | grade/tabela, busca e filtros (tipo, qualidade, licença, nonfree, "vai ao GitHub", assunto, sem arquivo), detalhe com edição de metadados, enviar (arrastar), baixar por URL, renomear, excluir, ações em lote (qualidade, assunto, tag, licença, ZIP), duplicatas (sha1) e conferência catálogo × disco |
-| Biblioteca de vídeos | vídeos de stock: miniatura, reprodução, busca, envio, edição dos dados, exclusão e envio ao Telegram Drive |
+| Biblioteca de vídeos | vídeos de stock: onde cada um está (Mac, Telegram), espaço usado, seleção em lote, enviar, baixar, conferir e apagar do Mac (só com backup confirmado); com o painel aberto, os vídeos que a skill pede são baixados sozinhos |
 | Assuntos de coleta | edita `scripts/images/subjects.py` (com backup), colhe assuntos (tarefa), busca de jogos na Steam |
 | Banco de dados | visão geral/consistência, transcrições, vídeos referenciados, variações de lista, console SQL **somente leitura**, sync/público/curadoria, sincronizar com o Backblaze (a tarefa "Ligar o backup diário" agenda para todo dia) |
 | Skills | árvore de arquivos, editor (⌘S, backup a cada salvamento, histórico com diff), busca, seções do SKILL.md |

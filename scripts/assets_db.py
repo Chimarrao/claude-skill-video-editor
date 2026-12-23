@@ -8,7 +8,8 @@
   open                       abre o sqlite3
   transcript-save, transcript-find, transcript-list     transcrições já feitas
   video-register, video-list                            referência dos vídeos de apoio
-  stock-add, stock-list, stock-remove                   biblioteca de vídeos de stock
+  stock-list, stock-get, stock-add, stock-edit                biblioteca de vídeos de stock; stock-get baixa do Telegram se for preciso
+  stock-remove                                          tira da biblioteca o que entrou por engano
   variant-save, variant-list, variant-choose, variant-export     variações de lista
 """
 
@@ -20,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from asset_store import images, stock_videos, store, transcripts, variations, videos  # noqa: E402
+from asset_store import images, stock_videos, store, transcripts, variations, video_cloud, videos  # noqa: E402
 from asset_store.images import bank_reference, compact_for_db, write_bank_file  # noqa: E402,F401  (usadas pelo painel)
 from asset_store.store import connect  # noqa: E402,F401
 
@@ -34,6 +35,51 @@ def add_stock(options):
     details = {field: getattr(options, field) for field in stock_videos.EDITABLE if field != "subject"}
     video = stock_videos.add_video(options.file, options.subject, options.exception, options.name, **details)
     print(f"{video['name']} -> {video['file']}")
+
+
+def edit_stock(options):
+    """Altera os dados de um vídeo; só muda o que foi informado.
+
+    Args:
+        options (argparse.Namespace): Opções do comando stock-edit.
+    """
+    stock_videos.edit_video(options.name, **{field: getattr(options, field) for field in stock_videos.EDITABLE if getattr(options, field) is not None})
+
+
+def get_stock(options):
+    """Garante um vídeo no Mac e mostra o caminho dele.
+
+    Args:
+        options (argparse.Namespace): Opções do comando stock-get.
+
+    Returns:
+        int: 0 se o vídeo está pronto; 2 se ainda está baixando, e é só rodar de novo.
+    """
+    path = video_cloud.fetch_video(options.name, options.wait)
+    if path is None:
+        print("ainda baixando: rode de novo para continuar esperando")
+        return 2
+    if options.to:
+        target = Path(options.to) / path.name
+        if not target.exists():
+            stock_videos.place_file(path, target)
+        path = target
+    print(path)
+    return 0
+
+
+def remove_stock(options):
+    """Tira um vídeo da biblioteca, depois de confirmado.
+
+    Args:
+        options (argparse.Namespace): Opções do comando stock-remove.
+
+    Raises:
+        VideoError: Se faltar a confirmação.
+    """
+    if not options.confirm:
+        raise stock_videos.VideoError("isto apaga o arquivo e os dados de vez; para liberar espaço, use o painel. Se é mesmo engano, repita com --confirm")
+    stock_videos.remove_video(options.name)
 
 
 def build_parser():
@@ -81,8 +127,13 @@ def build_parser():
         "stock-add", add_stock, ("file", {}), ("--subject", {"required": True}), ("--name", {}),
         ("--exception", {"help": "por que aceitar um vídeo abaixo de Full HD"}), *details,
     )
+    command("stock-edit", edit_stock, ("name", {}), ("--subject", {}), *details)
     command("stock-list", lambda o: stock_videos.show_videos(o.text), ("text", {"nargs": "?", "default": ""}))
-    command("stock-remove", lambda o: stock_videos.remove_video(o.name), ("name", {}))
+    command(
+        "stock-get", get_stock, ("name", {}), ("--to", {"help": "põe também nesta pasta, como a Assets do vídeo"}),
+        ("--wait", {"type": float, "default": 150, "help": "segundos de espera pelo painel"}),
+    )
+    command("stock-remove", remove_stock, ("name", {}), ("--confirm", {"action": "store_true"}))
     command("variant-save", lambda o: variations.save_variant(o.file, o.thumbs, o.origin), ("file", {}), ("--thumbs", {}), ("--origin", {"default": ""}))
     command("variant-list", lambda o: variations.list_variants())
     command("variant-choose", lambda o: variations.choose_variant(o.id, o.note), ("id", {}), note)
@@ -102,7 +153,7 @@ def main(arguments=None):
     options = build_parser().parse_args(arguments or sys.argv[1:] or ["sync"])
     try:
         return options.run(options) or 0
-    except stock_videos.VideoError as error:
+    except (stock_videos.VideoError, video_cloud.DriveError) as error:
         print(f"!! {error}")
         return 1
 

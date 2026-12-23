@@ -1,126 +1,244 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {api, authUrl, qs} from '../api.js';
+import {api, authUrl, getToken, qs} from '../api.js';
 import {Badge, Box, Empty, Modal, Spinner, copy, fmtBytes, fmtDur, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
-import {useStartJob} from './Jobs.jsx';
 
-const FIELDS = [['subject', 'Assunto *', 'ex.: servidores'], ['description', 'Descrição (o que aparece no vídeo)', ''], ['tags', 'Tags (vírgula)', ''], ['source', 'Banco de origem', 'Pexels, Pixabay…'], ['source_url', 'Página de origem', 'https://…'], ['artist', 'Autor', ''], ['license', 'Licença', 'Pexels License, CC0…']];
-const BLANK = Object.fromEntries([...FIELDS.map(([key]) => [key, '']), ['exception', '']]);
+const FIELDS = [['title', 'Título', 'ex.: Corredor de data center'], ['subject', 'Assunto *', 'ex.: servidores'], ['description', 'Descrição (o que aparece no vídeo)', ''], ['tags', 'Tags (vírgula)', ''], ['source', 'Banco de origem', 'Shutterstock, Pexels…'], ['source_url', 'Página de origem', 'https://…'], ['artist', 'Autor', ''], ['license', 'Licença', '']];
+const BATCH_FIELDS = FIELDS.filter(([key]) => ['subject', 'tags', 'source', 'license'].includes(key));
+// situação: [selo curto, cor, texto do filtro]
+const STATES = {both: ['Mac + Telegram', 'ok', 'No Mac e no Telegram'], local: ['só no Mac', 'warn', 'Só no Mac (sem backup)'], cloud: ['só no Telegram', 'blue', 'Só no Telegram'], lost: ['sumiu', 'bad', 'Sumiram']};
+const SORTS = {bytes: 'Mais pesados', duration: 'Mais longos', added: 'Mais recentes', name: 'Nome A→Z'};
+// ação: tarefa do servidor e em que situação ela vale
+const ACTIONS = {upload: ['videos_upload', ['local']], download: ['videos_download', ['cloud']], check: ['videos_check', ['both', 'cloud', 'local', 'lost']], free: ['videos_free', ['both']]};
 const videoUrl = (name, kind) => authUrl(`/api/videos/${encodeURIComponent(name)}/${kind}`);
 
-function CloudBadge({video}) {
-  if (video.remote_id) return <Badge kind="ok">na nuvem</Badge>;
-  return <Badge kind="warn">{video.local ? 'falta enviar' : 'arquivo sumiu'}</Badge>;
+const StateBadge = ({video}) => <Badge kind={STATES[video.state][1]}>{STATES[video.state][0]}</Badge>;
+
+const DataFields = ({fields, data, setData}) => fields.map(([key, label, placeholder]) => (
+  <label className="f" key={key}>{label}<input value={data[key] || ''} placeholder={placeholder} onChange={(e) => setData({...data, [key]: e.target.value})} /></label>
+));
+
+// Acompanha as tarefas de vídeo: enquanto há uma rodando, atualiza a lista
+function useVideoJobs(onProgress) {
+  const [jobs, setJobs] = useState([]);
+  const seen = useRef('');
+  useEffect(() => {
+    let alive = true;
+    let timer;
+    const tick = async () => {
+      try {
+        const recent = (await api('/api/jobs')).filter((j) => j.preset.startsWith('videos_') && (j.status === 'running' || Date.now() / 1000 - j.ended < 60));
+        const full = await Promise.all(recent.slice(0, 4).map(async (j) => {
+          const {text} = await api(`/api/jobs/${j.id}`);
+          return {...j, lines: text.trim().split('\n')};
+        }));
+        if (!alive) return;
+        setJobs(full);
+        const mark = full.map((j) => j.id + j.status + j.lines.filter((l) => !l.endsWith('%')).length).join();
+        if (mark !== seen.current) onProgress();
+        seen.current = mark;
+      } catch { /* painel reiniciando: tenta de novo na próxima volta */ }
+      if (alive) timer = setTimeout(tick, 2000);
+    };
+    tick();
+    return () => { alive = false; clearTimeout(timer); };
+  }, []); // eslint-disable-line
+  return jobs;
 }
 
-function DataFields({data, setData}) {
-  return FIELDS.map(([key, label, placeholder]) => (
-    <label className="f" key={key}>{label}<input value={data[key] || ''} placeholder={placeholder} onChange={(e) => setData({...data, [key]: e.target.value})} /></label>
-  ));
+function JobBanner({job}) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const problems = job.lines.filter((l) => l.includes('!!')).length;
+  const cancel = async () => { try { await api(`/api/jobs/${job.id}/cancel`, {method: 'POST'}); toast.ok('Cancelando…'); } catch (e) { toast.err(e); } };
+  return (
+    <div className="banner" style={{background: 'var(--card)', color: 'var(--text)', borderColor: 'var(--line)'}}>
+      {job.status === 'running' ? <Spinner /> : problems || job.status === 'error' ? '⚠️' : '✅'}
+      <b>{job.title}</b>
+      <span className="muted small" style={{flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{job.lines[job.lines.length - 1]}</span>
+      <button className="btn ghost sm" onClick={() => setOpen(true)}>Detalhes</button>
+      {job.status === 'running' && <button className="btn ghost sm" onClick={cancel}>Cancelar</button>}
+      {open && <Modal title={job.title} size="md" onClose={() => setOpen(false)}><div className="logbox">{job.lines.join('\n')}</div></Modal>}
+    </div>
+  );
 }
 
 export default function Videos({user}) {
   const canEdit = user.role !== 'viewer';
-  const start = useStartJob();
+  const toast = useToast();
   const confirm = useConfirm();
-  const [filters, setFilters] = useState({q: '', subject: '', place: ''});
+  const [filters, setFilters] = useState({q: '', subject: '', state: '', sort: 'bytes'});
+  const [selected, setSelected] = useState(new Set());
   const [open, setOpen] = useState(null);
-  const [sending, setSending] = useState(false);
+  const [adding, setAdding] = useState(false);
   const q = useDebounced(filters.q);
-  const list = useAsync(() => api('/api/videos?' + qs({...filters, q})), [q, filters.subject, filters.place]);
+  const list = useAsync(() => api('/api/videos?' + qs({...filters, q})), [q, filters.subject, filters.state, filters.sort]);
+  const jobs = useVideoJobs(list.reload);
   const items = list.data?.items || [];
-  const send = async () => {
-    if (await confirm({title: 'Enviar ao Telegram Drive', message: 'Envia todos os vídeos que ainda não estão na nuvem. O Telegram Drive precisa estar aberto neste computador. Continuar?', ok: 'Enviar'})) start('videos_send');
+  const totals = list.data?.totals;
+  const chosen = items.filter((v) => selected.has(v.name));
+  const filter = (patch) => { setFilters({...filters, ...patch}); setSelected(new Set()); };
+  const toggle = (name) => setSelected((old) => { const next = new Set(old); next.has(name) ? next.delete(name) : next.add(name); return next; });
+  const able = (action, videos) => videos.filter((v) => ACTIONS[action][1].includes(v.state));
+
+  const run = async (action, videos) => {
+    const names = videos && able(action, videos).map((v) => v.name);
+    const size = fmtBytes((videos ? able(action, videos) : []).reduce((sum, v) => sum + v.bytes, 0));
+    if (action === 'free' && !(await confirm({title: 'Apagar do Mac', message: `Apagar ${names.length} vídeo(s) deste Mac e liberar ${size}?\n\nAntes de apagar cada um, confiro se a cópia está inteira no Telegram. Dá para baixar de volta quando quiser.`, danger: true, ok: 'Apagar do Mac'}))) return;
+    try {
+      await api('/api/jobs/run', {method: 'POST', body: {preset: ACTIONS[action][0], params: names ? {names} : {}}});
+      toast.ok('Começou: acompanhe aqui em cima');
+      setSelected(new Set());
+      setOpen(null);
+    } catch (e) { toast.err(e); }
   };
+
+  const ActionButton = ({action, kind = '', children}) => {
+    const count = able(action, chosen).length;
+    return <button className={`btn sm ${kind}`} disabled={!count} title={count ? '' : 'Nenhum dos selecionados permite isso'} onClick={() => run(action, chosen)}>{children} ({count})</button>;
+  };
+
   return (
     <div className="fade-in">
-      <Box flush title={`Vídeos de stock${list.data ? ` · ${fmtNum(items.length)} · ${fmtBytes(list.data.bytes)}` : ''}`} tools={
+      {jobs.map((job) => <JobBanner key={job.id} job={job} />)}
+      {totals && (
+        <div className="stats">
+          {[['local', 'orange', '💻'], ['both', 'green', '✅'], ['cloud', 'blue', '☁️'], ...(totals.lost.count ? [['lost', 'red', '⚠️']] : [])].map(([state, color, icon]) => (
+            <div key={state} className={`stat ${color}`} style={{cursor: 'pointer'}} onClick={() => filter({state: filters.state === state ? '' : state})}>
+              <div className="i">{icon}</div><div className="n">{fmtBytes(totals[state].bytes)}</div><div className="l">{STATES[state][2]} · {fmtNum(totals[state].count)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      <Box flush title={`Vídeos de stock${list.data ? ` · ${fmtNum(items.length)}` : ''}`} tools={canEdit && (
         <div className="row">
-          {canEdit && <button className="btn sm" onClick={() => setSending(true)}>⬆️ Adicionar vídeo</button>}
-          {user.role === 'admin' && <button className="btn sm purple" onClick={send}>☁️ Enviar ao Telegram Drive</button>}
+          <button className="btn sm" onClick={() => setAdding(true)}>⬆️ Adicionar vídeos</button>
+          <button className="btn sm purple" disabled={!totals?.local.count} onClick={() => run('upload')}>☁️ Enviar todos os que faltam</button>
+          <button className="btn sm ghost" onClick={() => run('check')}>🔍 Conferir no Telegram</button>
         </div>
-      }>
+      )}>
         <div className="row" style={{padding: 14, borderBottom: '1px solid var(--line)'}}>
-          <input type="search" placeholder="Buscar nome, assunto, descrição, tag, autor…" style={{minWidth: 300}} value={filters.q} onChange={(e) => setFilters({...filters, q: e.target.value})} />
-          <select value={filters.subject} onChange={(e) => setFilters({...filters, subject: e.target.value})}><option value="">Todos os assuntos</option>{(list.data?.subjects || []).map((s) => <option key={s}>{s}</option>)}</select>
-          <select value={filters.place} onChange={(e) => setFilters({...filters, place: e.target.value})}><option value="">Nuvem: todos</option><option value="cloud">Já na nuvem</option><option value="pending">Faltam enviar</option></select>
+          <input type="search" placeholder="Buscar nome, assunto, descrição, tag…" style={{minWidth: 280}} value={filters.q} onChange={(e) => filter({q: e.target.value})} />
+          <select value={filters.state} onChange={(e) => filter({state: e.target.value})}><option value="">Onde está: todos</option>{Object.entries(STATES).map(([k, s]) => <option key={k} value={k}>{s[2]}</option>)}</select>
+          <select value={filters.subject} onChange={(e) => filter({subject: e.target.value})}><option value="">Todos os assuntos</option>{(list.data?.subjects || []).map((s) => <option key={s}>{s}</option>)}</select>
+          <select value={filters.sort} onChange={(e) => filter({sort: e.target.value})}>{Object.entries(SORTS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          {items.length > 0 && <button className="btn ghost sm" onClick={() => setSelected(chosen.length === items.length ? new Set() : new Set(items.map((v) => v.name)))}>{chosen.length === items.length ? 'Limpar seleção' : 'Selecionar todos'}</button>}
         </div>
+        {chosen.length > 0 && canEdit && (
+          <div className="row" style={{padding: '9px 14px', background: 'rgba(60,141,188,.12)', borderBottom: '1px solid var(--line)', position: 'sticky', top: -18, zIndex: 5, backdropFilter: 'blur(6px)'}}>
+            <b>{chosen.length} selecionado(s) · {fmtBytes(chosen.reduce((sum, v) => sum + v.bytes, 0))}</b>
+            <span className="grow" />
+            <ActionButton action="upload" kind="purple">☁️ Enviar ao Telegram</ActionButton>
+            <ActionButton action="download">⬇️ Baixar para o Mac</ActionButton>
+            <ActionButton action="check" kind="ghost">🔍 Conferir</ActionButton>
+            {user.role === 'admin' && <ActionButton action="free" kind="bad">🗑 Apagar do Mac</ActionButton>}
+          </div>
+        )}
         {list.error ? <Empty>{list.error.message}</Empty> : !list.data ? <div className="empty"><Spinner /></div> : items.length === 0 ? <Empty>Nenhum vídeo por aqui.</Empty> : (
           <div className="igrid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(230px,1fr))'}}>
             {items.map((video) => (
-              <div key={video.name} className="icard" onClick={() => setOpen(video)}>
-                <div className="tags"><CloudBadge video={video} /></div>
+              <div key={video.name} className={`icard ${selected.has(video.name) ? 'sel' : ''}`} onClick={() => setOpen(video)}>
+                <input type="checkbox" className="chk" checked={selected.has(video.name)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(video.name)} />
+                <div className="tags"><StateBadge video={video} /></div>
                 <div className="pic" style={{height: 135}}><img loading="lazy" src={videoUrl(video.name, 'thumb')} alt={video.name} /></div>
-                <div className="meta"><div className="nm">{video.name}</div><div className="muted">{video.subject} · {video.width}×{video.height} · {fmtDur(video.duration)} · {fmtBytes(video.bytes)}</div></div>
+                <div className="meta"><div className="nm" style={{wordBreak: 'normal'}}>{video.title || video.name}</div><div className="muted"><b>{fmtBytes(video.bytes)}</b> · {video.width}×{video.height} · {fmtDur(video.duration)} · {video.subject}</div></div>
               </div>
             ))}
           </div>
         )}
       </Box>
-      {open && <Detail video={open} canEdit={canEdit} onClose={() => setOpen(null)} onChanged={list.reload} />}
-      {sending && <AddVideo onClose={() => setSending(false)} onDone={list.reload} />}
+      {open && <Detail video={open} user={user} run={run} onClose={() => setOpen(null)} onChanged={list.reload} />}
+      {adding && <AddVideos onClose={() => setAdding(false)} onDone={list.reload} />}
     </div>
   );
 }
 
-function Detail({video, canEdit, onClose, onChanged}) {
+function Detail({video, user, run, onClose, onChanged}) {
   const toast = useToast();
-  const confirm = useConfirm();
+  const canEdit = user.role !== 'viewer';
   const [data, setData] = useState(video);
-  useEffect(() => setData(video), [video]);
-  const path = `/api/videos/${encodeURIComponent(video.name)}`;
-  const run = async (request, message) => {
-    try { await api(path, request); toast.ok(message); onChanged(); onClose(); } catch (e) { toast.err(e); }
-  };
-  const save = () => run({method: 'PATCH', body: Object.fromEntries(FIELDS.map(([key]) => [key, data[key] || '']))}, 'Salvo');
-  const remove = async () => {
-    const cloud = video.remote_id ? ' A cópia do Telegram Drive continua lá.' : ' Ele não está na nuvem: não dá para desfazer.';
-    if (await confirm({title: 'Excluir vídeo', message: `Excluir "${video.name}" deste computador?${cloud}`, danger: true, ok: 'Excluir'})) run({method: 'DELETE'}, 'Excluído');
+  const isHere = ['both', 'local'].includes(video.state);
+  const save = async () => {
+    try {
+      await api(`/api/videos/${encodeURIComponent(video.name)}`, {method: 'PATCH', body: Object.fromEntries(FIELDS.map(([key]) => [key, data[key] || '']))});
+      toast.ok('Salvo');
+      onChanged();
+      onClose();
+    } catch (e) { toast.err(e); }
   };
   return (
-    <Modal title={<span className="mono">{video.name}</span>} size="xl" onClose={onClose} foot={<>
-      {canEdit && <button className="btn bad" onClick={remove}>🗑 Excluir</button>}
-      <button className="btn ghost" onClick={() => copy(video.file, toast)}>📋 Copiar caminho</button>
+    <Modal title={video.title || video.name} size="xl" onClose={onClose} foot={<>
+      {canEdit && video.state === 'local' && <button className="btn purple" onClick={() => run('upload', [video])}>☁️ Enviar ao Telegram</button>}
+      {canEdit && video.state === 'cloud' && <button className="btn" onClick={() => run('download', [video])}>⬇️ Baixar para o Mac</button>}
+      {user.role === 'admin' && video.state === 'both' && <button className="btn bad" onClick={() => run('free', [video])}>🗑 Apagar do Mac</button>}
+      <button className="btn ghost" onClick={() => copy(video.name, toast)}>📋 Copiar nome</button>
       {canEdit && <button className="btn ok" disabled={!data.subject} onClick={save}>💾 Salvar</button>}
     </>}>
       <div className="grid2" style={{gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr)'}}>
         <div>
-          {video.local ? <video src={videoUrl(video.name, 'file')} controls style={{width: '100%', maxHeight: '60vh', background: '#000'}} /> : <Empty>O arquivo não está neste computador.</Empty>}
-          <div className="row small muted" style={{marginTop: 8}}><CloudBadge video={video} /> {video.width}×{video.height} · {video.fps} fps · {video.codec} · {fmtDur(video.duration)} · {fmtBytes(video.bytes)}</div>
+          {isHere ? <video src={videoUrl(video.name, 'file')} poster={videoUrl(video.name, 'thumb')} controls style={{width: '100%', maxHeight: '60vh', background: '#000'}} /> : <img src={videoUrl(video.name, 'thumb')} alt={video.name} style={{width: '100%'}} />}
+          <div className="row small muted" style={{marginTop: 8}}><StateBadge video={video} /> {video.width}×{video.height} · {video.fps} fps · {video.codec} · {fmtDur(video.duration)} · {fmtBytes(video.bytes)}</div>
+          {!isHere && <div className="small" style={{marginTop: 8}}>{video.state === 'cloud' ? 'Este vídeo está só no Telegram: baixe para assistir.' : '⚠️ O arquivo não está no Mac nem no Telegram.'}</div>}
+          <div className="small muted mono" style={{marginTop: 8}}>{video.name}</div>
+          {video.checked && <div className="small muted" style={{marginTop: 8}}>Backup conferido em {video.checked}</div>}
           {video.exception && <div className="small" style={{marginTop: 8}}>⚠️ Abaixo de Full HD: {video.exception}</div>}
         </div>
-        <fieldset className="col" disabled={!canEdit} style={{border: 0, padding: 0, margin: 0}}><DataFields data={data} setData={setData} /></fieldset>
+        <fieldset className="col" disabled={!canEdit} style={{border: 0, padding: 0, margin: 0}}><DataFields fields={FIELDS} data={data} setData={setData} /></fieldset>
       </div>
     </Modal>
   );
 }
 
-function AddVideo({onClose, onDone}) {
-  const toast = useToast();
+// Envia um arquivo ao painel, com progresso (o fetch não informa o progresso do envio)
+const sendFile = (file, data, onProgress) => new Promise((resolve, reject) => {
+  const form = new FormData();
+  form.append('file', file);
+  Object.entries(data).forEach(([key, value]) => form.append(key, value));
+  const request = new XMLHttpRequest();
+  request.open('POST', '/api/videos');
+  request.setRequestHeader('Authorization', `Bearer ${getToken()}`);
+  request.upload.onprogress = (e) => onProgress(e.loaded === e.total ? 'conferindo…' : `${Math.round((100 * e.loaded) / e.total)}%`);
+  request.onload = () => {
+    let answer = {};
+    try { answer = JSON.parse(request.responseText); } catch { /* resposta sem JSON: usa o código */ }
+    if (request.status === 200) resolve(answer);
+    else reject(new Error(typeof answer.detail === 'string' ? answer.detail : `erro ${request.status}`));
+  };
+  request.onerror = () => reject(new Error('o painel não respondeu'));
+  request.send(form);
+});
+
+function AddVideos({onClose, onDone}) {
   const input = useRef();
-  const [file, setFile] = useState(null);
-  const [data, setData] = useState(BLANK);
-  const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [data, setData] = useState({subject: '', tags: '', source: '', license: '', exception: ''});
+  const [status, setStatus] = useState({});
+  const [phase, setPhase] = useState('choose');
+  const add = (found) => setFiles((old) => [...old, ...[...found].filter((f) => /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name) && !old.some((o) => o.name === f.name))]);
   const save = async () => {
-    setBusy(true);
-    const form = new FormData();
-    form.append('file', file);
-    Object.entries(data).forEach(([key, value]) => form.append(key, value));
-    try {
-      const video = await api('/api/videos', {method: 'POST', form});
-      toast.ok(`Adicionado: ${video.name}`);
-      onDone();
-      onClose();
-    } catch (e) { toast.err(e); setBusy(false); }
+    setPhase('sending');
+    for (const file of files) {
+      const show = (text) => setStatus((old) => ({...old, [file.name]: text}));
+      try { show(`✅ ${(await sendFile(file, data, show)).name}`); onDone(); } catch (e) { show(`❌ ${e.message}`); }
+    }
+    setPhase('done');
   };
   return (
-    <Modal title="Adicionar vídeo de stock" size="md" onClose={onClose} foot={<><button className="btn ghost" onClick={onClose}>Cancelar</button><button className="btn" disabled={!file || !data.subject.trim() || busy} onClick={save}>{busy ? 'Adicionando…' : 'Adicionar'}</button></>}>
+    <Modal title="Adicionar vídeos de stock" size="md" onClose={() => phase !== 'sending' && onClose()} foot={phase === 'done' ? <button className="btn" onClick={onClose}>Fechar</button> : <><button className="btn ghost" disabled={phase === 'sending'} onClick={onClose}>Cancelar</button><button className="btn" disabled={!files.length || !data.subject.trim() || phase === 'sending'} onClick={save}>{phase === 'sending' ? 'Adicionando…' : `Adicionar ${files.length || ''}`}</button></>}>
       <div className="col">
-        <div className="drop" onClick={() => input.current.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); setFile(e.dataTransfer.files[0]); }}>
-          {file ? `${file.name} · ${fmtBytes(file.size)}` : '📥 Arraste o vídeo aqui ou clique para escolher'}
-          <input ref={input} type="file" accept="video/*" hidden onChange={(e) => setFile(e.target.files[0])} />
-        </div>
-        <DataFields data={data} setData={setData} />
-        <label className="f">Justificativa (só para vídeo abaixo de Full HD)<input value={data.exception} onChange={(e) => setData({...data, exception: e.target.value})} /></label>
+        {phase === 'choose' && (
+          <div className="drop" onClick={() => input.current.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
+            📥 Arraste os vídeos aqui ou clique para escolher (pode ser vários)
+            <input ref={input} type="file" multiple accept="video/*,.mkv" hidden onChange={(e) => add(e.target.files)} />
+          </div>
+        )}
+        {files.length > 0 && (
+          <div style={{maxHeight: 220, overflow: 'auto'}}><table className="t"><tbody>{files.map((f) => <tr key={f.name}><td className="small">{f.name}</td><td className="num small">{fmtBytes(f.size)}</td><td className="small">{status[f.name] || ''}</td></tr>)}</tbody></table></div>
+        )}
+        {phase === 'choose' && <>
+          <div className="muted small">Estes dados valem para todos; depois dá para ajustar um a um.</div>
+          <DataFields fields={BATCH_FIELDS} data={data} setData={setData} />
+          <label className="f">Justificativa (só para vídeo abaixo de Full HD)<input value={data.exception} onChange={(e) => setData({...data, exception: e.target.value})} /></label>
+        </>}
       </div>
     </Modal>
   );

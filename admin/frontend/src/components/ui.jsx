@@ -2,7 +2,7 @@ import React, {createContext, useCallback, useContext, useEffect, useRef, useSta
 
 // ---------- formatação ----------
 export const fmtBytes = (b) => {
-  if (b === null || b === undefined) return '—';
+  if (!Number.isFinite(b)) return '—';
   if (b < 1024) return `${b} B`;
   if (b < 1024 ** 2) return `${(b / 1024).toFixed(1)} KB`;
   if (b < 1024 ** 3) return `${(b / 1024 ** 2).toFixed(1)} MB`;

@@ -52,6 +52,8 @@ def spa(path: str):
     Returns:
         Response: O arquivo ou a página principal.
     """
+    if path.startswith("api/"):
+        return JSONResponse(status_code=404, content=dict(detail="Rota desconhecida: feche e abra o painel para usar a versão nova"))
     dist = config.FRONT_DIST
     if not dist.exists():
         return JSONResponse(status_code=503, content=dict(detail="Front não compilado: rode `npm run build` em admin/frontend"))
@@ -67,6 +69,7 @@ def main():
 
     auth.load_users()  # cria admin/admin na primeira execução
     threading.Thread(target=system.storage, args=(True,), daemon=True).start()  # aquece o cache do dashboard
+    threading.Thread(target=videos.serve_downloads, daemon=True).start()  # vídeos pedidos pela skill
     uvicorn.run(app, host=config.HOST, port=config.PORT, log_level="info")
 
 

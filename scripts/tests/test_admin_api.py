@@ -17,7 +17,7 @@ skill = tmp / "skill"
 (skill / "database").mkdir(exist_ok=True)
 (skill / "scripts" / "images").mkdir(parents=True)
 (skill / "scripts" / "tests").mkdir(parents=True)
-for module in ("asset_store", "common"):
+for module in ("asset_store", "common", "backup"):
     shutil.copytree(ADMIN.parent / "scripts" / module, skill / "scripts" / module, ignore=shutil.ignore_patterns("__pycache__"))
 (skill / "images/private/variations").mkdir(parents=True)
 (skill / "images/private/variations/V01.png").write_bytes(b"imagem")
@@ -138,7 +138,7 @@ try:
     t("G2 assunto removido sai do subjects.py", call("/api/subjects/zz_novo", "DELETE", token=T)[0] == 200 and "zz_novo" not in (skill / "scripts/images/subjects.py").read_text())
     t("I1 miniatura da variação de lista abre", call("/api/db/variations/V01/thumb", token=T) == (200, b"imagem"))
     presets = call("/api/jobs/presets", token=T)[1]
-    t("I2 painel oferece o Backblaze e o Telegram Drive", {"backup_sync", "backup_check", "videos_send"} <= set(presets))
+    t("I2 painel oferece o Backblaze e o Telegram Drive", {"backup_sync", "backup_check", "videos_upload", "videos_download", "videos_free"} <= set(presets))
     clip = tmp / "Data Center.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=10:duration=1", "-pix_fmt", "yuv420p", str(clip)], check=True)
     s, r = call("/api/videos", "POST", token=T, form={"file": (clip.name, clip.read_bytes()), "subject": "Servidores", "license": "CC0"})
@@ -146,9 +146,20 @@ try:
     t("J2 nenhum resto do envio", not list((skill / "videos/stock").glob(".envio-*")))
     t("J3 miniatura e vídeo abrem", call("/api/videos/data_center/thumb", token=T)[0] == 200 and call("/api/videos/data_center/file", token=T)[1] == clip.read_bytes())
     t("J4 repetido é recusado", call("/api/videos", "POST", token=T, form={"file": (clip.name, clip.read_bytes()), "subject": "x"})[0] == 400)
-    t("J5 editar e buscar", call("/api/videos/data_center", "PATCH", {"tags": "nuvem", "file": "../x"}, token=T)[0] == 200 and len(call("/api/videos?q=NUVEM&place=pending", token=T)[1]["items"]) == 1)
-    t("J6 leitura não exclui", call("/api/videos/data_center", "DELETE", token=V)[0] == 403)
-    t("J7 excluir apaga o arquivo", call("/api/videos/data_center", "DELETE", token=T)[0] == 200 and not (skill / "videos/stock/servidores/data_center.mp4").exists())
+    t("J5 editar e buscar", call("/api/videos/data_center", "PATCH", {"tags": "nuvem", "file": "../x"}, token=T)[0] == 200 and len(call("/api/videos?q=NUVEM&state=local", token=T)[1]["items"]) == 1)
+    t("J6 não existe rota que apague um vídeo sem passar pela conferência", call("/api/videos/data_center", "DELETE", token=T)[0] in (404, 405))
+    free = {"preset": "videos_free", "params": {"names": ["data_center"]}}
+    t("J7 só o administrador apaga do Mac", call("/api/jobs/run", "POST", free, token=V)[0] == 403)
+    t("J8 nome estranho não chega ao comando", call("/api/jobs/run", "POST", {"preset": "videos_free", "params": {"names": ["--help"]}}, token=T)[0] == 400)
+    s, r = call("/api/jobs/run", "POST", free, token=T)
+    for _ in range(60):
+        if call(f"/api/jobs/{r['id']}", token=T)[1]["job"]["status"] != "running":
+            break
+        time.sleep(0.5)
+    job = call(f"/api/jobs/{r['id']}", token=T)[1]
+    t("J9 sem backup, o vídeo fica no Mac", job["job"]["status"] == "error" and "não foi apagado" in job["text"] and (skill / "videos/stock/servidores/data_center.mp4").exists(), job["text"])
+    t("J10 totais por situação", call("/api/videos", token=T)[1]["totals"]["local"]["count"] == 1)
+    t("K1 rota desconhecida é 404, e não a página", call("/api/nada", token=T)[0] == 404)
     t("H1 auditoria registra as ações", any(x["action"] == "imagem.excluir" for x in call("/api/audit?n=100", token=T)[1]))
 finally:
     srv.terminate()

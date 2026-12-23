@@ -19,13 +19,17 @@ EXTENSIONS = (".mp4", ".mov", ".m4v", ".webm", ".mkv")
 MIN_SIDE = 1080
 # Colunas da tabela, na ordem de criação
 COLUMNS = {
-    "name": "TEXT PRIMARY KEY", "file": "TEXT", "subject": "TEXT", "description": "TEXT", "tags": "TEXT", "source": "TEXT", "source_url": "TEXT", "artist": "TEXT", "license": "TEXT",
+    "name": "TEXT PRIMARY KEY", "file": "TEXT", "title": "TEXT", "subject": "TEXT", "description": "TEXT", "tags": "TEXT", "source": "TEXT", "source_url": "TEXT", "artist": "TEXT", "license": "TEXT",
     "duration": "REAL", "width": "INTEGER", "height": "INTEGER", "fps": "REAL", "codec": "TEXT", "bytes": "INTEGER", "sha256": "TEXT", "added": "TEXT",
     "exception": "TEXT",  # por que entrou abaixo de Full HD
     "remote_id": "INTEGER", "remote_folder": "INTEGER", "uploaded": "TEXT",
+    "checked": "TEXT",  # última vez que a cópia do Telegram foi conferida
+    "lost": "TEXT",  # quando se percebeu que ela sumiu de lá
 }
 # Colunas que podem ser alteradas à mão
-EDITABLE = ("subject", "description", "tags", "source", "source_url", "artist", "license")
+EDITABLE = ("title", "subject", "description", "tags", "source", "source_url", "artist", "license")
+# Texto de cada situação
+PLACES = {"both": "no Mac e no Telegram", "local": "só no Mac", "cloud": "só no Telegram (stock-get baixa)", "lost": "SUMIU"}
 # Largura da miniatura
 THUMB_WIDTH = 480
 
@@ -45,6 +49,10 @@ def connect():
     connection = store.connect()
     connection.execute("PRAGMA busy_timeout = 30000")
     connection.execute(f"CREATE TABLE IF NOT EXISTS stock_videos({', '.join(f'{name} {kind}' for name, kind in COLUMNS.items())})")
+    existing = {row[1] for row in connection.execute("PRAGMA table_info(stock_videos)")}
+    for name, kind in COLUMNS.items():
+        if name not in existing:
+            connection.execute(f"ALTER TABLE stock_videos ADD COLUMN {name} {kind}")
     connection.row_factory = sqlite3.Row
     return connection
 
@@ -216,6 +224,19 @@ def get_video(name):
     return dict(row)
 
 
+def state_of(video):
+    """Onde o vídeo está.
+
+    Args:
+        video (Mapping): Linha da tabela.
+
+    Returns:
+        str: both, no Mac e no Telegram; local, só no Mac; cloud, só no Telegram; ou lost, em lugar nenhum.
+    """
+    is_here, is_there = video_path(video).exists(), bool(video["remote_id"]) and not video["lost"]
+    return {(True, True): "both", (True, False): "local", (False, True): "cloud", (False, False): "lost"}[is_here, is_there]
+
+
 def find_videos(text="", subject=""):
     """Procura vídeos.
 
@@ -224,14 +245,14 @@ def find_videos(text="", subject=""):
         subject (str): Assunto exato.
 
     Returns:
-        list: Linhas em ordem de assunto e nome. local diz se o arquivo está neste computador.
+        list: Linhas em ordem de assunto e nome, com state, de state_of.
     """
     found = []
     for row in connect().execute("SELECT * FROM stock_videos ORDER BY subject, name"):
         video = dict(row)
         searchable = slug(" ".join(str(video[key] or "") for key in ("name", *EDITABLE)))
         if (not subject or video["subject"] == subject) and all(slug(word) in searchable for word in text.split()):
-            found.append({**video, "local": video_path(video).exists()})
+            found.append({**video, "state": state_of(video)})
     return found
 
 
@@ -276,11 +297,12 @@ def mark_uploaded(name, remote_id, folder_id):
         remote_id (int): Número do arquivo lá.
         folder_id (int): Número da pasta de lá.
     """
-    update(name, {"remote_id": remote_id, "remote_folder": folder_id, "uploaded": time.strftime("%Y-%m-%d %H:%M")})
+    moment = time.strftime("%Y-%m-%d %H:%M")
+    update(name, {"remote_id": remote_id, "remote_folder": folder_id, "uploaded": moment, "checked": moment, "lost": None})
 
 
 def remove_video(name):
-    """Apaga o arquivo, a miniatura e os dados daqui.
+    """Tira o vídeo da biblioteca: arquivo, miniatura e dados. Só para o que entrou por engano.
 
     Args:
         name (str): Nome do vídeo.
@@ -300,5 +322,5 @@ def show_videos(text=""):
         text (str): Palavras procuradas.
     """
     for video in find_videos(text):
-        place = "aqui" if video["local"] else "só na nuvem" if video["remote_id"] else "ARQUIVO SUMIU"
-        print(f"{video['name']} · {video['subject']} · {video['width']}×{video['height']} · {video['duration']:.1f} s · {place} · {video['file']}")
+        place = PLACES[video["state"]]
+        print(f"{video['name']} · {video['title'] or 'sem título'} · {video['subject']} · {video['width']}×{video['height']} · {video['duration']:.1f} s · {place} · {video['file']}")

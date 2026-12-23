@@ -1,41 +1,44 @@
-"""Biblioteca de vídeos de stock e envio ao Telegram Drive, com um servidor falso no lugar do aplicativo."""
+"""Biblioteca de vídeos de stock, ida e volta ao Telegram, com um servidor falso (e tão instável quanto o verdadeiro) no lugar do aplicativo."""
 
 import json
 import re
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from helpers import ROOT, load, make_video, needs_ffmpeg
 
 sys.path.insert(0, str(ROOT / "scripts"))
-upload_videos = load("scripts/backup/upload_videos.py")
+from asset_store import stock_videos, store, transcripts, video_cloud  # noqa: E402
+
+sync_videos = load("scripts/backup/sync_videos.py")
+assets_db = load("scripts/assets_db.py")
 import telegram_drive  # noqa: E402
-from asset_store import stock_videos, store, transcripts  # noqa: E402
 
 KEY, FOLDER_ID = "chave", -1007
+REAL_SLEEP = time.sleep
 
 
 @pytest.fixture
 def library(tmp_path, monkeypatch):
-    """Biblioteca vazia em uma pasta temporária.
-
-    Returns:
-        Path: A pasta.
-    """
+    """Biblioteca vazia em uma pasta temporária."""
     monkeypatch.setattr(store, "ROOT", tmp_path / "skill")
     return tmp_path / "skill"
 
 
 @pytest.fixture
 def drive(monkeypatch):
-    """Telegram Drive falso; received guarda os arquivos que chegaram.
+    """Telegram Drive falso. received guarda o que chegou, e problems, os defeitos que ele vai ter, na ordem."""
 
-    Yields:
-        list: Os arquivos recebidos.
-    """
-    received = []
+    class Fake:
+        """Estado do servidor."""
+
+        received, problems, ranges = [], [], []
+
+    fake = Fake()
+    fake.received, fake.problems, fake.ranges = [], [], []
 
     class Handler(BaseHTTPRequestHandler):
         """As poucas rotas usadas pela skill."""
@@ -53,23 +56,73 @@ def drive(monkeypatch):
             self.end_headers()
             self.wfile.write(content)
 
-        def do_GET(self):
-            """Pastas e arquivos.
+        def fail(self, kind):
+            """Diz se este pedido deve falhar.
+
+            Args:
+                kind (str): Defeito que este ponto sabe produzir.
+
+            Returns:
+                bool: True se for a vez dele.
             """
-            files = [{key: file[key] for key in ("id", "name", "size")} for file in received]
-            if self.headers["X-API-Key"] != KEY:
+            if fake.problems and fake.problems[0] == kind:
+                fake.problems.pop(0)
+                return True
+            return False
+
+        def do_GET(self):
+            """Saúde, pastas, listagem, um arquivo e download."""
+            path = self.path.split("?")[0]
+            files = [{key: file[key] for key in ("id", "name", "size")} for file in fake.received]
+            one = next((file for file in fake.received if f"/files/{file['id']}" in path), None)
+            if path.endswith("/health"):
+                self.reply(200, {"status": "ok"})
+            elif self.headers["X-API-Key"] != KEY:
                 self.reply(401, {"error": {"code": "UNAUTHORIZED"}})
-            elif self.path.endswith("/folders"):
+            elif path.endswith("/folders"):
                 self.reply(200, [{"id": FOLDER_ID, "name": "claude-editor"}, {"id": 2, "name": "outra"}])
+            elif path.endswith("/files"):
+                files = [] if self.fail("lista vazia") else files
+                self.reply(503 if self.fail("lista 503") else 200, {"data": files, "files": files, "complete": True, "pagination": {"has_next": False}})
+            elif not one:
+                self.reply(404, {"error": {"code": "NOT_FOUND"}})
+            elif path.endswith("/download"):
+                self.send_file(one["content"])
             else:
-                self.reply(200, {"data": files, "files": files, "complete": True, "pagination": {"has_next": False}})
+                self.reply(200, {key: one[key] for key in ("id", "name", "size")})
+
+        def send_file(self, content):
+            """Manda o arquivo a partir do Range; com o defeito, corta no meio.
+
+            Args:
+                content (bytes): O arquivo.
+            """
+            start = int(self.headers["Range"][6:-1])
+            fake.ranges.append(start)
+            body = content[start:]
+            self.send_response(206)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[: len(body) // 2] if self.fail("corte") else b"x" * len(body) if self.fail("lixo") else body)
 
         def do_POST(self):
             """Recebe um arquivo."""
             body = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.fail("recusa"):
+                self.reply(500, {"error": {"code": "TELEGRAM"}})
+                return
             folder, name, content = re.search(rb'name="folder_id"\r\n\r\n(-?\d+)\r\n.*filename="([^"]+)"\r\n[^\r]+\r\n\r\n(.*)\r\n--', body, re.S).groups()
-            received.append({"id": len(received) + 10, "name": name.decode(), "size": len(content), "folder": int(folder), "content": content})
-            self.reply(201, {key: received[-1][key] for key in ("id", "name", "size")})
+            content = content[:-1] if self.fail("incompleto") else content
+            fake.received.append({"id": max([9, *(file["id"] for file in fake.received)]) + 1, "name": name.decode(), "size": len(content), "folder": int(folder), "content": content})
+            if self.fail("recebe mas diz que falhou"):
+                self.reply(502, {"error": {"code": "TELEGRAM"}})
+                return
+            self.reply(200, {key: fake.received[-1][key] for key in ("id", "name", "size")})
+
+        def do_DELETE(self):
+            """Apaga um arquivo."""
+            fake.received[:] = [file for file in fake.received if f"/files/{file['id']}?" not in self.path]
+            self.reply(200, {"success": True})
 
         def log_message(self, *arguments):
             """Sem mensagens no terminal.
@@ -83,7 +136,9 @@ def drive(monkeypatch):
     monkeypatch.setenv("TELEGRAM_DRIVE_KEY", KEY)
     monkeypatch.setenv("TELEGRAM_DRIVE_URL", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setenv("TELEGRAM_DRIVE_FOLDER", "claude-editor")
-    yield received
+    # as esperas entre as tentativas não precisam ser de verdade
+    monkeypatch.setattr(time, "sleep", lambda seconds: REAL_SLEEP(0.01))
+    yield fake
     server.shutdown()
 
 
@@ -106,24 +161,121 @@ def test_library(library, tmp_path):
     assert len(stock_videos.find_videos()) == 1
 
 
-@needs_ffmpeg
-def test_upload(library, tmp_path, drive, capsys):
-    """Sem --send nada sai daqui; com ele, cada vídeo sobe uma vez e inteiro."""
+@pytest.fixture
+def clip(library, tmp_path):
+    """Biblioteca com um vídeo, chamado a; devolve o conteúdo dele."""
     source = make_video(tmp_path / "a.mp4", 1, "1920x1080")
     stock_videos.add_video(source, "tema")
-    assert upload_videos.main([]) == 0 and not drive
-    assert upload_videos.main(["--send"]) == 0 and upload_videos.main(["--send"]) == 0
-    assert [(file["name"], file["folder"]) for file in drive] == [("a.mp4", FOLDER_ID)] and drive[0]["content"] == source.read_bytes()
-    stock_videos.update("a", {"remote_id": None})
-    assert upload_videos.main(["--send"]) == 0 and len(drive) == 1 and stock_videos.get_video("a")["remote_id"] == 10
-    assert "já estava lá" in capsys.readouterr().out
+    return source.read_bytes()
 
 
-def test_connection_check(drive, monkeypatch, capsys):
+def state(name="a"):
+    """Situação de um vídeo.
+
+    Args:
+        name (str): Nome do vídeo.
+
+    Returns:
+        str: Como em stock_videos.state_of.
+    """
+    return stock_videos.state_of(stock_videos.get_video(name))
+
+
+@needs_ffmpeg
+def test_round_trip(clip, drive, tmp_path):
+    """Envia, apaga do Mac, baixa de volta igual e não envia duas vezes."""
+    assert state() == "local"
+    assert sync_videos.main(["upload"]) == 0 and sync_videos.main(["upload"]) == 0
+    assert len(drive.received) == 1 and drive.received[0]["folder"] == FOLDER_ID and drive.received[0]["content"] == clip and state() == "both"
+    assert sync_videos.main(["free", "a"]) == 0 and state() == "cloud"
+    assert stock_videos.thumb_path("a").exists()
+    assert assets_db.main(["stock-get", "a", "--to", str(tmp_path / "Assets")]) == 0
+    assert (tmp_path / "Assets/a.mp4").read_bytes() == clip and state() == "both"
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("problem", ["recusa", "recebe mas diz que falhou", "incompleto", "lista 503"])
+def test_upload_survives_a_bad_api(clip, drive, problem):
+    """Cada defeito conhecido da API termina com uma cópia só, e inteira."""
+    drive.problems += [problem, problem] if problem != "recebe mas diz que falhou" else [problem]
+    assert sync_videos.main(["upload", "a"]) == 0
+    assert [file["content"] for file in drive.received] == [clip] and state() == "both"
+
+
+@needs_ffmpeg
+def test_batch_goes_on_after_a_failure(clip, drive, tmp_path, capsys):
+    """Um vídeo que falha em todas as tentativas não para o lote, e é tentado de novo no fim."""
+    stock_videos.add_video(make_video(tmp_path / "b.mp4", 2, "1920x1080"), "tema")
+    drive.problems += ["recusa"] * (len(telegram_drive.RETRY_WAITS) + 1)
+    assert sync_videos.main(["upload"]) == 0
+    assert "volta 1 de 3: faltam 1" in capsys.readouterr().out and {state("a"), state("b")} == {"both"}
+
+
+@needs_ffmpeg
+def test_download_resumes(clip, drive):
+    """Conexão cortada continua de onde parou; conteúdo trocado é baixado de novo."""
+    sync_videos.main(["upload"])
+    video_cloud.free_video("a")
+    drive.problems += ["corte", "corte"]
+    assert video_cloud.download_video("a").read_bytes() == clip
+    assert drive.ranges[0] == 0 and 0 < drive.ranges[1] < drive.ranges[2]
+    video_cloud.free_video("a")
+    drive.problems.append("lixo")
+    assert video_cloud.download_video("a").read_bytes() == clip
+    assert not [path.name for path in stock_videos.video_path(stock_videos.get_video("a")).parent.iterdir() if path.name.startswith(".")]
+
+
+@needs_ffmpeg
+def test_only_frees_what_has_a_backup(clip, drive, capsys):
+    """Sem backup, com backup incompleto ou sumido, o arquivo do Mac não é tocado."""
+    assert sync_videos.main(["free", "a"]) == 1 and state() == "local"
+    sync_videos.main(["upload"])
+    drive.received[0]["size"] -= 1
+    assert sync_videos.main(["free", "a"]) == 1
+    drive.received.clear()
+    assert sync_videos.main(["free", "a"]) == 1 and state() == "local"
+    assert stock_videos.video_path(stock_videos.get_video("a")).read_bytes() == clip and "não foi apagado" in capsys.readouterr().out
+
+
+@needs_ffmpeg
+def test_check(clip, drive):
+    """Uma listagem com defeito não vira sumiço; um sumiço de verdade aparece; e o que já estava lá é reconhecido."""
+    sync_videos.main(["upload"])
+    drive.problems.append("lista vazia")
+    assert sync_videos.main(["check"]) == 0 and state() == "both"
+    kept = drive.received.pop()
+    assert sync_videos.main(["check"]) == 1 and state() == "local"
+    drive.received.append({**kept, "id": 50})
+    assert sync_videos.main(["check"]) == 0 and state() == "both" and stock_videos.get_video("a")["remote_id"] == 50
+
+
+@needs_ffmpeg
+def test_panel_downloads_for_the_skill(clip, drive, monkeypatch, tmp_path):
+    """Quem não alcança o Telegram Drive deixa um pedido, e o painel baixa."""
+    sync_videos.main(["upload"])
+    video_cloud.free_video("a")
+    monkeypatch.setattr(video_cloud, "open_drive", lambda: None)
+    monkeypatch.setattr(video_cloud, "UNCLAIMED", 0.1)
+    with pytest.raises(stock_videos.VideoError, match="Abra o painel"):
+        video_cloud.fetch_video("a", 5)
+    # o pedido continua valendo: quando o painel abre, ele atende
+    assert video_cloud.serve_requests() == 1 and state() == "both" and not video_cloud.read_request("a")
+    video_cloud.free_video("a")
+    monkeypatch.setattr(video_cloud, "UNCLAIMED", 30)
+    threading.Thread(target=lambda: (REAL_SLEEP(0.3), video_cloud.serve_requests())).start()
+    assert video_cloud.fetch_video("a", 20).read_bytes() == clip
+    video_cloud.free_video("a")
+    drive.received.clear()
+    threading.Thread(target=lambda: (REAL_SLEEP(0.3), video_cloud.serve_requests())).start()
+    with pytest.raises(stock_videos.VideoError, match="não conseguiu baixar"):
+        video_cloud.fetch_video("a", 20)
+
+
+def test_connection_test(drive, monkeypatch, capsys):
     """O teste de conexão só lê, e diz o que há de errado."""
-    assert upload_videos.main(["--check"]) == 0 and not drive and "conexão ok" in capsys.readouterr().out
+    assert sync_videos.main(["test"]) == 0 and not drive.received and "conexão ok" in capsys.readouterr().out
     monkeypatch.setenv("TELEGRAM_DRIVE_KEY", "errada")
-    assert upload_videos.main(["--check"]) == 1 and "401" in capsys.readouterr().out
+    assert sync_videos.main(["test"]) == 1 and "401" in capsys.readouterr().out
 
 
 def test_drive_problems(monkeypatch, drive, tmp_path):
@@ -132,8 +284,10 @@ def test_drive_problems(monkeypatch, drive, tmp_path):
         telegram_drive.TelegramDrive(key="errada").folder_id()
     with pytest.raises(telegram_drive.DriveError, match="0 pastas"):
         telegram_drive.TelegramDrive(folder="nada").folder_id()
+    closed = telegram_drive.TelegramDrive(url="http://127.0.0.1:9")
+    assert not closed.is_open()
     with pytest.raises(telegram_drive.DriveError, match="aberto"):
-        telegram_drive.TelegramDrive(url="http://127.0.0.1:9").folder_id()
+        closed.folder_id()
     monkeypatch.setattr(telegram_drive, "MAX_BYTES", 1)
     (tmp_path / "a.mp4").write_bytes(b"12")
     with pytest.raises(telegram_drive.DriveError, match="2 GB"):

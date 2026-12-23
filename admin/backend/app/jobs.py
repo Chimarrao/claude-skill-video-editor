@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -21,6 +22,10 @@ S = config.SKILL_ROOT
 JOBS: dict = {}
 PROCS: dict = {}
 _lock = threading.Lock()
+# Textos dos campos de vídeo
+VIDEO_NAMES = "Nomes dos vídeos, separados por vírgula"
+# O mesmo, para as tarefas que aceitam a biblioteca toda
+ALL_VIDEOS = "Nomes dos vídeos, separados por vírgula; vazio = todos"
 
 
 def _tests() -> list:
@@ -48,14 +53,36 @@ def presets() -> dict:
         "backup_check": dict(title="Conferir o backup (Backblaze)", desc="Mostra o que falta enviar e apagar, e quanto espaço está em uso. Não altera nada.", params=[]),
         "backup_sync": dict(title="Sincronizar com o Backblaze", desc="Envia as imagens novas e apaga de lá as que foram apagadas aqui, sem passar do limite de espaço.", params=[]),
         "backup_schedule": dict(title="Ligar o backup diário", desc="Agenda a sincronização com o Backblaze para todo dia às 13h10 e já roda uma vez para testar.", params=[]),
-        "drive_check": dict(title="Testar o Telegram Drive", desc="Confere a chave e a pasta, só com leituras. Não envia nada.", params=[]),
-        "videos_check": dict(title="Conferir vídeos a enviar (Telegram Drive)", desc="Lista os vídeos de stock que ainda não estão na nuvem. Não envia nada.", params=[]),
-        "videos_send": dict(title="Enviar vídeos ao Telegram Drive", desc="Envia os vídeos de stock que faltam. O Telegram Drive precisa estar aberto.", params=[], danger=True),
+        "drive_test": dict(title="Testar o Telegram Drive", desc="Confere a chave e a pasta, só com leituras. Não envia nada.", params=[]),
+        "videos_upload": dict(title="Enviar vídeos ao Telegram", desc="Envia em lote os vídeos de stock que faltam. O que falhar é tentado de novo.", params=[dict(name="names", label=ALL_VIDEOS, required=False)]),
+        "videos_check": dict(title="Conferir vídeos no Telegram", desc="Pergunta ao Telegram quais vídeos estão mesmo lá.", params=[dict(name="names", label=ALL_VIDEOS, required=False)]),
+        "videos_download": dict(title="Baixar vídeos do Telegram", desc="Traz de volta para o Mac.", params=[dict(name="names", label=VIDEO_NAMES, required=True)]),
+        "videos_free": dict(title="Apagar vídeos do Mac", desc="Libera espaço. Só apaga os que têm a cópia do Telegram confirmada na hora.", params=[dict(name="names", label=VIDEO_NAMES, required=True)], danger=True),
         "git_commit": dict(title="Commit (sem push)", desc="git add -A e commit local.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
         "publish": dict(title="Publicar (commit + push)", desc="scripts/publish.sh: regenera o banco público, commita e ENVIA para o GitHub.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
         "test_all": dict(title="Rodar todos os testes", desc="Roda a suíte completa neste computador. A primeira vez demora mais, porque prepara o ambiente.", params=[]),
         "test": dict(title="Rodar um teste da skill", desc="Executa scripts/tests/<arquivo>. Alguns testes precisam rodar dentro de um projeto (animacao/).", params=[dict(name="file", label="Arquivo", required=True, options=_tests()), dict(name="cwd", label="Pasta de execução (opcional: caminho do projeto animacao/)", required=False)]),
     }
+
+
+def _video_names(p: dict, required: bool) -> list:
+    """Nomes de vídeos de uma tarefa.
+
+    Args:
+        p (dict): Parâmetros preenchidos; names é uma lista ou um texto separado por vírgulas.
+        required (bool): Recusa a tarefa sem nenhum nome.
+
+    Returns:
+        list: Os nomes, só com letras, números e _.
+
+    Raises:
+        HTTPException: 400 se faltar nome ou se algum for inválido.
+    """
+    given = p.get("names") or []
+    names = [name.strip() for name in (given.split(",") if isinstance(given, str) else map(str, given)) if name.strip()]
+    if (required and not names) or not all(re.fullmatch(r"[a-z0-9_]+", name) for name in names):
+        raise HTTPException(400, "Nomes de vídeo inválidos")
+    return names
 
 
 def _cmd(preset: str, p: dict):
@@ -92,10 +119,10 @@ def _cmd(preset: str, p: dict):
         return ["bash", str(S / "scripts/backup/install_schedule.sh")], S
     if preset == "test_all":
         return ["bash", str(S / "scripts/run_tests.sh")], S
-    if preset == "drive_check":
-        return [PY, str(S / "scripts/backup/upload_videos.py"), "--check"], S
-    if preset in ("videos_check", "videos_send"):
-        return [PY, str(S / "scripts/backup/upload_videos.py")] + (["--send"] if preset == "videos_send" else []), S
+    if preset == "drive_test":
+        return [PY, str(S / "scripts/backup/sync_videos.py"), "test"], S
+    if preset.startswith("videos_"):
+        return [PY, str(S / "scripts/backup/sync_videos.py"), preset.removeprefix("videos_"), *_video_names(p, preset in ("videos_download", "videos_free"))], S
     if preset == "git_commit":
         msg = str(p.get("message", "")).strip()
         if not msg:
@@ -221,7 +248,7 @@ def run(body: dict = Body(...), user=Depends(auth.editor)):
         dict: Dados da tarefa criada.
     """
     preset = body.get("preset")
-    if preset in ("publish", "git_commit", "externalize", "videos_send") and user["role"] != "admin":
+    if preset in ("publish", "git_commit", "externalize", "videos_free") and user["role"] != "admin":
         raise HTTPException(403, "Somente admin")
     if any(j["status"] == "running" and j["preset"] == preset for j in JOBS.values()):
         raise HTTPException(409, "Já existe uma tarefa deste tipo rodando")
