@@ -2,7 +2,8 @@
 """Copia para o projeto só as imagens que a cena usa e mede cada uma.
 
 A cena cita a imagem por apelido (`debian`), por pasta (`microsoft/windows/10`, e a melhor variação para bolha é
-escolhida) ou pelo caminho completo (`microsoft/windows/10/icon_wordmark_right_blue`).
+escolhida) ou pelo caminho completo (`microsoft/windows/10/icon_wordmark_right_blue`). Pessoa tem fotos de várias épocas:
+`people/linus_torvalds@1995` pega a mais próxima daquele ano.
 
 Gera engine/logos_medidas.js, usado pela função ph() da cena e pelos gates LOGO CORTADA e LOGO EM BAIXA:
     {nome: [raio, área cheia, lado em px, é vetor]}
@@ -30,8 +31,8 @@ OPAQUE = 60
 
 
 def quoted_names(scene_code):
-    """Textos entre aspas que podem ser nomes de imagem (minúsculas, números, `_`, `-`, `.` e `/`)."""
-    return sorted(set(re.findall(r"""['"]([a-z0-9][a-z0-9_./-]*)['"]""", scene_code)))
+    """Textos entre aspas que podem ser nomes de imagem (minúsculas, números, `_`, `-`, `.`, `/` e `@`)."""
+    return sorted(set(re.findall(r"""['"]([a-z0-9][a-z0-9_./@-]*)['"]""", scene_code)))
 
 
 def measure(image):
@@ -52,6 +53,36 @@ def measure(image):
     return [round(radius, 3), round(len(rows) / MEASURE_SIDE**2, 3), longest, 0]
 
 
+def find_image(name, catalog, catalog_module):
+    """Encontra no catálogo a imagem citada na cena.
+
+    Args:
+        name (str): Apelido, pasta ou caminho; pode terminar com @ e o ano.
+        catalog (dict): O índice da biblioteca.
+        catalog_module (module): O módulo image_catalog.
+
+    Returns:
+        Optional[dict]: Entrada do índice, ou None se não houver.
+    """
+    base, _, year = name.partition("@")
+    return catalog_module.resolve(catalog, base, year=int(year) if year.isdigit() else None)
+
+
+def used_exceptions(scene_code, catalog_module):
+    """Imagens da cena que só foram aceitas por exceção de qualidade.
+
+    Args:
+        scene_code (str): O código da cena.
+        catalog_module (module): O módulo image_catalog.
+
+    Returns:
+        dict: Nome citado na cena e a exceção.
+    """
+    catalog = catalog_module.load_catalog()
+    found = {name: find_image(name, catalog, catalog_module) for name in quoted_names(scene_code)}
+    return {name: image["exception"] for name, image in found.items() if image and "exception" in image}
+
+
 def copy_used_images(scene_code, catalog_module, images_dir=IMAGES_DIR):
     """Copia do catálogo as imagens citadas na cena que ainda não estão no projeto. Devolve os nomes copiados."""
     catalog = catalog_module.load_catalog()
@@ -60,7 +91,7 @@ def copy_used_images(scene_code, catalog_module, images_dir=IMAGES_DIR):
         # Imagem própria do vídeo (posta à mão na pasta) tem prioridade
         if any((images_dir / f"{name}{extension}").exists() for extension in (".png", ".jpg", ".svg")):
             continue
-        image = catalog_module.resolve(catalog, name)
+        image = find_image(name, catalog, catalog_module)
         if image is None:
             continue
         # A cena sempre pede .png; foto JPG é convertida
@@ -97,8 +128,11 @@ def main():
     copied = copy_used_images(scene_code, image_catalog)
     measures = measure_folder()
     output = project.ANIMATION_DIR / "engine" / "logos_medidas.js"
-    output.write_text(f"window.LOGOS_MEDIDAS={json.dumps(measures)};", encoding="utf8")
+    exceptions = used_exceptions(scene_code, image_catalog)
+    output.write_text(f"window.LOGOS_MEDIDAS={json.dumps(measures)};window.IMAGENS_EXCECAO={json.dumps(sorted(exceptions))};", encoding="utf8")
     print(f"imagens: {len(copied)} copiadas do catálogo, {len(measures)} medidas")
+    for name, exception in exceptions.items():
+        print(f"  exceção de qualidade em uso: {name} ({exception['approved_by']}: {exception['reason']})")
     return 0
 
 

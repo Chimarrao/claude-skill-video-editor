@@ -285,7 +285,7 @@ def library(tmp_path):
         path = tmp_path / f"{name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         Image.new("RGB", (600, 500)).save(path)
-        images.append({"path": f"{name}.png", "width": 600, "height": 500})
+        images.append({"path": f"{name}.png", "width": 600, "height": 500, "real_side": 600})
     write_json(tmp_path / "catalog.json", {"images": images, "aliases": {"win10": names[0]}})
     return tmp_path
 
@@ -313,9 +313,11 @@ def test_catalog_gate(library):
     (library / "logos/ms/windows/icon_blue.png").unlink()
     catalog = image_catalog.load_catalog(library)
     catalog["aliases"]["x"] = "logos/nada"
+    for image in catalog["images"]:
+        image.pop("real_side")
     image_catalog.save_catalog(catalog, library)
     problems = " | ".join(image_catalog.check(library))
-    assert all(text in problems for text in ("menor que 500px", "fora do catálogo: logos/solta.png", "arquivo ausente", "apelido quebrado: x"))
+    assert all(text in problems for text in ("pequena: 400 px", "fora do catálogo: logos/solta.png", "arquivo ausente", "apelido quebrado: x"))
 
 
 def test_catalog_add(library, tmp_path):
@@ -333,9 +335,65 @@ def test_catalog_add(library, tmp_path):
     assert image_catalog.resolve(catalog, "a")["path"] == "logos/a/icon_red.png"
 
 
+def test_real_side_unmasks_stretched_images():
+    """Uma logo de 300 px esticada continua valendo 300; a original vale o tamanho dela."""
+    import image_quality
+    from PIL import ImageDraw
+
+    original = Image.new("RGB", (1500, 1500), "white")
+    draw = ImageDraw.Draw(original)
+    for index in range(12):
+        draw.ellipse((index * 90, index * 70, index * 90 + 400, index * 70 + 300), outline="green", width=9)
+    stretched = original.resize((300, 300), Image.BICUBIC).resize((1500, 1500), Image.BICUBIC)
+    assert image_quality.real_side(original, "logo") == 1500
+    assert image_quality.real_side(stretched, "logo") < 500
+    assert image_quality.real_side(Image.new("RGB", (800, 600), "red"), "foto") == 800
+
+
+def test_screen_needs_full_hd():
+    """Tela ocupa o quadro todo, então pede Full HD."""
+    import image_quality
+
+    small = {"width": 1280, "height": 720, "real_side": 1280}
+    assert "Full HD" in image_quality.find_problems(small, "tela")[0] and not image_quality.find_problems(small, "foto")
+
+
+@pytest.mark.parametrize("kind, options, message", [
+    ("logo", {"reason": "rara", "approved_by": "ia", "year": 1962, "searched": "Commons"}, "usuário"),
+    ("foto", {"reason": "rara", "approved_by": "ia", "year": 2015, "searched": "Commons"}, "histórica"),
+    ("foto", {"reason": "rara", "approved_by": "ia", "year": 1962}, "procurada"),
+    ("foto", {"reason": " ", "approved_by": "usuario"}, "motivo"),
+])
+def test_exception_rules(kind, options, message):
+    """O que a IA não pode aprovar sozinha."""
+    import image_quality
+
+    with pytest.raises(ValueError, match=message):
+        image_quality.make_exception(kind, **options)
+
+
+def test_historical_photo_enters_as_exception(library, tmp_path_factory):
+    """Foto rara e pequena entra com justificativa, passa no gate e perde para uma foto boa."""
+    tmp_path = tmp_path_factory.mktemp("origem")
+    Image.new("RGB", (400, 300)).save(tmp_path / "velha.png")
+    Image.new("RGB", (900, 700)).save(tmp_path / "nova.png")
+    reason = {"reason": "única foto do evento", "approved_by": "ia", "searched": "Commons e arquivo do museu"}
+    with pytest.raises(image_catalog.CatalogError, match="pequena"):
+        image_catalog.add_image(tmp_path / "velha.png", "photos/people/ana/1962_mesa", library, year=1962)
+    image_catalog.add_image(tmp_path / "velha.png", "photos/people/ana/1962_mesa", library, year=1962, exception=reason)
+    image_catalog.add_image(tmp_path / "nova.png", "photos/people/ana/2010_palco", library, year=2010, license="CC0")
+    catalog = image_catalog.load_catalog(library)
+    assert image_catalog.check(library) == []
+    pick = lambda year=None: image_catalog.resolve(catalog, "people/ana", year=year)["path"].rsplit("/", 1)[1]
+    assert (pick(), pick(1965), pick(2005)) == ("2010_palco.png", "1962_mesa.png", "2010_palco.png")
+    sync = load("template/webdoc_engine/sync_images.py")
+    fake = SimpleNamespace(load_catalog=lambda: catalog, resolve=image_catalog.resolve)
+    assert list(sync.used_exceptions("bub('people/ana@1960')", fake)) == ["people/ana@1960"]
+
+
 @pytest.mark.skipif(not (ROOT / "images/public/logos").is_dir(), reason="sem as imagens públicas")
 def test_real_library_passes_the_gate():
-    """A biblioteca de verdade: todas as imagens com 500 px ou mais e catálogo sem furo."""
+    """A biblioteca de verdade passa no gate de qualidade e não tem furo no catálogo."""
     assert image_catalog.check() == []
 
 
