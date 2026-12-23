@@ -48,6 +48,7 @@ def presets() -> dict:
         "backup_check": dict(title="Conferir o backup (Backblaze)", desc="Mostra o que falta enviar e apagar, e quanto espaço está em uso. Não altera nada.", params=[]),
         "backup_sync": dict(title="Sincronizar com o Backblaze", desc="Envia as imagens novas e apaga de lá as que foram apagadas aqui, sem passar do limite de espaço.", params=[]),
         "backup_schedule": dict(title="Ligar o backup diário", desc="Agenda a sincronização com o Backblaze para todo dia às 13h10 e já roda uma vez para testar.", params=[]),
+        "drive_check": dict(title="Testar o Telegram Drive", desc="Confere a chave e a pasta, só com leituras. Não envia nada.", params=[]),
         "videos_check": dict(title="Conferir vídeos a enviar (Telegram Drive)", desc="Lista os vídeos de stock que ainda não estão na nuvem. Não envia nada.", params=[]),
         "videos_send": dict(title="Enviar vídeos ao Telegram Drive", desc="Envia os vídeos de stock que faltam. O Telegram Drive precisa estar aberto.", params=[], danger=True),
         "git_commit": dict(title="Commit (sem push)", desc="git add -A e commit local.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
@@ -91,6 +92,8 @@ def _cmd(preset: str, p: dict):
         return ["bash", str(S / "scripts/backup/install_schedule.sh")], S
     if preset == "test_all":
         return ["bash", str(S / "scripts/run_tests.sh")], S
+    if preset == "drive_check":
+        return [PY, str(S / "scripts/backup/upload_videos.py"), "--check"], S
     if preset in ("videos_check", "videos_send"):
         return [PY, str(S / "scripts/backup/upload_videos.py")] + (["--send"] if preset == "videos_send" else []), S
     if preset == "git_commit":

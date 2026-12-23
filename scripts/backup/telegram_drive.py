@@ -176,7 +176,8 @@ class TelegramDrive:
         form = FileForm(path, name, {"folder_id": self.folder_id()})
         answer = self.call("/files", form, form.headers, timeout=UPLOAD_TIMEOUT)
         answer = answer.get("data", answer) if isinstance(answer.get("data", answer), dict) else answer
-        if answer.get("size") not in (None, size):
+        # cifrado pelo aplicativo, o arquivo guardado fica um pouco maior que o original
+        if not answer.get("encrypted") and answer.get("size") not in (None, size):
             raise DriveError(f"{name} chegou com {answer['size']} de {size} bytes")
         if not answer.get("id"):
             raise DriveError(f"o Telegram Drive não informou o número de {name}")

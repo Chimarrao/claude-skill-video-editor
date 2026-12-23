@@ -3,6 +3,7 @@
 
 Uso:
     upload_videos.py              só mostra o que falta
+    upload_videos.py --check      testa a chave e a pasta, sem enviar nada
     upload_videos.py --send       envia
     upload_videos.py --send --only NOME
 
@@ -55,6 +56,22 @@ def send(drive, videos):
     return failures
 
 
+def check_connection():
+    """Testa o acesso ao Telegram Drive, só com leituras.
+
+    Returns:
+        int: 0 se a chave e a pasta funcionam, 1 se não.
+    """
+    try:
+        drive = TelegramDrive()
+        files = drive.list_files()
+    except DriveError as error:
+        print("!!", error)
+        return 1
+    print(f"conexão ok: pasta {drive.folder}, com {len(files)} arquivo(s) e {sum(file['size'] for file in files) / 1e9:.2f} GB")
+    return 0
+
+
 def main(arguments=None):
     """Mostra ou envia o que falta.
 
@@ -67,7 +84,10 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--send", action="store_true", help="envia de verdade")
     parser.add_argument("--only", help="nome de um vídeo")
+    parser.add_argument("--check", action="store_true", help="testa a conexão, sem enviar nada")
     options = parser.parse_args(arguments)
+    if options.check:
+        return check_connection()
     videos = pending_videos(options.only)
     print(f"faltam {len(videos)} vídeo(s), {sum(video['bytes'] for video in videos) / 1e9:.2f} GB")
     if not options.send or not videos:

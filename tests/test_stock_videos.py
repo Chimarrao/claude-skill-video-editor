@@ -119,6 +119,13 @@ def test_upload(library, tmp_path, drive, capsys):
     assert "já estava lá" in capsys.readouterr().out
 
 
+def test_connection_check(drive, monkeypatch, capsys):
+    """O teste de conexão só lê, e diz o que há de errado."""
+    assert upload_videos.main(["--check"]) == 0 and not drive and "conexão ok" in capsys.readouterr().out
+    monkeypatch.setenv("TELEGRAM_DRIVE_KEY", "errada")
+    assert upload_videos.main(["--check"]) == 1 and "401" in capsys.readouterr().out
+
+
 def test_drive_problems(monkeypatch, drive, tmp_path):
     """Chave errada, pasta inexistente, aplicativo fechado e arquivo grande demais viram mensagens claras."""
     with pytest.raises(telegram_drive.DriveError, match="401"):
