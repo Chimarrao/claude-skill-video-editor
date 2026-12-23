@@ -144,7 +144,7 @@ try:
     s, r = call("/api/videos", "POST", token=T, form={"file": (clip.name, clip.read_bytes()), "subject": "Servidores", "license": "CC0"})
     t("J1 vídeo entra com nome e pasta certos", s == 200 and r["file"] == "videos/stock/servidores/data_center.mp4", str(r))
     t("J2 nenhum resto do envio", not list((skill / "videos/stock").glob(".envio-*")))
-    t("J3 miniatura e vídeo abrem", call("/api/videos/data_center/thumb", token=T)[0] == 200 and call("/api/videos/data_center/file", token=T)[1] == clip.read_bytes())
+    t("J3 miniatura e vídeo abrem", call("/api/videos/data_center/thumb", token=T)[0] == call("/api/videos/data_center/preview", token=T)[0] == 200 and call("/api/videos/data_center/file", token=T)[1] == clip.read_bytes())
     t("J4 repetido é recusado", call("/api/videos", "POST", token=T, form={"file": (clip.name, clip.read_bytes()), "subject": "x"})[0] == 400)
     t("J5 editar e buscar", call("/api/videos/data_center", "PATCH", {"tags": "nuvem", "file": "../x"}, token=T)[0] == 200 and len(call("/api/videos?q=NUVEM&state=local", token=T)[1]["items"]) == 1)
     t("J6 não existe rota que apague um vídeo sem passar pela conferência", call("/api/videos/data_center", "DELETE", token=T)[0] in (404, 405))

@@ -175,9 +175,10 @@ function Detail({video, user, run, onClose, onChanged}) {
     </>}>
       <div className="grid2" style={{gridTemplateColumns: 'minmax(0,1.5fr) minmax(0,1fr)'}}>
         <div>
-          {isHere ? <video src={videoUrl(video.name, 'file')} poster={videoUrl(video.name, 'thumb')} controls style={{width: '100%', maxHeight: '60vh', background: '#000'}} /> : <img src={videoUrl(video.name, 'thumb')} alt={video.name} style={{width: '100%'}} />}
+          <video src={videoUrl(video.name, 'preview')} poster={videoUrl(video.name, 'thumb')} controls loop style={{width: '100%', maxHeight: '60vh', background: '#000'}} />
+          <div className="small muted">Prévia leve, sem som. {isHere && <a href={videoUrl(video.name, 'file')} target="_blank" rel="noreferrer">Abrir o original</a>}</div>
           <div className="row small muted" style={{marginTop: 8}}><StateBadge video={video} /> {video.width}×{video.height} · {video.fps} fps · {video.codec} · {fmtDur(video.duration)} · {fmtBytes(video.bytes)}</div>
-          {!isHere && <div className="small" style={{marginTop: 8}}>{video.state === 'cloud' ? 'Este vídeo está só no Telegram: baixe para assistir.' : '⚠️ O arquivo não está no Mac nem no Telegram.'}</div>}
+          {!isHere && <div className="small" style={{marginTop: 8}}>{video.state === 'cloud' ? 'O original está só no Telegram: a skill baixa sozinha quando precisar.' : '⚠️ O arquivo não está no Mac nem no Telegram.'}</div>}
           <div className="small muted mono" style={{marginTop: 8}}>{video.name}</div>
           {video.checked && <div className="small muted" style={{marginTop: 8}}>Backup conferido em {video.checked}</div>}
           {video.exception && <div className="small" style={{marginTop: 8}}>⚠️ Abaixo de Full HD: {video.exception}</div>}

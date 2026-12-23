@@ -207,8 +207,8 @@ def download_video(name, drive=None, progress=None):
     Path(lock.name).unlink(missing_ok=True)
     if not path.exists():
         raise stock_videos.VideoError(f"{name} veio do Telegram diferente do original")
-    if not stock_videos.thumb_path(name).exists():
-        stock_videos.make_thumb(name, path, video["duration"])
+    if not stock_videos.preview_path(name).exists():
+        stock_videos.make_preview(name, path, video["duration"])
     return path
 
 

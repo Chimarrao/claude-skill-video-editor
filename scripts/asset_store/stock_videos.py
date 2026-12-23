@@ -32,6 +32,8 @@ EDITABLE = ("title", "subject", "description", "tags", "source", "source_url", "
 PLACES = {"both": "no Mac e no Telegram", "local": "só no Mac", "cloud": "só no Telegram (stock-get baixa)", "lost": "SUMIU"}
 # Largura da miniatura
 THUMB_WIDTH = 480
+# Prévia leve, que toca no navegador e fica no Mac mesmo quando o vídeo está só no Telegram
+PREVIEW_OPTIONS = ("-an", "-vf", "scale=854:-2,fps=24", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart")
 
 
 class VideoError(Exception):
@@ -120,17 +122,31 @@ def thumb_path(name):
     return store.ROOT / FOLDER / ".thumbs" / f"{name}.jpg"
 
 
-def make_thumb(name, source, duration):
-    """Grava a miniatura, tirada de um terço do vídeo.
+def preview_path(name):
+    """Prévia leve de um vídeo.
+
+    Args:
+        name (str): Nome do vídeo.
+
+    Returns:
+        Path: Caminho do vídeo pequeno.
+    """
+    return store.ROOT / FOLDER / ".previews" / f"{name}.mp4"
+
+
+def make_preview(name, source, duration):
+    """Grava a miniatura, tirada de um terço do vídeo, e a prévia leve.
 
     Args:
         name (str): Nome do vídeo.
         source (Path): O arquivo.
         duration (float): Duração, em segundos.
     """
-    target = thumb_path(name)
-    target.parent.mkdir(parents=True, exist_ok=True)
+    target, preview = thumb_path(name), preview_path(name)
+    for path in (target, preview):
+        path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(duration / 3), "-i", str(source), "-frames:v", "1", "-vf", f"scale={THUMB_WIDTH}:-2", str(target)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(source), *PREVIEW_OPTIONS, str(preview)], check=True)
 
 
 def place_file(source, target):
@@ -198,7 +214,7 @@ def add_video(path, subject, exception=None, name=None, **details):
     name = free_name(connection, slug(name or original.stem) or subject)
     file = f"{FOLDER}/{subject}/{name}{original.suffix.lower()}"
     place_file(original, store.ROOT / file)
-    make_thumb(name, original, technical["duration"])
+    make_preview(name, original, technical["duration"])
     row = {"name": name, "file": file, **details, **technical, "bytes": original.stat().st_size, "sha256": digest, "added": time.strftime("%Y-%m-%d %H:%M"), "exception": exception}
     row["subject"] = subject
     store.insert(connection, "stock_videos", row)
@@ -310,6 +326,7 @@ def remove_video(name):
     video = get_video(name)
     video_path(video).unlink(missing_ok=True)
     thumb_path(name).unlink(missing_ok=True)
+    preview_path(name).unlink(missing_ok=True)
     connection = connect()
     connection.execute("DELETE FROM stock_videos WHERE name=?", (name,))
     connection.commit()

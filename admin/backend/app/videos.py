@@ -77,6 +77,24 @@ def thumb(name: str, user=Depends(auth.current_user)):
     return FileResponse(path)
 
 
+@router.get("/{name}/preview")
+def preview(name: str, user=Depends(auth.current_user)):
+    """Prévia leve, que existe mesmo quando o vídeo está só no Telegram.
+
+    Args:
+        name (str): Nome do vídeo.
+        user (dict): Usuário conectado.
+
+    Returns:
+        FileResponse: O vídeo pequeno.
+    """
+    find_or_404(name)
+    path = stock_videos.preview_path(name)
+    if not path.exists():
+        raise HTTPException(404, "Sem prévia")
+    return FileResponse(path)
+
+
 @router.get("/{name}/file")
 def file(name: str, user=Depends(auth.current_user)):
     """O vídeo, para assistir no navegador.
