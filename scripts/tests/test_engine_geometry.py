@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TESTE do motor (template/plan.py + geometry.py) contra os defeitos que o usuário já reprovou. Não precisa de projeto nem de rede.
+"""TESTE do motor (template/planner + geometry.py) contra os defeitos que o usuário já reprovou. Não precisa de projeto nem de rede.
 
  E1 ligação única = seta RETA e alinhada (nada de S torto)           E2 enumeração sem ligações = FILEIRA lado a lado, nunca coluna
  E3 estilo da seta: reta para até 2 ramos, cotovelo só em leque 3+   E4 a seta nunca corta o rótulo do próprio nó (geometry.problems)
@@ -9,7 +9,7 @@
  E10 a ponta da seta encosta no miolo da placa mesmo com rótulo de 2 linhas; seta solta é acusada (teste do teste)
  E11 o nome da cartela do item encolhe para caber na largura (nada vaza da tela: "Palm OS Cobalt" passava de 800 px)
  E12 rótulo cortado na borda do quadro / dentro da zona do avatar é acusado; o ajuste automático desloca o grafo para dentro
- E13 o título respeita os itens de grafo ancorados depois dele (plan.py)
+ E13 o título respeita os itens de grafo ancorados depois dele 
 Uso: python test_engine_geometry.py   (de qualquer pasta)
 """
 
@@ -23,8 +23,11 @@ json.dump(dict(duration=30.0, segments=[dict(words=words, start=1.0, end=3.0, te
 os.environ["TRANSCRIPTION"] = str(tmp / "t.json")
 os.chdir(tmp)
 sys.path.insert(0, str(TEMPLATE))
-import plan  # noqa: E402
 import geometry  # noqa: E402
+import plan  # noqa: E402
+from planner import layout as engine_layout  # noqa: E402
+from planner.scenes import CompositeScene, build_graph  # noqa: E402
+from planner.state import settings  # noqa: E402
 
 ok, failures = [], []
 
@@ -43,8 +46,7 @@ def item(label, id=None, parent=None, **kw):
 
 def pos_out(items, dir_, links=()):
     """Posições calculadas pelo motor para uma lista de itens, e o fator de escala."""
-    out, s, depth = plan.layout(items, dir_, links=links)
-    return out, s
+    return engine_layout.layout(items, dir_, links=links)
 
 
 # E1: ligação única alinhada (LR e TB), inclusive com outra raiz no mesmo nível
@@ -67,11 +69,11 @@ for d in ("LR", "TB"):
 
 # E3: estilo das setas
 par = [(0, 1)]
-check("E3 ligação única reta", plan.edge_style(par, 0, 1, 120) == "straight")
+check("E3 ligação única reta", engine_layout.edge_style(par, 0, 1, 120) == "straight")
 par = [(0, 1), (0, 2)]
-check("E3 dois ramos retos", plan.edge_style(par, 0, 1, 120) == "straight")
+check("E3 dois ramos retos", engine_layout.edge_style(par, 0, 1, 120) == "straight")
 par = [(0, 1), (0, 2), (0, 3)]
-check("E3 leque de 3 em cotovelo", plan.edge_style(par, 0, 1, 120) == "elbow")
+check("E3 leque de 3 em cotovelo", engine_layout.edge_style(par, 0, 1, 120) == "elbow")
 
 
 # E4/E6: a seta não corta o rótulo; com o desenho antigo (sem LABEL_DROP) a geometria TEM que acusar
@@ -92,9 +94,9 @@ check("E4 seta com LABEL_DROP não corta o rótulo", scene_id(80) == [], f"{scen
 check("E6 sem LABEL_DROP a geometria acusa o corte", any("corta o rótulo" in p for p in scene_id(0)), f"{scene_id(0)}")
 
 # E5: ritmo — 4 itens ancorados na MESMA palavra entram espaçados por ITEM_GAP
-plan.CFG["ITEM_GAP"] = 0.9
+settings.item_gap = 0.9
 sc = plan.GraphScene("g", 0.0, [item(f"I{k}", at=("alfa", 1.0)) for k in range(4)])
-js, ev = plan.build_graph(sc, 0.5, 12.0)
+js, ev = build_graph(sc, 0.5, 12.0)
 bs = sorted({t for n, t in ev if not n.endswith("-in")})
 difs = [round(b - a, 2) for a, b in zip(bs, bs[1:])]
 check("E5 itens espaçados pelo ritmo mínimo", len(bs) == 4 and all(d >= 0.85 for d in difs), f"tempos={bs} difs={difs}")
@@ -151,9 +153,14 @@ check("E12 grafo bem posicionado não tem problema", geometry.frame_problems([it
 bb = geometry.visible_bbox([it12(0)])
 check("E12 bbox visível inclui o rótulo (embaixo do disco)", bb[3] > 45 + 90, f"{bb}")
 
-# E13: o título encolhe para terminar antes do item de grafo ancorado depois dele
-src_plan = (TEMPLATE / "plan.py").read_text(encoding="utf8")
-check("E13 plan.py limita o título pelos itens de grafo da cena", "if isinstance(_at, tuple) and Anchor(_at[1], _at[0]) > t + 0.05" in src_plan, "falta o limite do título")
+# E13: o título termina antes do item de grafo ancorado depois dele
+title = plan.Title(["UMA FRASE"], dur=8.0, at=("alfa", 1.0))
+graph = plan.Graph([item("A", "a"), item("B", at=("kapa", 1.9))], at=("beta", 1.1))
+composite = CompositeScene(plan.Block("t", 0.0, [title, graph]), 0.5, 20.0)
+composite.find_times()
+short, alone = composite.title_props(title["props"], 0.85)["dur"], CompositeScene(plan.Block("u", 0.0, [title]), 0.5, 20.0)
+alone.find_times()
+check("E13 o título encolhe por causa do item de grafo que entra depois", short < alone.title_props(title["props"], 0.85)["dur"], f"{short}")
 
 print("\n".join(f"  ok    {n}" for n in ok))
 if failures:
