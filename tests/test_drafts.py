@@ -8,6 +8,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
+from types import SimpleNamespace
 
 import image_catalog
 import numpy as np
@@ -355,11 +356,10 @@ def test_public_database(tmp_path):
 @pytest.fixture
 def assets(tmp_path, monkeypatch):
     """assets_db.py apontando para uma skill vazia e temporária."""
-    module = load("scripts/assets_db.py")
-    (tmp_path / "database").mkdir()
-    for name, value in (("ROOT", tmp_path), ("DB", tmp_path / "database/assets.db"), ("IMG_DIR", tmp_path / "images/private/bank"), ("CATALOG", tmp_path / "database/image_catalog.json")):
-        monkeypatch.setattr(module, name, str(value))
-    return module
+    from asset_store import images, store, transcripts
+
+    monkeypatch.setattr(store, "ROOT", tmp_path)
+    return SimpleNamespace(**{**vars(transcripts), **vars(store), **vars(images)})
 
 
 def test_assets_sync_and_export(assets, tmp_path):
@@ -390,6 +390,23 @@ def test_assets_helpers(assets, tmp_path):
     assert [assets.sync_public(connection) for _ in range(2)] == [1, 0]
     write_json(public / "catalog.json", {"images": [], "aliases": {}})
     assert assets.sync_public(connection) == 1
+
+
+def test_assets_keep_reviewed_descriptions(assets, tmp_path):
+    """O sync não apaga o que foi revisado, nem aplica dados de outro arquivo com o mesmo nome."""
+    source = tmp_path / "img"
+    source.mkdir()
+    for name in ("logo_a", "logo_b"):
+        Image.new("RGB", (600, 600), "red").save(source / f"{name}.png")
+    entry = {"subject": "a", "kind": "logo", "aspect": 1.0, "description": "fraca", "description_by": "auto", "license": "MIT"}
+    write_json(tmp_path / "database/image_catalog.json", {"images": {"logo_a": entry, "logo_b": {**entry, "aspect": 3.0}}})
+    assets.sync([str(source)])
+    connection = assets.connect()
+    connection.execute("UPDATE assets SET description='boa', description_by='grok', license='' WHERE name='logo_a'")
+    connection.commit()
+    assets.sync([str(source)])
+    rows = connection.execute("SELECT description, license FROM assets ORDER BY name").fetchall()
+    assert rows == [("boa", "MIT"), (None, None)]
 
 
 def test_assets_transcripts(assets, tmp_path):
