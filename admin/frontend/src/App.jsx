@@ -11,16 +11,16 @@ import Database from './pages/Database.jsx';
 import Skills from './pages/Skills.jsx';
 import Projects from './pages/Projects.jsx';
 import Jobs from './pages/Jobs.jsx';
-import Git from './pages/Git.jsx';
+import Backups from './pages/Backups.jsx';
 import {Users, Audit, Settings, Profile} from './pages/Admin.jsx';
 
 const MENU = [
   ['Início', [['/', '🏠', 'Dashboard']]],
   ['Conteúdo', [['/imagens', '🖼️', 'Biblioteca de imagens'], ['/videos', '🎞️', 'Biblioteca de vídeos'], ['/assuntos', '🏷️', 'Assuntos de coleta'], ['/banco', '🗄️', 'Banco de dados']]],
   ['Skills e vídeos', [['/skills', '🧩', 'Skills'], ['/projetos', '🎬', 'Projetos de vídeo']]],
-  ['Sistema', [['/tarefas', '⚙️', 'Tarefas'], ['/git', '🔀', 'Git e publicação'], ['/usuarios', '👥', 'Usuários', 'admin'], ['/auditoria', '📜', 'Auditoria', 'admin'], ['/config', '🔧', 'Configurações', 'admin']]],
+  ['Sistema', [['/tarefas', '⚙️', 'Tarefas'], ['/backups', '☁️', 'Backups'], ['/usuarios', '👥', 'Usuários', 'admin'], ['/auditoria', '📜', 'Auditoria', 'admin'], ['/config', '🔧', 'Configurações', 'admin']]],
 ];
-const TITLES = {'/': 'Dashboard', '/imagens': 'Biblioteca de imagens', '/videos': 'Biblioteca de vídeos', '/assuntos': 'Assuntos de coleta', '/banco': 'Banco de dados', '/skills': 'Skills', '/projetos': 'Projetos de vídeo', '/tarefas': 'Tarefas', '/git': 'Git e publicação', '/usuarios': 'Usuários', '/auditoria': 'Auditoria', '/config': 'Configurações', '/perfil': 'Meu perfil'};
+const TITLES = {'/': 'Dashboard', '/imagens': 'Biblioteca de imagens', '/videos': 'Biblioteca de vídeos', '/assuntos': 'Assuntos de coleta', '/banco': 'Banco de dados', '/skills': 'Skills', '/projetos': 'Projetos de vídeo', '/tarefas': 'Tarefas', '/backups': 'Backups', '/usuarios': 'Usuários', '/auditoria': 'Auditoria', '/config': 'Configurações', '/perfil': 'Meu perfil'};
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -116,7 +116,7 @@ function Shell({user, onLogout, reload}) {
             <Route path="/skills" element={<Skills user={user} />} />
             <Route path="/projetos" element={<Projects user={user} />} />
             <Route path="/tarefas" element={<Jobs user={user} />} />
-            <Route path="/git" element={<Git user={user} />} />
+            <Route path="/backups" element={<Backups user={user} />} />
             <Route path="/usuarios" element={isAdmin ? <Users me={user} /> : <Navigate to="/" />} />
             <Route path="/auditoria" element={isAdmin ? <Audit /> : <Navigate to="/" />} />
             <Route path="/config" element={isAdmin ? <Settings /> : <Navigate to="/" />} />

@@ -31,3 +31,6 @@ admin/data/
 
 # vídeos de stock: ficam no computador e no Telegram Drive
 videos/
+
+# resultado do último backup
+database/backup_status.json

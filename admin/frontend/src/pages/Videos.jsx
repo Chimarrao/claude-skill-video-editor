@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {api, authUrl, getToken, qs} from '../api.js';
+import {LoadMore, ViewOptions, gridStyle, rowThumb, useSlice, useView} from '../components/browse.jsx';
 import {Badge, Box, Empty, Modal, Spinner, copy, fmtBytes, fmtDur, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
 
 const FIELDS = [['title', 'Título', 'ex.: Corredor de data center'], ['subject', 'Assunto *', 'ex.: servidores'], ['description', 'Descrição (o que aparece no vídeo)', ''], ['tags', 'Tags (vírgula)', ''], ['source', 'Banco de origem', 'Shutterstock, Pexels…'], ['source_url', 'Página de origem', 'https://…'], ['artist', 'Autor', ''], ['license', 'Licença', '']];
@@ -70,10 +71,12 @@ export default function Videos({user}) {
   const [selected, setSelected] = useState(new Set());
   const [open, setOpen] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [view, setView] = useView('videos', {mode: 'grid', size: 230});
   const q = useDebounced(filters.q);
   const list = useAsync(() => api('/api/videos?' + qs({...filters, q})), [q, filters.subject, filters.state, filters.sort]);
   const jobs = useVideoJobs(list.reload);
   const items = list.data?.items || [];
+  const visible = useSlice(items, JSON.stringify({...filters, q}));
   const totals = list.data?.totals;
   const chosen = items.filter((v) => selected.has(v.name));
   const filter = (patch) => { setFilters({...filters, ...patch}); setSelected(new Set()); };
@@ -109,11 +112,14 @@ export default function Videos({user}) {
           ))}
         </div>
       )}
-      <Box flush title={`Vídeos de stock${list.data ? ` · ${fmtNum(items.length)}` : ''}`} tools={canEdit && (
+      <Box flush title={`Vídeos de stock${list.data ? ` · ${fmtNum(items.length)}` : ''}`} tools={(
         <div className="row">
+          {canEdit && <>
           <button className="btn sm" onClick={() => setAdding(true)}>⬆️ Adicionar vídeos</button>
           <button className="btn sm purple" disabled={!totals?.local.count} onClick={() => run('upload')}>☁️ Enviar todos os que faltam</button>
           <button className="btn sm ghost" onClick={() => run('check')}>🔍 Conferir no Telegram</button>
+          </>}
+          <ViewOptions view={view} onChange={setView} />
         </div>
       )}>
         <div className="row" style={{padding: 14, borderBottom: '1px solid var(--line)'}}>
@@ -133,18 +139,34 @@ export default function Videos({user}) {
             {user.role === 'admin' && <ActionButton action="free" kind="bad">🗑 Apagar do Mac</ActionButton>}
           </div>
         )}
-        {list.error ? <Empty>{list.error.message}</Empty> : !list.data ? <div className="empty"><Spinner /></div> : items.length === 0 ? <Empty>Nenhum vídeo por aqui.</Empty> : (
-          <div className="igrid" style={{gridTemplateColumns: 'repeat(auto-fill,minmax(230px,1fr))'}}>
-            {items.map((video) => (
+        {list.error ? <Empty>{list.error.message}</Empty> : !list.data ? <div className="empty"><Spinner /></div> : items.length === 0 ? <Empty>Nenhum vídeo por aqui.</Empty> : view.mode === 'grid' ? (
+          <div className="igrid" style={gridStyle(view)}>
+            {visible.items.map((video) => (
               <div key={video.name} className={`icard ${selected.has(video.name) ? 'sel' : ''}`} onClick={() => setOpen(video)}>
                 <input type="checkbox" className="chk" checked={selected.has(video.name)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(video.name)} />
                 <div className="tags"><StateBadge video={video} /></div>
-                <div className="pic" style={{height: 135}}><img loading="lazy" src={videoUrl(video.name, 'thumb')} alt={video.name} /></div>
+                <div className="pic" style={{height: view.size * 0.58}}><img loading="lazy" src={videoUrl(video.name, 'thumb')} alt={video.name} /></div>
                 <div className="meta"><div className="nm" style={{wordBreak: 'normal'}}>{video.title || video.name}</div><div className="muted"><b>{fmtBytes(video.bytes)}</b> · {video.width}×{video.height} · {fmtDur(video.duration)} · {video.subject}</div></div>
               </div>
             ))}
           </div>
+        ) : (
+          <table className="t">
+            <thead><tr><th style={{width: 30}} /><th>Prévia</th>{[['name', 'Título'], [null, 'Onde está'], [null, 'Assunto'], [null, 'Tags'], [null, 'Dimensão'], ['duration', 'Duração'], ['bytes', 'Tamanho'], ['added', 'Incluído']].map(([key, label]) => <th key={label} className={key ? 'sort' : ''} onClick={() => key && filter({sort: key})}>{label} {key && filters.sort === key ? '▾' : ''}</th>)}</tr></thead>
+            <tbody>
+              {visible.items.map((video) => (
+                <tr key={video.name} className={selected.has(video.name) ? 'sel' : ''} style={{cursor: 'pointer'}} onClick={() => setOpen(video)}>
+                  <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(video.name)} onChange={() => toggle(video.name)} /></td>
+                  <td><img loading="lazy" src={videoUrl(video.name, 'thumb')} alt="" style={{height: rowThumb(view), display: 'block', borderRadius: 3}} /></td>
+                  <td><b>{video.title || video.name}</b><div className="muted small" style={{maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={video.description}>{video.description}</div></td>
+                  <td><StateBadge video={video} /></td><td>{video.subject}</td><td className="small muted" style={{maxWidth: 220}}>{video.tags}</td>
+                  <td className="num">{video.width}×{video.height}</td><td className="num">{fmtDur(video.duration)}</td><td className="num"><b>{fmtBytes(video.bytes)}</b></td><td className="small">{video.added}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
+        <LoadMore list={visible} />
       </Box>
       {open && <Detail video={open} user={user} run={run} onClose={() => setOpen(null)} onChanged={list.reload} />}
       {adding && <AddVideos onClose={() => setAdding(false)} onDone={list.reload} />}

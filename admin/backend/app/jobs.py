@@ -1,4 +1,4 @@
-"""Tarefas em segundo plano (coleta de imagens, curadoria, sync do banco, testes, publicação…) com log ao vivo. Só PRESETS conhecidos rodam: nada de comando livre."""
+"""Tarefas em segundo plano (coleta de imagens, curadoria, sync do banco, backups, testes…) com log ao vivo. Só PRESETS conhecidos rodam: nada de comando livre."""
 
 import json
 import os
@@ -53,13 +53,12 @@ def presets() -> dict:
         "backup_check": dict(title="Conferir o backup (Backblaze)", desc="Mostra o que falta enviar e apagar, e quanto espaço está em uso. Não altera nada.", params=[]),
         "backup_sync": dict(title="Sincronizar com o Backblaze", desc="Envia as imagens novas e apaga de lá as que foram apagadas aqui, sem passar do limite de espaço.", params=[]),
         "backup_schedule": dict(title="Ligar o backup diário", desc="Agenda a sincronização com o Backblaze para todo dia às 13h10 e já roda uma vez para testar.", params=[]),
+        "backup_unschedule": dict(title="Desligar o backup diário", desc="A sincronização com o Backblaze passa a ser só pelo botão.", params=[]),
         "drive_test": dict(title="Testar o Telegram Drive", desc="Confere a chave e a pasta, só com leituras. Não envia nada.", params=[]),
         "videos_upload": dict(title="Enviar vídeos ao Telegram", desc="Envia em lote os vídeos de stock que faltam. O que falhar é tentado de novo.", params=[dict(name="names", label=ALL_VIDEOS, required=False)]),
         "videos_check": dict(title="Conferir vídeos no Telegram", desc="Pergunta ao Telegram quais vídeos estão mesmo lá.", params=[dict(name="names", label=ALL_VIDEOS, required=False)]),
         "videos_download": dict(title="Baixar vídeos do Telegram", desc="Traz de volta para o Mac.", params=[dict(name="names", label=VIDEO_NAMES, required=True)]),
         "videos_free": dict(title="Apagar vídeos do Mac", desc="Libera espaço. Só apaga os que têm a cópia do Telegram confirmada na hora.", params=[dict(name="names", label=VIDEO_NAMES, required=True)], danger=True),
-        "git_commit": dict(title="Commit (sem push)", desc="git add -A e commit local.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
-        "publish": dict(title="Publicar (commit + push)", desc="scripts/publish.sh: regenera o banco público, commita e ENVIA para o GitHub.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
         "test_all": dict(title="Rodar todos os testes", desc="Roda a suíte completa neste computador. A primeira vez demora mais, porque prepara o ambiente.", params=[]),
         "test": dict(title="Rodar um teste da skill", desc="Executa scripts/tests/<arquivo>. Alguns testes precisam rodar dentro de um projeto (animacao/).", params=[dict(name="file", label="Arquivo", required=True, options=_tests()), dict(name="cwd", label="Pasta de execução (opcional: caminho do projeto animacao/)", required=False)]),
     }
@@ -115,24 +114,14 @@ def _cmd(preset: str, p: dict):
         return [PY, str(S / "scripts/build_public_db.py")], S
     if preset in ("backup_check", "backup_sync"):
         return [PY, str(S / "scripts/backup/backup_assets.py")] + (["--dry-run"] if preset == "backup_check" else []), S
-    if preset == "backup_schedule":
-        return ["bash", str(S / "scripts/backup/install_schedule.sh")], S
+    if preset in ("backup_schedule", "backup_unschedule"):
+        return ["bash", str(S / "scripts/backup/install_schedule.sh")] + (["--remove"] if preset == "backup_unschedule" else []), S
     if preset == "test_all":
         return ["bash", str(S / "scripts/run_tests.sh")], S
     if preset == "drive_test":
         return [PY, str(S / "scripts/backup/sync_videos.py"), "test"], S
     if preset.startswith("videos_"):
         return [PY, str(S / "scripts/backup/sync_videos.py"), preset.removeprefix("videos_"), *_video_names(p, preset in ("videos_download", "videos_free"))], S
-    if preset == "git_commit":
-        msg = str(p.get("message", "")).strip()
-        if not msg:
-            raise HTTPException(400, "Mensagem obrigatória")
-        return ["bash", "-c", 'git add -A && git commit -m "$0" && git log --oneline -1', msg], S
-    if preset == "publish":
-        msg = str(p.get("message", "")).strip()
-        if not msg:
-            raise HTTPException(400, "Mensagem obrigatória")
-        return ["bash", str(S / "scripts/publish.sh"), msg], S
     if preset == "test":
         f = str(p.get("file", ""))
         if f not in _tests():
@@ -238,7 +227,7 @@ def list_jobs(user=Depends(auth.current_user)):
 
 @router.post("/run")
 def run(body: dict = Body(...), user=Depends(auth.editor)):
-    """Inicia uma tarefa; as que publicam exigem administrador.
+    """Inicia uma tarefa; as que apagam exigem administrador.
 
     Args:
         body (dict): Dados enviados pelo navegador.
@@ -248,7 +237,7 @@ def run(body: dict = Body(...), user=Depends(auth.editor)):
         dict: Dados da tarefa criada.
     """
     preset = body.get("preset")
-    if preset in ("publish", "git_commit", "externalize", "videos_free") and user["role"] != "admin":
+    if preset in ("externalize", "videos_free") and user["role"] != "admin":
         raise HTTPException(403, "Somente admin")
     if any(j["status"] == "running" and j["preset"] == preset for j in JOBS.values()):
         raise HTTPException(409, "Já existe uma tarefa deste tipo rodando")

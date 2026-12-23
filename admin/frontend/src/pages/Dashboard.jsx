@@ -5,7 +5,6 @@ import {Bars, Box, Spinner, fmtBytes, fmtNum, useAsync} from '../components/ui.j
 
 export default function Dashboard() {
   const {data, loading, error, reload} = useAsync(() => api('/api/dashboard'), []);
-  const git = useAsync(() => api('/api/git/status'), []);
   if (loading && !data) return <Spinner />;
   if (error) return <div className="empty">Erro: {error.message}</div>;
   const d = data;
@@ -39,30 +38,19 @@ export default function Dashboard() {
             <div className="muted small">{fmtNum(st.library_files)} arquivos na images/private/originals/</div>
           </div>
         </Box>
-        <Box title="Git" kind={git.data?.clean ? 'ok' : 'warn'} tools={<Link to="/git">abrir →</Link>}>
-          {git.data ? (
-            <div className="kv">
-              <div>Branch</div><div>{git.data.branch}</div>
-              <div>Estado</div><div>{git.data.clean ? '✅ tudo commitado' : `⚠️ ${git.data.files.length} arquivo(s) alterado(s)`}</div>
-              <div>Último commit</div><div>{git.data.last ? `${git.data.last.hash} · ${git.data.last.subject}` : '—'}</div>
-              <div>Remoto</div><div className="small">{git.data.remote}</div>
-            </div>
-          ) : (
-            <Spinner />
-          )}
-        </Box>
-      </div>
-
-      <div className="grid2">
         <Box title="Atalhos" kind="plain">
           <div className="row">
             <Link className="btn" to="/imagens">🖼️ Imagens</Link>
+            <Link className="btn" to="/videos">🎞️ Vídeos</Link>
+            <Link className="btn ok" to="/backups">☁️ Backups</Link>
             <Link className="btn purple" to="/skills">🧩 Skills</Link>
             <Link className="btn ok" to="/projetos">🎬 Projetos</Link>
             <Link className="btn warn" to="/tarefas">⚙️ Tarefas</Link>
             <Link className="btn ghost" to="/banco">🗄️ Banco</Link>
           </div>
         </Box>
+      </div>
+      <div>
         <Box title="Atividade recente" kind="plain" flush>
           <table className="t"><tbody>
             {d.recent_audit.length === 0 && <tr><td className="muted">Sem atividade ainda.</td></tr>}

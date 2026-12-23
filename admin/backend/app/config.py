@@ -56,7 +56,6 @@ DEFAULTS = {
     "skills_roots": [str(SKILL_ROOT.parent), str(Path.home() / ".claude" / "skills")],
     # onde procurar projetos de vídeo (pastas com animacao/plan.json); varre 2 níveis
     "projects_roots": [str(SKILL_ROOT.parents[2])],
-    "page_size": 60,
     "token_hours": 12,
 }
 

@@ -108,28 +108,6 @@ export const Badge = ({kind = '', children}) => <span className={`badge ${kind}`
 export const Spinner = () => <span className="spin" />;
 export const Empty = ({children = 'Nada por aqui.'}) => <div className="empty">{children}</div>;
 
-export function Pager({page, pages, total, size, onPage, onSize}) {
-  const go = (p) => onPage(Math.max(1, Math.min(pages, p)));
-  return (
-    <div className="pager">
-      <span className="info">
-        {fmtNum(total)} itens · página {page} de {pages || 1}
-      </span>
-      {onSize && (
-        <select value={size} onChange={(e) => onSize(+e.target.value)}>
-          {[30, 60, 120, 240].map((s) => (
-            <option key={s} value={s}>{s} / página</option>
-          ))}
-        </select>
-      )}
-      <button className="btn ghost sm" disabled={page <= 1} onClick={() => go(1)}>«</button>
-      <button className="btn ghost sm" disabled={page <= 1} onClick={() => go(page - 1)}>‹</button>
-      <button className="btn ghost sm" disabled={page >= pages} onClick={() => go(page + 1)}>›</button>
-      <button className="btn ghost sm" disabled={page >= pages} onClick={() => go(pages)}>»</button>
-    </div>
-  );
-}
-
 export function Tabs({tabs, value, onChange}) {
   return (
     <div className="tabs">

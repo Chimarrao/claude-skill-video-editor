@@ -1,10 +1,12 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {api, authUrl, fileUrl, qs, thumbUrl} from '../api.js';
-import {Badge, Box, Empty, Modal, Pager, Spinner, Tabs, copy, fmtBytes, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
-import {useStartJob} from './Jobs.jsx';
+import {Badge, Box, Empty, Modal, Spinner, Tabs, copy, fmtBytes, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
+import {LoadMore, ViewOptions, gridStyle, rowThumb, usePages, useView} from '../components/browse.jsx';
 
 const KIND = {logo: ['Logo', 'blue'], tela: ['Tela', 'purple'], foto: ['Foto', 'teal'], obj: ['Objeto', 'warn']};
+// imagens pedidas de cada vez
+const PAGE_SIZE = 120;
 const QUAL = {ok: 'ok', check: 'warn', low: 'bad'};
 
 export default function Images({user}) {
@@ -22,27 +24,25 @@ export default function Images({user}) {
 function Library({user}) {
   const toast = useToast();
   const confirm = useConfirm();
-  const startJob = useStartJob();
   const [sp, setSp] = useSearchParams();
   const canEdit = user.role !== 'viewer';
-  const f = {q: sp.get('q') || '', kind: sp.get('kind') || '', quality: sp.get('quality') || '', nonfree: sp.get('nonfree') || '', public: sp.get('public') || '', subject: sp.get('subject') || '', license: sp.get('license') || '', missing: sp.get('missing') || '', desc: sp.get('desc') || '', sort: sp.get('sort') || 'name', order: sp.get('order') || 'asc', page: +(sp.get('page') || 1), size: +(sp.get('size') || 60)};
+  const f = {q: sp.get('q') || '', kind: sp.get('kind') || '', quality: sp.get('quality') || '', nonfree: sp.get('nonfree') || '', public: sp.get('public') || '', subject: sp.get('subject') || '', license: sp.get('license') || '', missing: sp.get('missing') || '', desc: sp.get('desc') || '', sort: sp.get('sort') || 'name', order: sp.get('order') || 'asc'};
   const set = (patch) => {
     const n = new URLSearchParams(sp);
     Object.entries(patch).forEach(([k, v]) => (v === '' || v === null || v === undefined ? n.delete(k) : n.set(k, v)));
-    if (!('page' in patch)) n.delete('page');
     setSp(n, {replace: true});
   };
   const [qText, setQText] = useState(f.q);
   const dq = useDebounced(qText);
   useEffect(() => { if (dq !== f.q) set({q: dq}); /* eslint-disable-next-line */ }, [dq]);
-  const [view, setView] = useState(localStorage.getItem('img_view') || 'grid');
+  const [view, setView] = useView('images', {mode: 'grid', size: 150});
   const [sel, setSel] = useState(new Set());
   const [open, setOpen] = useState(null);
   const [modal, setModal] = useState(null); // 'upload' | 'url' | 'bulk-subject' | ...
   const key = JSON.stringify(f);
-  const list = useAsync(() => api('/api/images?' + qs({...f, size: f.size})), [key]);
+  const list = usePages((page) => api('/api/images?' + qs({...f, page, size: PAGE_SIZE})), key);
   const facets = useAsync(() => api('/api/images/facets'), []);
-  const items = list.data?.items || [];
+  const items = list.items;
   const toggle = (n) => setSel((s) => { const x = new Set(s); x.has(n) ? x.delete(n) : x.add(n); return x; });
   const selAll = () => setSel(new Set(items.map((i) => i.name)));
   const bulk = async (action, value, label) => {
@@ -72,13 +72,12 @@ function Library({user}) {
 
   return (
     <>
-      <Box title={`Biblioteca${list.data ? ` · ${fmtNum(list.data.total)} resultado(s)` : ''}`} flush
+      <Box title={`Biblioteca${list.total !== null ? ` · ${fmtNum(list.total)} resultado(s)` : ''}`} flush
         tools={
           <div className="row">
             {canEdit && <button className="btn sm" onClick={() => setModal('upload')}>⬆️ Enviar imagens</button>}
             {canEdit && <button className="btn sm ghost" onClick={() => setModal('url')}>🔗 Baixar por URL</button>}
-            {canEdit && <button className="btn sm purple" onClick={() => startJob('backup_sync')}>☁️ Backblaze</button>}
-            <button className="btn sm ghost" onClick={() => { const v = view === 'grid' ? 'table' : 'grid'; setView(v); localStorage.setItem('img_view', v); }}>{view === 'grid' ? '☰ Tabela' : '▦ Grade'}</button>
+            <ViewOptions view={view} onChange={setView} />
           </div>
         }>
         <div className="row" style={{padding: 14, borderBottom: '1px solid var(--line)'}}>
@@ -92,7 +91,7 @@ function Library({user}) {
           <datalist id="subjects-dl">{(facets.data?.subjects || []).map(([s, n]) => <option key={s} value={s}>{n}</option>)}</datalist>
           <select value={f.license} onChange={(e) => set({license: e.target.value})}><option value="">Licença</option>{(facets.data?.licenses || []).map(([l, n]) => <option key={l} value={l}>{l} ({n})</option>)}</select>
           <label className="check"><input type="checkbox" checked={f.missing === '1'} onChange={(e) => set({missing: e.target.checked ? '1' : ''})} /> Sem arquivo</label>
-          {view === 'grid' && (
+          {view.mode === 'grid' && (
             <select value={`${f.sort}:${f.order}`} onChange={(e) => { const [s, o] = e.target.value.split(':'); set({sort: s, order: o}); }}>
               <option value="name:asc">Nome A→Z</option><option value="name:desc">Nome Z→A</option><option value="bytes:desc">Maiores</option><option value="bytes:asc">Menores</option><option value="width:desc">Mais largas</option><option value="subject:asc">Assunto</option>
             </select>
@@ -103,7 +102,7 @@ function Library({user}) {
         {sel.size > 0 && (
           <div className="row" style={{padding: '9px 14px', background: 'rgba(60,141,188,.12)', borderBottom: '1px solid var(--line)'}}>
             <b>{sel.size} selecionada(s)</b>
-            <button className="btn ghost sm" onClick={selAll}>Selecionar a página</button>
+            <button className="btn ghost sm" onClick={selAll}>Selecionar as carregadas</button>
             <button className="btn ghost sm" onClick={() => setSel(new Set())}>Limpar</button>
             <span className="grow" />
             {canEdit && <>
@@ -121,8 +120,8 @@ function Library({user}) {
           </div>
         )}
 
-        {list.loading && !list.data ? <div className="empty"><Spinner /></div> : items.length === 0 ? <Empty>Nenhuma imagem com esses filtros.</Empty> : view === 'grid' ? (
-          <div className="igrid">
+        {list.error ? <Empty>{list.error.message}</Empty> : list.loading && !items.length ? <div className="empty"><Spinner /></div> : items.length === 0 ? <Empty>Nenhuma imagem com esses filtros.</Empty> : view.mode === 'grid' ? (
+          <div className="igrid" style={gridStyle(view)}>
             {items.map((i) => (
               <div key={i.name} className={`icard ${sel.has(i.name) ? 'sel' : ''}`} onClick={() => setOpen(i.name)}>
                 <input type="checkbox" className="chk" checked={sel.has(i.name)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(i.name)} />
@@ -131,7 +130,7 @@ function Library({user}) {
                   {i.nonfree && <Badge kind="warn">©</Badge>}
                   {i.quality !== 'ok' && <Badge kind={QUAL[i.quality.split(':')[0]] || 'gray'}>{i.quality.split(':')[0]}</Badge>}
                 </div>
-                <div className="pic"><img loading="lazy" src={thumbUrl(i.name, 260)} alt={i.name} onError={(e) => (e.currentTarget.style.opacity = 0.2)} /></div>
+                <div className="pic" style={{height: view.size * 0.8}}><img loading="lazy" src={thumbUrl(i.name, view.size > 200 ? 640 : 320)} alt={i.name} onError={(e) => (e.currentTarget.style.opacity = 0.2)} /></div>
                 <div className="meta"><div className="nm">{i.name}</div><div className="muted">{i.width}×{i.height} · {fmtBytes(i.bytes)}</div><div className="muted small" title={i.description} style={{overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{i.description}</div></div>
               </div>
             ))}
@@ -143,7 +142,7 @@ function Library({user}) {
               {items.map((i) => (
                 <tr key={i.name} className={sel.has(i.name) ? 'sel' : ''} style={{cursor: 'pointer'}} onClick={() => setOpen(i.name)}>
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(i.name)} onChange={() => toggle(i.name)} /></td>
-                  <td><div style={{width: 52, height: 38, background: 'var(--checker)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><img src={thumbUrl(i.name, 100)} style={{maxWidth: '100%', maxHeight: '100%'}} alt="" loading="lazy" /></div></td>
+                  <td><div style={{width: rowThumb(view) * 1.35, height: rowThumb(view), background: 'var(--checker)', display: 'flex', alignItems: 'center', justifyContent: 'center'}}><img src={thumbUrl(i.name, 200)} style={{maxWidth: '100%', maxHeight: '100%'}} alt="" loading="lazy" /></div></td>
                   <td className="mono">{i.name}<div className="muted small" style={{maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit'}} title={i.description}>{i.description}</div></td>
                   <td><Badge kind={KIND[i.kind]?.[1]}>{KIND[i.kind]?.[0] || i.kind}</Badge></td>
                   <td>{i.subject}</td>
@@ -157,7 +156,7 @@ function Library({user}) {
             </tbody>
           </table>
         )}
-        {list.data && <Pager page={list.data.page} pages={list.data.pages} total={list.data.total} size={f.size} onPage={(p) => set({page: p})} onSize={(s) => set({size: s})} />}
+        <LoadMore list={list} />
       </Box>
 
       {open && <ImageDetail name={open} user={user} onClose={() => setOpen(null)} onChanged={() => { list.reload(); facets.reload(); }} onNav={(d) => { const idx = items.findIndex((i) => i.name === open); const nx = items[idx + d]; if (nx) setOpen(nx.name); }} />}

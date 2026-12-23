@@ -67,7 +67,7 @@ export function Settings() {
   if (!v) return <Spinner />;
   const save = async () => {
     try {
-      await api('/api/settings', {method: 'PUT', body: {skills_roots: v.skills_roots.split('\n').map((s) => s.trim()).filter(Boolean), projects_roots: v.projects_roots.split('\n').map((s) => s.trim()).filter(Boolean), page_size: +v.page_size, token_hours: +v.token_hours}});
+      await api('/api/settings', {method: 'PUT', body: {skills_roots: v.skills_roots.split('\n').map((s) => s.trim()).filter(Boolean), projects_roots: v.projects_roots.split('\n').map((s) => s.trim()).filter(Boolean), token_hours: +v.token_hours}});
       toast.ok('Configurações salvas');
       d.reload();
     } catch (e) { toast.err(e); }
@@ -77,7 +77,7 @@ export function Settings() {
       <div className="col" style={{maxWidth: 760}}>
         <label className="f">Pastas onde procurar SKILLS (uma por linha; cada uma contém subpastas com SKILL.md)<textarea rows={3} value={v.skills_roots} onChange={(e) => setV({...v, skills_roots: e.target.value})} className="code" /></label>
         <label className="f">Pastas onde procurar PROJETOS DE VÍDEO (uma por linha; varre 2 níveis atrás de animacao/plan_data.py)<textarea rows={3} value={v.projects_roots} onChange={(e) => setV({...v, projects_roots: e.target.value})} className="code" /></label>
-        <div className="row"><label className="f">Itens por página (biblioteca)<input type="number" value={v.page_size} onChange={(e) => setV({...v, page_size: e.target.value})} /></label><label className="f">Validade do login (horas)<input type="number" value={v.token_hours} onChange={(e) => setV({...v, token_hours: e.target.value})} /></label></div>
+        <div className="row"><label className="f">Validade do login (horas)<input type="number" value={v.token_hours} onChange={(e) => setV({...v, token_hours: e.target.value})} /></label></div>
         <div className="muted small">Estado do painel (usuários, auditoria, miniaturas, backups, logs das tarefas) fica em <code>admin/data/</code>, fora do git.</div>
       </div>
     </Box>

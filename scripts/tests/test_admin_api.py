@@ -159,6 +159,9 @@ try:
     job = call(f"/api/jobs/{r['id']}", token=T)[1]
     t("J9 sem backup, o vídeo fica no Mac", job["job"]["status"] == "error" and "não foi apagado" in job["text"] and (skill / "videos/stock/servidores/data_center.mp4").exists(), job["text"])
     t("J10 totais por situação", call("/api/videos", token=T)[1]["totals"]["local"]["count"] == 1)
+    s, r = call("/api/backups", token=T)
+    t("L1 backups: situação dos dois serviços", s == 200 and r["backblaze"]["last"] is None and r["telegram"]["totals"]["local"]["count"] == 1, str(r))
+    t("L2 o painel não mexe mais no git", call("/api/git/status", token=T)[0] == 404 and not {"git_commit", "publish"} & set(presets))
     t("K1 rota desconhecida é 404, e não a página", call("/api/nada", token=T)[0] == 404)
     t("H1 auditoria registra as ações", any(x["action"] == "imagem.excluir" for x in call("/api/audit?n=100", token=T)[1]))
 finally:

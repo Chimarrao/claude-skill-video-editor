@@ -16,6 +16,7 @@ Precisa de B2_KEY_ID e B2_APPLICATION_KEY no .env. Para rodar sozinho todo dia: 
 
 import argparse
 import hashlib
+import json
 import sqlite3
 import sys
 import tempfile
@@ -40,6 +41,8 @@ VIDEO_FOLDER = "videos/stock"
 CATALOG = "database/image_catalog.json"
 # Banco privado
 DATABASE = "database/assets.db"
+# Resultado da última execução; não vai para o git nem para o backup
+STATUS = "database/backup_status.json"
 # Arquivos que o sistema cria sozinho
 IGNORED_NAMES = (".DS_Store", "Thumbs.db")
 # Pastas que não entram
@@ -253,6 +256,22 @@ def parse_options(arguments):
     return parser.parse_args(arguments)
 
 
+def save_status(plan, limit, sent=0, failures=()):
+    """Anota o resultado da última execução, para o painel mostrar.
+
+    Args:
+        plan (Plan): O plano.
+        limit (int): Limite em bytes.
+        sent (int): Quantos arquivos subiram.
+        failures (Iterable[str]): O que falhou.
+    """
+    status = {
+        "when": time.time(), "total": plan.total, "limit": limit, "pending": len(plan.uploads) - sent, "to_delete": len(plan.removed),
+        "left_out": len(plan.left_out), "failures": list(failures)[:10],
+    }
+    (ROOT / STATUS).write_text(json.dumps(status, ensure_ascii=False), encoding="utf8")
+
+
 def main(arguments=None):
     """Faz o backup.
 
@@ -279,8 +298,11 @@ def main(arguments=None):
             print(f"!! {len(plan.removed)} arquivos sumiram daqui: nada foi apagado do backup. Se foi de propósito, use --allow-mass-delete")
             plan.removed = []
         if options.dry_run:
+            save_status(plan, limit)
             return 0
         sent, failures = run_plan(client, plan, deadline)
+        plan.removed = []
+        save_status(plan, limit, sent, failures)
     missing = len(plan.uploads) - sent
     print(f"enviados {sent}; faltam {missing}")
     for failure in failures[:10]:
