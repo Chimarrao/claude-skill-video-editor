@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# mata o que sobrou de render/vite/chrome headless (os padrões ficam neste arquivo, não na linha de comando que o chama)
-pkill -9 -f "render_slice[s]"
-pkill -9 -f "render_on[e]"
-pkill -9 -f "render_db[g]"
-pkill -9 -f "Google Chrom[e].*headless"
-pkill -9 -f "ffmpeg-installe[r]"
-pkill -f "bin/vi[t]e"
-pkill -f "npm star[t]"
+# Encerra o que sobrou de um render: scripts de render, servidor vite e Chrome sem janela.
+#
+# Uso: kill_render.sh
+# Os colchetes nos padrões impedem que o pkill encontre a si mesmo.
+set -u
+
+for pattern in "render_slice[s]" "render_on[e]" "render_db[g]" "[Cc]hrom.*--headles[s]" "ffmpeg-installe[r]"; do
+  pkill -9 -f "$pattern"
+done
+# O vite termina bem com o sinal normal
+for pattern in "bin/vi[t]e" "npm star[t]"; do
+  pkill -f "$pattern"
+done
 sleep 3
-echo "restantes: $(pgrep -f 'render_on[e]|render_slice[s]|bin/vi[t]e' | wc -l)"
+echo "restantes: $(pgrep -f 'render_on[e]|render_slice[s]|bin/vi[t]e' | wc -l | tr -d ' ')"

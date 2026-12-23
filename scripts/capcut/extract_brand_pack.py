@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Extrai o PACOTE DE MARCA (música, avatar, propaganda, vinheta final) de projetos do CapCut já editados à mão.
+"""Extrai o pacote de marca (música, avatar, propaganda e vinheta final) de projetos do CapCut editados à mão.
+
 Uso:
-  python extract_brand_pack.py --ref "<pasta do draft com avatar+propaganda+música>" [--ref-ending "<draft com a vinheta final>"]
-         [--avatar "predefinições6"] [--promo "predefinições4"] [--music "predefinições2"] [--ending "predefinições3"]
-         [--output private/brand_pack]
-Os nomes são os que o CapCut deu às predefinições (substring do nome do material). O pacote é privado (pasta ignorada pelo git).
+  extract_brand_pack.py --ref "<rascunho com avatar, propaganda e música>" [--ref-ending "<rascunho com a vinheta>"]
+      [--avatar NOME] [--promo NOME] [--music NOME] [--ending NOME] [--output private/brand_pack]
+
+NOME é um pedaço do nome que o CapCut deu à predefinição. O pacote é privado: a pasta fica fora do git.
 """
 
 import argparse
@@ -14,21 +15,28 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import brand  # noqa: E402
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--ref", required=True)
-ap.add_argument("--ref-ending", default=None)
-# Nomes das predefinições vêm de brand.DEFAULT_NAMES (chaves em pt, formato do pacote); flags CLI em inglês com apelido pt oculto.
-_flag_aliases = {"promo": ("--promo", "--promo"), "music": ("--music", "--music"), "final": ("--ending", "--final")}
-for role, default in brand.DEFAULT_NAMES.items():
-    if role in _flag_aliases:
-        ap.add_argument(_flag_aliases[role][0], _flag_aliases[role][1], default=default)
-    else:
-        ap.add_argument(f"--{role}", default=default)
-ap.add_argument("--output", default=str(brand.DEFAULT_PACK))
-a = ap.parse_args()
-brand.extract(
-    a.ref,
-    a.ref_ending,
-    dict(avatar=a.avatar, promo=a.promo, music=a.music, final=a.ending),
-    a.output,
-)
+# Papel no pacote -> opção da linha de comando, quando o nome difere
+FLAG_NAMES = {"final": "ending"}
+
+
+def build_parser():
+    """Opções da linha de comando; os nomes padrão vêm de brand.DEFAULT_NAMES."""
+    parser = argparse.ArgumentParser(description="Extrai o pacote de marca de um rascunho do CapCut")
+    parser.add_argument("--ref", required=True)
+    parser.add_argument("--ref-ending", default=None)
+    for role, default in brand.DEFAULT_NAMES.items():
+        flags = {f"--{FLAG_NAMES.get(role, role)}", f"--{role}"}
+        parser.add_argument(*sorted(flags), dest=role, default=default)
+    parser.add_argument("--output", default=str(brand.DEFAULT_PACK))
+    return parser
+
+
+def main(arguments=None):
+    """Lê as opções e extrai o pacote."""
+    options = build_parser().parse_args(arguments)
+    names = {role: getattr(options, role) for role in brand.DEFAULT_NAMES}
+    brand.extract(options.ref, options.ref_ending, names, options.output)
+
+
+if __name__ == "__main__":
+    main()

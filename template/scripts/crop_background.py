@@ -1,36 +1,49 @@
-"""Remove fundo liso conectado às bordas (flood-fill). Uso: python crop_background.py entrada.png saida.png [tolerancia=14]"""
+#!/usr/bin/env python3
+"""Remove o fundo liso ligado às bordas; áreas da mesma cor dentro do desenho ficam.
 
-import sys, numpy as np
+Uso: crop_background.py entrada.png saida.png [tolerancia=14]
+"""
+
+import sys
+
+import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 
-src, dst = sys.argv[1], sys.argv[2]
-tol = float(sys.argv[3]) if len(sys.argv) > 3 else 14
-im = Image.open(src).convert("RGB")
-a = np.asarray(im).astype(float)
-bg = np.median(
-    np.concatenate(
-        [
-            a[:6, :6].reshape(-1, 3),
-            a[:6, -6:].reshape(-1, 3),
-            a[-6:, :6].reshape(-1, 3),
-            a[-6:, -6:].reshape(-1, 3),
-        ]
-    ),
-    axis=0,
-)
-background = ~(np.sqrt(((a - bg) ** 2).sum(2)) > tol)
-lab, n = ndimage.label(background)
-border = set(lab[0, :]) | set(lab[-1, :]) | set(lab[:, 0]) | set(lab[:, -1])
-border.discard(0)
-alpha = (~np.isin(lab, list(border))).astype(float)
-m = (
-    Image.fromarray((alpha * 255).astype("uint8"))
-    .filter(ImageFilter.MinFilter(3))
-    .filter(ImageFilter.GaussianBlur(0.8))
-)
-out = im.convert("RGBA")
-out.putalpha(m)
-out = out.crop(out.getbbox())
-out.save(dst)
-print(out.size)
+# Lado dos cantos usados para descobrir a cor do fundo
+CORNER = 6
+# Distância de cor que ainda conta como fundo
+DEFAULT_TOLERANCE = 14
+
+
+def background_mask(pixels, tolerance):
+    """Matriz com True no fundo: pixels da cor dos cantos que tocam alguma borda."""
+    corners = (pixels[:CORNER, :CORNER], pixels[:CORNER, -CORNER:], pixels[-CORNER:, :CORNER], pixels[-CORNER:, -CORNER:])
+    color = np.median(np.concatenate([corner.reshape(-1, 3) for corner in corners]), axis=0)
+    similar = np.sqrt(((pixels - color) ** 2).sum(2)) <= tolerance
+    regions, _ = ndimage.label(similar)
+    touching = set(regions[0, :]) | set(regions[-1, :]) | set(regions[:, 0]) | set(regions[:, -1])
+    # A região 0 é o que NÃO parece fundo
+    touching.discard(0)
+    return np.isin(regions, list(touching))
+
+
+def crop_background(image, tolerance=DEFAULT_TOLERANCE):
+    """Devolve a imagem RGBA sem o fundo das bordas, recortada no conteúdo."""
+    image = image.convert("RGB")
+    solid = ~background_mask(np.asarray(image).astype(float), tolerance)
+    mask = Image.fromarray((solid * 255).astype("uint8")).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    output = image.convert("RGBA")
+    output.putalpha(mask)
+    return output.crop(output.getbbox())
+
+
+def main(arguments):
+    """Processa um arquivo."""
+    output = crop_background(Image.open(arguments[0]), float(arguments[2]) if len(arguments) > 2 else DEFAULT_TOLERANCE)
+    output.save(arguments[1])
+    print(output.size)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

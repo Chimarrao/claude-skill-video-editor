@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
-# Abre o banco de assets (SQLite; imagens como arquivos em images/private/bank/). Ex.: dentro do sqlite3:
-#   SELECT name, category, width, height FROM assets WHERE name LIKE 'logo_%';
-# Fora: ./open_assets.sh sync [pasta...] | list [filtro] | export 'logo_win%' [pasta]
-cd "$(dirname "$0")" || exit 1
-PY="python3"
-for c in "${ANIMATION_PY:-}" "./venv/bin/python" "$OLDPWD/venv/bin/python"; do
-  [ -x "$c" ] && PY="$c" && break
+# Abre ou atualiza o banco de assets (SQLite; as imagens ficam em images/private/bank/).
+#
+# Uso: open_assets.sh                              abre o sqlite3 (ex.: SELECT name, width FROM assets LIMIT 5;)
+#      open_assets.sh sync [pasta...]              grava imagens novas
+#      open_assets.sh list [filtro]                lista
+#      open_assets.sh export 'logo_win%' [pasta]   copia para uma pasta
+set -euo pipefail
+skill="$(cd "$(dirname "$0")" && pwd)"
+
+# Python: o indicado em ANIMATION_PY, o do projeto atual, ou o do sistema
+python=python3
+for candidate in "${ANIMATION_PY:-}" "$skill/venv/bin/python" "$PWD/venv/bin/python"; do
+  if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+    python="$candidate"
+    break
+  fi
 done
 if [ $# -eq 0 ]; then set -- open; fi
-cd "$OLDPWD" 2>/dev/null || true
-exec "$PY" "$(dirname "$0")/scripts/assets_db.py" "$@"
+exec "$python" "$skill/scripts/assets_db.py" "$@"

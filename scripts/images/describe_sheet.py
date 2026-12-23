@@ -1,49 +1,62 @@
 #!/usr/bin/env python3
-"""Gera folhas de contato NUMERADAS para a descrição visual: cada célula mostra só o número; o mapa número→nome sai em JSON.
-Uso: python describe_sheet.py --kind foto --start 0 --n 48 [--only-auto] → /tmp/desc_sheet.png + /tmp/desc_sheet.json ({"1": "nome", ...}) e imprime nome+descrição automática de cada número.
-Depois escreva {"nome": "descrição"} e aplique com describe_apply.py."""
+"""Folha de contato numerada para escrever descrições visuais. A folha mostra só números; o mapa número -> nome sai em JSON.
 
-import argparse, json, os
-from PIL import Image, ImageDraw, ImageFont
+Uso: describe_sheet.py [--kind foto] [--start 0] [--n 48] [--all] [--out /tmp/desc_sheet]
+Depois escreva {"número": "descrição"} e aplique: describe_apply.py lote.json --map /tmp/desc_sheet.json
+"""
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ap = argparse.ArgumentParser()
-ap.add_argument("--kind", default="")
-ap.add_argument("--start", type=int, default=0)
-ap.add_argument("--n", type=int, default=48)
-ap.add_argument("--cols", type=int, default=8)
-ap.add_argument("--cell", type=int, default=240)
-ap.add_argument("--all", action="store_true", help="inclui as já revisadas (visual/manual)")
-ap.add_argument("--out", default="/tmp/desc_sheet")
-a = ap.parse_args()
-cat = json.load(open(os.path.join(ROOT, "database", "image_catalog.json"), encoding="utf8"))["images"]
-names = sorted(n for n, e in cat.items() if (not a.kind or e["kind"] == a.kind) and (a.all or e.get("description_by") == "auto"))
-names = names[a.start : a.start + a.n]
-C, rows = a.cell, (len(names) + a.cols - 1) // a.cols
-sheet = Image.new("RGB", (a.cols * C, rows * C), (60, 60, 60))
-d = ImageDraw.Draw(sheet)
-try:
-    font = ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", 26)
-except Exception:
-    font = ImageFont.load_default()
-m = {}
-for i, n in enumerate(names):
-    m[str(i + 1)] = n
-    x, y = (i % a.cols) * C, (i // a.cols) * C
-    d.rectangle([x, y, x + C - 3, y + C - 3], fill=(200, 200, 200) if cat[n]["kind"] == "logo" else (90, 90, 90))
+import argparse
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.media import grid_sheet, on_background  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+# Fundo das logos (claro) e das demais imagens
+LOGO_BACKGROUND, PHOTO_BACKGROUND = (200, 200, 200), (90, 90, 90)
+
+
+def pick_names(images, kind, include_reviewed, start, count):
+    """Nomes, em ordem alfabética, das imagens que faltam descrever."""
+    names = sorted(name for name, entry in images.items() if (not kind or entry["kind"] == kind) and (include_reviewed or entry.get("description_by") == "auto"))
+    return names[start : start + count]
+
+
+def thumbnail(entry, size):
+    """Miniatura quadrada da imagem; None se o arquivo não abrir."""
+    background = LOGO_BACKGROUND if entry["kind"] == "logo" else PHOTO_BACKGROUND
     try:
-        f = os.path.join(ROOT, "images", "private", "originals", cat[n]["file"])
-        im = Image.open(f)
-        im.draft("RGB", (C * 2, C * 2))
-        im = im.convert("RGBA")
-        im.thumbnail((C - 10, C - 10))
-        sheet.paste(im, (x + (C - im.width) // 2, y + (C - im.height) // 2), im)
-    except Exception:
-        d.text((x + 10, y + C // 2), "ERRO", fill=(255, 0, 0), font=font)
-    d.rectangle([x, y, x + 46, y + 32], fill=(0, 0, 0))
-    d.text((x + 5, y + 2), str(i + 1), fill=(255, 255, 0), font=font)
-sheet.save(a.out + ".png")
-json.dump(m, open(a.out + ".json", "w"), ensure_ascii=False)
-for k, n in m.items():
-    print(k, n, "|", cat[n].get("description", "")[:110])
-print(f"{len(m)} imagens → {a.out}.png")
+        return on_background(Image.open(ROOT / "images" / "private" / "originals" / entry["file"]), size, background)
+    except OSError:
+        return None
+
+
+def main(arguments=None):
+    """Gera a folha, o mapa e lista a descrição atual de cada número."""
+    parser = argparse.ArgumentParser(description="Folha numerada para descrição visual")
+    parser.add_argument("--kind", default="")
+    parser.add_argument("--start", type=int, default=0)
+    parser.add_argument("--n", type=int, default=48)
+    parser.add_argument("--cols", type=int, default=8)
+    parser.add_argument("--cell", type=int, default=240)
+    parser.add_argument("--all", action="store_true", help="inclui as já revisadas")
+    parser.add_argument("--out", default=str(Path(tempfile.gettempdir()) / "desc_sheet"))
+    options = parser.parse_args(arguments)
+    images = json.loads((ROOT / "database" / "image_catalog.json").read_text(encoding="utf8"))["images"]
+    names = pick_names(images, options.kind, options.all, options.start, options.n)
+    cells = [(thumbnail(images[name], options.cell), f"{number}") for number, name in enumerate(names, start=1)]
+    grid_sheet(cells, options.cols, options.cell, options.cell).save(f"{options.out}.png")
+    number_map = {str(number): name for number, name in enumerate(names, start=1)}
+    Path(f"{options.out}.json").write_text(json.dumps(number_map, ensure_ascii=False), encoding="utf8")
+    for number, name in number_map.items():
+        print(number, name, "|", images[name].get("description", "")[:110])
+    print(f"{len(names)} imagens → {options.out}.png")
+
+
+if __name__ == "__main__":
+    main()

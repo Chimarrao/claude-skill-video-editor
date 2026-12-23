@@ -1,23 +1,43 @@
-"""Publica na biblioteca da skill (images/private/originals/) as imagens deste projeto que ainda não existem lá (logo_*, foto_*, tela_*, etc.)
-para reaproveitar em outros projetos. Uso: python scripts/publish_assets.py"""
+#!/usr/bin/env python3
+"""Copia para o banco privado da skill as imagens deste projeto que ainda não existem lá, para outros projetos usarem.
 
-import os, shutil, glob
+Uso, em animacao/: publish_assets.py
+"""
 
-d = os.path.abspath(".")
-lib = None
-while d != "/":
-    c = os.path.join(d, ".claude", "skills", "animacao-narracao", "images", "private", "originals")
-    if os.path.isdir(c):
-        lib = c
-        break
-    d = os.path.dirname(d)
-assert lib, "biblioteca de assets não encontrada"
-n = 0
-for f in glob.glob("src/images/*"):
-    b = os.path.basename(f)
-    if b.startswith(("ic-", "placeholder")) or b.endswith("-mono.svg"):
-        continue  # gerados automaticamente
-    if not os.path.exists(os.path.join(lib, b)):
-        shutil.copy(f, os.path.join(lib, b))
-        n += 1
-print(f"{n} imagem(ns) nova(s) publicadas em {lib}")
+import shutil
+import sys
+from pathlib import Path
+
+# Onde o banco fica, a partir da pasta que contém .claude
+LIBRARY = Path(".claude/skills/animacao-narracao/images/private/originals")
+
+
+def find_library(start):
+    """Sobe as pastas a partir de `start` até achar o banco; None se não existir."""
+    start = Path(start).resolve()
+    return next((folder / LIBRARY for folder in (start, *start.parents) if (folder / LIBRARY).is_dir()), None)
+
+
+def is_generated(name):
+    """Imagens que os scripts recriam sozinhos não vão para o banco."""
+    return name.startswith(("ic-", "placeholder")) or name.endswith("-mono.svg")
+
+
+def publish(images_dir, library):
+    """Copia as imagens novas. Devolve quantas foram."""
+    new_files = [path for path in sorted(Path(images_dir).glob("*")) if path.is_file() and not is_generated(path.name) and not (library / path.name).exists()]
+    for path in new_files:
+        shutil.copy(path, library / path.name)
+    return len(new_files)
+
+
+def main():
+    """Publica as imagens de src/images."""
+    library = find_library(Path.cwd())
+    if library is None:
+        sys.exit("biblioteca de assets não encontrada")
+    print(f"{publish('src/images', library)} imagem(ns) nova(s) publicadas em {library}")
+
+
+if __name__ == "__main__":
+    main()

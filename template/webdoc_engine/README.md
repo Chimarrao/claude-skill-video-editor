@@ -94,10 +94,10 @@ Fluxo: anchors → blocks.py (PLAN) → build.py → engine/check.mjs → run_wi
 - Ajuste pontual (21/12/2026): entregar SEMPRE como `ajusteN.mp4` na pasta do vídeo (1920x1080, composto sobre o fundo A-roll, com o `rwin_one.mjs` + ffmpeg overlay), N sequencial. Linha de ícones (`seqRow`) com 5 itens: espaçamento ≤260 e rótulos curtos, senão estoura a tela/sobrepõe (gate SOBREPOSIÇÕES pega o rótulo; o estouro lateral conferir olhando um frame).
 
 ## Pré-edição sem áudio (aprendizado 21/12)
-1. Baixar B-roll 1080p (`scripts/broll/baixar_1080.sh`), nunca <1080.
+1. Baixar B-roll 1080p (`scripts/broll/download_1080.sh`), nunca <1080.
 2. Escrever `anchors.txt` e validar com `python3 anchors_texto.py "<narração>.txt"` (frases na ordem; nada FALTA).
 3. `projeto.json` define nome/slug/promo ("vps"|"anuncio"|null) e `promo_apos` (frase falada antes da propaganda); os scripts leem tudo via `promo.py` — sem caminhos fixos de projeto.
-4. Logos novas: PNG oficial em `assets/logos_oficiais`, conferidas com `folha_logos.py` (fundo claro e escuro) e registradas no DB com sufixo `_oficial`; copiar para `engine/assets/logos` do projeto.
+4. Logos novas: PNG oficial em `assets/logos_oficiais`, conferidas com `logo_sheet.py` (fundo claro e escuro) e registradas no DB com sufixo `_oficial`; copiar para `engine/assets/logos` do projeto.
 5. Escrever `scene_body.js` por âncora (rodapé obrigatório) e `blocks.py` com HINTS (chutes) para refinar quando houver áudio.
 6. Todo ajuste pontual vira gate/regra na skill e commit.
 

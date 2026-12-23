@@ -1,8 +1,18 @@
 #!/usr/bin/env bash
-# Sobe o painel na porta 9123 (login padrão: admin / admin). Se o front não estiver compilado, compila antes.
+# Sobe o painel na porta 9123 (login inicial: admin / admin). Compila o front se ele ainda não foi compilado.
+#
+# Uso: run.sh            ADMIN_PORT=9200 run.sh  para outra porta
+set -euo pipefail
 cd "$(dirname "$0")"
-[ -d backend/venv ] || { echo "Rode antes: bash setup.sh"; exit 1; }
-[ -f frontend/dist/index.html ] || (cd frontend && npm run build)
+
+if [ ! -d backend/venv ]; then
+  echo "Rode antes: bash setup.sh" >&2
+  exit 1
+fi
+if [ ! -f frontend/dist/index.html ]; then
+  (cd frontend && npm run build)
+fi
 export ADMIN_PORT="${ADMIN_PORT:-9123}"
-echo "Painel em http://127.0.0.1:$ADMIN_PORT  (admin / admin)"
-cd backend && exec venv/bin/python -m app.main
+echo "Painel em http://127.0.0.1:$ADMIN_PORT"
+cd backend
+exec venv/bin/python -m app.main

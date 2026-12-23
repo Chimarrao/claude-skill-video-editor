@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Gate de resolução: todo B-roll usado no vídeo tem que ter exatamente 1080p.
 
-- abaixo de 1080p reprova, e nunca se amplia: baixar de novo com baixar_1080.sh ou trocar a fonte;
-- acima (1440p, 4K) reprova até converter com converter_para_1080.sh;
+- abaixo de 1080p reprova, e nunca se amplia: baixar de novo com download_1080.sh ou trocar a fonte;
+- acima (1440p, 4K) reprova até converter com convert_to_1080.sh;
 - exceção (só existe em 720p) é declarada em blocks.LOWRES_OK = {letra ou ID: motivo} e aparece no relatório.
 """
 
@@ -17,10 +17,10 @@ def classify_height(height, reason=None):
     if height == REQUIRED_HEIGHT:
         return "ok", ""
     if height > REQUIRED_HEIGHT:
-        return "bad", f"{height}p: converter com converter_para_1080.sh"
+        return "bad", f"{height}p: converter com convert_to_1080.sh"
     if reason:
         return "exception", f"{height}p aceito: {reason}"
-    return "bad", f"{height}p: baixar em 1080p (baixar_1080.sh) ou trocar a fonte; nunca ampliar"
+    return "bad", f"{height}p: baixar em 1080p (download_1080.sh) ou trocar a fonte; nunca ampliar"
 
 
 def check(sources, used, exceptions, height_of):

@@ -1,31 +1,60 @@
 #!/usr/bin/env bash
-# QUALITY GATES em sequência (rodar em animacao/). Para no primeiro bloco que falhar e diz qual foi.
-#   run_gates.sh            → gates antes do render: plano (STRICT), tsc, testes de regras, filtro de clipes, gate_plan
-#   ALLOW_EMPTY=id1,id2 run_gates.sh → ids de Empty(...) declarados de propósito (ex.: vinheta do usuário) que o P6 aceita
-#   run_gates.sh --frames   → também o gate de frames reais (precisa de output/project.mov e capcut_spec.json)
-# Regra da skill: nada vai para o render/CapCut com gate vermelho; gate vermelho depois do render = corrigir e re-renderizar (ou recomeçar).
-SK="$(cd "$(dirname "$0")/../.." && pwd)"
-PY=venv/bin/python; [ -x "$PY" ] || PY=python3
-PYA=venv_align/bin/python; [ -x "$PYA" ] || PYA=$PY
-FALHAS=()
-passo() { local nome="$1"; shift; echo; echo "=== $nome"; if "$@"; then echo "    ✅ $nome"; else echo "    ❌ $nome"; FALHAS+=("$nome"); fi; }
-# o editor (render.mjs) reescreve src/scenes/scene1.meta quando o render termina: com ele aberto, plan.py e testes leem um meta incompleto (R5 falso)
-if pgrep -f "render.mjs" > /dev/null; then echo "render.mjs ainda aberto: feche-o (touch /tmp/pp/render.stop) e espere sair antes de rodar os gates"; exit 2; fi
-passo "plan.py (STRICT)" env STRICT=1 $PY plan.py
-passo "tsc" npx tsc --noEmit
-passo "motor: geometria/ritmo/alinhamento" $PY "$SK/scripts/tests/test_engine_geometry.py"
-passo "gate 2: regras de frame (testes sintéticos)" $PY "$SK/scripts/tests/test_frame_rules.py"
-passo "gate 1: testes do próprio gate (P8)" $PY "$SK/scripts/tests/test_gate_plan.py"
-passo "regras da lista com B-roll" $PY "$SK/scripts/tests/test_list_broll_rules.py"
-passo "clipes sem pessoas" $PY "$SK/scripts/tests/test_clips_without_people.py"
-passo "clipes: filtro CLIP+OCR" env TOKENIZERS_PARALLELISM=false $PYA "$SK/scripts/broll/classify_frames.py" --clips
-passo "folhas dos clipes (OLHAR!)" $PY "$SK/scripts/quality/clip_sheets.py"
-passo "gate 1: plano (ritmo, setas, imagens, janelas vazias)" $PY "$SK/scripts/quality/gate_plan.py" --allow-empty "${ALLOW_EMPTY:-}"
-if [ "$1" = "--frames" ]; then
-  passo "montagem do CapCut: marca" $PY "$SK/scripts/tests/test_capcut_brand.py"
-  passo "montagem do CapCut: overlay recortado" $PY "$SK/scripts/tests/test_capcut_overlay.py"
-  passo "gate 2: frames reais" $PY "$SK/scripts/quality/gate_frames.py"
+# Roda todos os gates de qualidade de um projeto e diz quais falharam. Rode em animacao/.
+#
+# Uso: run_gates.sh             gates de antes do render
+#      run_gates.sh --frames    também confere os quadros reais (precisa de output/project.mov e capcut_spec.json)
+# ALLOW_EMPTY=id1,id2  cenas vazias de propósito, que o gate do plano deve aceitar
+# Nada vai para o render nem para o CapCut com gate vermelho.
+set -uo pipefail
+
+skill="$(cd "$(dirname "$0")/../.." && pwd)"
+tests="$skill/scripts/tests"
+quality="$skill/scripts/quality"
+python=venv/bin/python
+if [ ! -x "$python" ]; then python=python3; fi
+# O filtro de clipes precisa do ambiente com o CLIP
+python_clip=venv_align/bin/python
+if [ ! -x "$python_clip" ]; then python_clip="$python"; fi
+
+failures=()
+# Roda uma etapa e anota se falhou: nome, comando
+step() {
+  local name="$1"
+  shift
+  printf "\n=== %s\n" "$name"
+  if "$@"; then
+    echo "    ✅ $name"
+  else
+    echo "    ❌ $name"
+    failures+=("$name")
+  fi
+}
+
+# O editor reescreve scene1.meta quando o render termina: com ele aberto, os testes leem um arquivo incompleto
+if pgrep -f "render.mjs" >/dev/null; then
+  echo "render.mjs ainda aberto: espere ele terminar antes de rodar os gates" >&2
+  exit 2
 fi
+
+step "plan.py (STRICT)" env STRICT=1 "$python" plan.py
+step "tsc" npx tsc --noEmit
+step "motor: geometria, ritmo e alinhamento" "$python" "$tests/test_engine_geometry.py"
+step "gate 2: regras de quadro" "$python" "$tests/test_frame_rules.py"
+step "gate 1: testes do próprio gate" "$python" "$tests/test_gate_plan.py"
+step "regras da lista com B-roll" "$python" "$tests/test_list_broll_rules.py"
+step "clipes sem pessoas" "$python" "$tests/test_clips_without_people.py"
+step "clipes: filtro CLIP+OCR" env TOKENIZERS_PARALLELISM=false "$python_clip" "$skill/scripts/broll/classify_frames.py" --clips
+step "folhas dos clipes (OLHAR!)" "$python" "$quality/clip_sheets.py"
+step "gate 1: plano" "$python" "$quality/gate_plan.py" --allow-empty "${ALLOW_EMPTY:-}"
+if [ "${1:-}" = "--frames" ]; then
+  step "montagem do CapCut: marca" "$python" "$tests/test_capcut_brand.py"
+  step "montagem do CapCut: overlay recortado" "$python" "$tests/test_capcut_overlay.py"
+  step "gate 2: quadros reais" "$python" "$quality/gate_frames.py"
+fi
+
 echo
-if [ ${#FALHAS[@]} -gt 0 ]; then echo "GATES VERMELHOS: ${FALHAS[*]}"; exit 1; fi
+if [ "${#failures[@]}" -gt 0 ]; then
+  echo "GATES VERMELHOS: ${failures[*]}"
+  exit 1
+fi
 echo "TODOS OS GATES VERDES"

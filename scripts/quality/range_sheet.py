@@ -1,28 +1,47 @@
 #!/usr/bin/env python3
-"""Folha de contato de trechos de um vídeo-fonte para ESCOLHER/CONFERIR cortes de B-roll (1 quadro por passo, com o tempo da fonte).
-Uso: range_sheet.py <video> <saida.png> <a:b> [<a:b> ...] [--step 1.0] [--cols 6]
-Olhe a folha antes de fixar um trecho em broll_spec.py: título/logo do autor, legenda queimada, transição (quadro preto, "estilhaço"), rosto, tela parada."""
-import argparse, os, subprocess, tempfile
-from PIL import Image, ImageDraw
+"""Folha de contato de trechos de um vídeo-fonte, para escolher ou conferir cortes de B-roll (com o tempo da fonte).
 
-ap = argparse.ArgumentParser()
-ap.add_argument("video"); ap.add_argument("out"); ap.add_argument("ranges", nargs="+")
-ap.add_argument("--step", type=float, default=1.0); ap.add_argument("--cols", type=int, default=6)
-a = ap.parse_args()
-ts = []
-for r in a.ranges:
-    x, y = [float(v) for v in r.split(":")]
-    t = x
-    while t < y - 1e-6:
-        ts.append(round(t, 2)); t += a.step
-W, H = 320, 180
-rows = (len(ts) + a.cols - 1) // a.cols
-img = Image.new("RGB", (a.cols * W, rows * (H + 18)), (20, 20, 20)); d = ImageDraw.Draw(img)
-for k, t in enumerate(ts):
-    fp = tempfile.mktemp(suffix=".png")
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(t), "-i", a.video, "-frames:v", "1", "-vf", f"scale={W}:{H}", fp])
-    if os.path.exists(fp):
-        img.paste(Image.open(fp), ((k % a.cols) * W, (k // a.cols) * (H + 18))); os.remove(fp)
-    d.text(((k % a.cols) * W + 4, (k // a.cols) * (H + 18) + H + 3), f"{t:g}s", fill=(255, 255, 0))
-img.save(a.out)
-print(len(ts), "quadros ->", a.out)
+Uso: range_sheet.py <video> <saida.png> <a:b> [<a:b> ...] [--step 1.0] [--cols 6]
+Olhe a folha antes de fixar um trecho: logo do autor, legenda queimada, transição, rosto, tela parada.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.media import grab_frame, grid_sheet  # noqa: E402
+
+# Tamanho de cada quadro na folha
+WIDTH, HEIGHT = 320, 180
+
+
+def sample_times(ranges, step):
+    """Instantes a amostrar nos trechos "início:fim" dados."""
+    times = []
+    for text in ranges:
+        start, end = (float(value) for value in text.split(":"))
+        count = 0
+        while start + count * step < end - 1e-6:
+            times.append(round(start + count * step, 2))
+            count += 1
+    return times
+
+
+def main(arguments=None):
+    """Monta e grava a folha."""
+    parser = argparse.ArgumentParser(description="Folha de contato de trechos de um vídeo")
+    parser.add_argument("video")
+    parser.add_argument("output")
+    parser.add_argument("ranges", nargs="+", metavar="inicio:fim")
+    parser.add_argument("--step", type=float, default=1.0)
+    parser.add_argument("--cols", type=int, default=6)
+    options = parser.parse_args(arguments)
+    times = sample_times(options.ranges, options.step)
+    cells = [(grab_frame(options.video, time, WIDTH, HEIGHT), f"{time:g}s") for time in times]
+    grid_sheet(cells, options.cols, WIDTH, HEIGHT).save(options.output)
+    print(len(times), "quadros ->", options.output)
+
+
+if __name__ == "__main__":
+    main()

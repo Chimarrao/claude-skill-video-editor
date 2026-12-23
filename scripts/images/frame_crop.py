@@ -1,37 +1,69 @@
 #!/usr/bin/env python3
-"""Extrai UM quadro de um vídeo (B-roll do usuário) e recorta uma região → imagem da biblioteca (para jogos/telas que não existem em fontes públicas).
-Uso: python frame_crop.py <video> <segundos> <nome_sem_ext> [--crop x0,y0,x1,y1 (frações 0–1)] [--kind obj|tela|foto] [--slug assunto]
-Ex.: frame_crop.py ../assets/rx580.mp4 150 obj_game_alan_wake_2 --crop 0.19,0.0,0.5,0.82 --kind obj --slug game_alan_wake_2   (quadro do lado Windows sem o HUD de FPS)
-Grava images/private/originals/<nome>.jpg e o catálogo (nonfree: frame de vídeo de terceiros, só ilustração)."""
+"""Tira um quadro de um vídeo, recorta uma região e guarda no banco privado (para telas sem imagem em fonte pública).
 
-import argparse, hashlib, json, os, subprocess, tempfile
+Uso: frame_crop.py <video> <segundos> <nome sem extensão> [--crop x0,y0,x1,y1] [--kind obj|tela|foto] [--slug assunto] [--width 1600]
+O recorte é em frações de 0 a 1. A imagem entra como não livre: quadro de vídeo de terceiros, só ilustração.
+"""
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-ap = argparse.ArgumentParser()
-ap.add_argument("video")
-ap.add_argument("t", type=float)
-ap.add_argument("name")
-ap.add_argument("--crop", default="0,0,1,1")
-ap.add_argument("--kind", default="tela")
-ap.add_argument("--slug", default="frame")
-ap.add_argument("--width", type=int, default=1600)
-a = ap.parse_args()
+import argparse
+import hashlib
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
 from PIL import Image
 
-tmp = os.path.join(tempfile.mkdtemp(), "f.png")
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a.t), "-i", a.video, "-frames:v", "1", tmp], check=True)
-im = Image.open(tmp).convert("RGB")
-x0, y0, x1, y1 = [float(v) for v in a.crop.split(",")]
-im = im.crop((int(x0 * im.width), int(y0 * im.height), int(x1 * im.width), int(y1 * im.height)))
-if im.width > a.width:
-    im = im.resize((a.width, int(im.height * a.width / im.width)), Image.LANCZOS)
-out = os.path.join(ROOT, "images", "private", "originals", a.name + ".jpg")
-im.save(out, quality=90)
-cat = json.load(open(os.path.join(ROOT, "database", "image_catalog.json"), encoding="utf8"))
-cat["images"][a.name] = dict(
-    name=a.name, file=a.name + ".jpg", width=im.width, height=im.height, aspect=round(im.width / im.height, 3), bytes=os.path.getsize(out),
-    sha1=hashlib.sha1(open(out, "rb").read()).hexdigest(), kind=a.kind, subject=a.slug, tags=["frame", a.slug], license="quadro de vídeo de terceiros (ilustração)",
-    nonfree=True, quality="ok", source_key=os.path.basename(a.video), source_url="", aspect_class="tall" if im.width / im.height < 0.8 else "wide", artist="",
-)
-json.dump(cat, open(os.path.join(ROOT, "database", "image_catalog.json"), "w", encoding="utf8"), ensure_ascii=False, indent=1, sort_keys=True)
-print("ok", out, im.size)
+ROOT = Path(__file__).resolve().parents[2]
+CATALOG = ROOT / "database" / "image_catalog.json"
+ORIGINALS = ROOT / "images" / "private" / "originals"
+# Abaixo desta proporção a imagem é "em pé"
+TALL_RATIO = 0.8
+
+
+def crop_fraction(image, fractions, max_width):
+    """Recorta por frações do quadro e reduz se passar da largura máxima."""
+    left, top, right, bottom = fractions
+    cropped = image.crop((int(left * image.width), int(top * image.height), int(right * image.width), int(bottom * image.height)))
+    if cropped.width > max_width:
+        cropped = cropped.resize((max_width, int(cropped.height * max_width / cropped.width)), Image.LANCZOS)
+    return cropped
+
+
+def catalog_entry(name, path, size, kind, subject, video):
+    """Registro da imagem no catálogo do banco."""
+    width, height = size
+    ratio = width / height
+    return {
+        "name": name, "file": path.name, "width": width, "height": height, "aspect": round(ratio, 3), "bytes": path.stat().st_size,
+        "sha1": hashlib.sha1(path.read_bytes()).hexdigest(), "kind": kind, "subject": subject, "tags": ["frame", subject],
+        "license": "quadro de vídeo de terceiros (ilustração)", "nonfree": True, "quality": "ok", "source_key": Path(video).name,
+        "source_url": "", "aspect_class": "tall" if ratio < TALL_RATIO else "wide", "artist": "",
+    }
+
+
+def main(arguments=None):
+    """Extrai, recorta, grava a imagem e registra no catálogo."""
+    parser = argparse.ArgumentParser(description="Quadro de vídeo -> imagem do banco")
+    parser.add_argument("video")
+    parser.add_argument("seconds", type=float)
+    parser.add_argument("name")
+    parser.add_argument("--crop", default="0,0,1,1")
+    parser.add_argument("--kind", default="tela")
+    parser.add_argument("--slug", default="frame")
+    parser.add_argument("--width", type=int, default=1600)
+    options = parser.parse_args(arguments)
+    with tempfile.TemporaryDirectory() as folder:
+        raw = Path(folder) / "frame.png"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(options.seconds), "-i", options.video, "-frames:v", "1", str(raw)], check=True)
+        image = crop_fraction(Image.open(raw).convert("RGB"), [float(value) for value in options.crop.split(",")], options.width)
+    output = ORIGINALS / f"{options.name}.jpg"
+    image.save(output, quality=90)
+    catalog = json.loads(CATALOG.read_text(encoding="utf8"))
+    catalog["images"][options.name] = catalog_entry(options.name, output, image.size, options.kind, options.slug, options.video)
+    CATALOG.write_text(json.dumps(catalog, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf8")
+    print("ok", output, image.size)
+
+
+if __name__ == "__main__":
+    main()

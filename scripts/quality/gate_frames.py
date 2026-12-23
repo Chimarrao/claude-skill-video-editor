@@ -96,7 +96,7 @@ if len(ts) > args.max_frames:
 print(f"{len(ts)} quadros para analisar…", flush=True)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from frame_rules import base_vazia, cartela_do_item  # noqa: E402
+from frame_rules import is_empty_footage, is_item_card  # noqa: E402
 
 errors, warns, rows = [], [], []
 erro = lambda t, m: errors.append(f"{t:7.1f}s  {m}")
@@ -129,7 +129,7 @@ def kind_at(t):
 
 def cartela_at(t, tipo):
     """Instante dentro da cartela de abertura de um item (F2 não vale ali)."""
-    return any(cartela_do_item(t, w, tipo, plan.get("menu_duration", 3.7)) for w in plan["windows"].values() if w[0] <= t < w[1] + 0.3)
+    return any(is_item_card(t, w, tipo, plan.get("menu_duration", 3.7)) for w in plan["windows"].values() if w[0] <= t < w[1] + 0.3)
 
 
 for k, t in enumerate(ts):
@@ -175,7 +175,7 @@ for k, t in enumerate(ts):
     # F6 base preta/lisa em clipe
     if clip:
         g = np.asarray(base.convert("L").resize((192, 108)), dtype=np.float32)
-        if base_vazia(g):
+        if is_empty_footage(g):
             erro(t, f"F6 clipe com quadro preto/liso ({os.path.basename(clip['file'])[:30]}, média {g.mean():.0f}, desvio {g.std():.1f})")
     rows.append(dict(t=t, why=amostras.get(t, ""), cover=round(cover, 4), cena=cena, clip=bool(clip)))
     comp.resize((1280, 720)).save(OUT / "frames" / f"f_{t:08.2f}.png")

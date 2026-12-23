@@ -1,64 +1,151 @@
 #!/usr/bin/env python3
-"""Legendas NATIVAS do CapCut (texto editável, 1 segmento por frase, tempos por palavra).
-Estilo aprendido do rascunho do usuário (LiberNT, 11/12): minúsculas, sem pontuação, ~31 caracteres (máx ~50),
-fonte branca tam. 7, y=-0.73 (abaixo, centralizada), trilha de texto própria separada de animação.
-Uso (módulo):  from native_captions import build ;  LEG = build(transcription_json_path)  -> {'tracks':[..],'materials':{'texts':[..],'material_animations':[..]}}
-O resultado tem o mesmo formato de legendas_usuario.json e é injetado pelo postprocess_draft.py.
-ATIVO POR PADRÃO; desligue com NATIVE_CAPTIONS=0 (ou, num projeto, com o arquivo animacao/native_captions.off).
-Se existir animacao/legendas_usuario.json (legendas feitas à mão pelo usuário), ELAS têm prioridade."""
-import json,os,re,uuid
+"""Legendas nativas do CapCut: texto editável, um segmento por frase, com tempo por palavra.
+
+Estilo: minúsculas, sem pontuação no fim, até ~34 caracteres, fonte branca tamanho 7, y=-0.73, em trilha própria.
+Ligado por padrão. Para desligar: NATIVE_CAPTIONS=0, ou o arquivo animacao/native_captions.off no projeto.
+Se existir animacao/legendas_usuario.json (legendas feitas à mão), elas têm prioridade.
+
+Uso: native_captions.py transcription.json     (mostra uma amostra)
+Como módulo: build("transcription.json") devolve {"tracks": [...], "materials": {"texts": [...], "material_animations": [...]}}
+"""
+
+import json
+import os
+import re
+import sys
+import uuid
 from copy import deepcopy
-HERE=os.path.dirname(os.path.abspath(__file__))
-MODEL=os.path.join(HERE,'..','..','template','legendas','legenda_modelo_capcut.json')
-MAXC,MAXW,GAP=34,7,.40
-STOP={'a','o','as','os','um','uma','de','da','do','das','dos','e','em','no','na','nos','nas','para','pra','por','com','que','se','ou','mas','ao','à','pro'}
-def uid(): return str(uuid.uuid4()).upper()
-def enabled(proj_dir):
-    if os.environ.get('NATIVE_CAPTIONS','1')=='0': return False
-    return not os.path.exists(os.path.join(proj_dir,'native_captions.off'))
-def chunks(tr):
-    out=[];cur=[]
-    def flush():
-        nonlocal cur
-        if cur: out.append(cur);cur=[]
-    prev_end=None
-    for sg in tr['segments']:
-        for w in sg.get('words',[]):
-            t=w['w'].strip()
-            if not t: continue
-            if prev_end is not None and w['s']-prev_end>GAP: flush()
-            cur.append((t,w['s'],w['e']));prev_end=w['e']
-            txt=' '.join(x[0] for x in cur)
-            if re.search(r'[.?!;:]$',t) or (t.endswith(',') and len(txt)>=16): flush()
-            elif len(txt)>=MAXC or len(cur)>=MAXW:
-                carry=[]
-                while len(cur)>2 and cur[-1][0].lower().strip(',') in STOP: carry.insert(0,cur.pop())
-                flush();cur=carry
-    flush();return out
-def clean(ws):
-    ws=[(re.sub(r'[.,;:!?…]+$','',t),s,e) for t,s,e in ws]
-    t0=ws[0][0]
-    if t0[:1].isupper() and not t0.isupper() and not re.match(r'^[A-Z][a-z]*[A-Z0-9]',t0): ws[0]=(t0[0].lower()+t0[1:],ws[0][1],ws[0][2])
-    return ws
+from pathlib import Path
+
+# Segmento e material de uma legenda real, usados como molde
+MODEL = Path(__file__).resolve().parents[2] / "template" / "legendas" / "legenda_modelo_capcut.json"
+# Limites de uma legenda: caracteres e palavras
+MAX_CHARACTERS = 34
+MAX_WORDS = 7
+# Silêncio, em segundos, que encerra a legenda
+MAX_GAP = 0.40
+# Uma vírgula só quebra a legenda se ela já tiver este tamanho
+COMMA_MIN_CHARACTERS = 16
+# Duração mínima na tela, em segundos
+MIN_DURATION = 0.4
+# Palavras que não podem ficar penduradas no fim de uma legenda
+CONNECTORS = set("a o as os um uma de da do das dos e em no na nos nas para pra por com que se ou mas ao à pro".split())
+
+
+def new_id():
+    """Identificador no formato do CapCut."""
+    return str(uuid.uuid4()).upper()
+
+
+def enabled(project_dir):
+    """As legendas automáticas estão ligadas neste projeto?"""
+    return os.environ.get("NATIVE_CAPTIONS", "1") != "0" and not (Path(project_dir) / "native_captions.off").exists()
+
+
+def joined(words):
+    """Texto de uma lista de (palavra, início, fim)."""
+    return " ".join(word for word, _, _ in words)
+
+
+def split_connectors(words):
+    """Separa os conectivos do fim ("de", "para"...), que passam para a legenda seguinte. Sempre sobram 2 palavras."""
+    kept, carried = list(words), []
+    while len(kept) > 2 and kept[-1][0].lower().strip(",") in CONNECTORS:
+        carried.insert(0, kept.pop())
+    return kept, carried
+
+
+def chunks(transcription):
+    """Divide a transcrição em legendas: listas de (palavra, início, fim)."""
+    captions, current, previous_end = [], [], None
+    for segment in transcription["segments"]:
+        for word in segment.get("words", []):
+            text = word["w"].strip()
+            if not text:
+                continue
+            if previous_end is not None and word["s"] - previous_end > MAX_GAP and current:
+                captions.append(current)
+                current = []
+            current.append((text, word["s"], word["e"]))
+            previous_end = word["e"]
+            size = len(joined(current))
+            ends_sentence = re.search(r"[.?!;:]$", text) or (text.endswith(",") and size >= COMMA_MIN_CHARACTERS)
+            if ends_sentence:
+                captions.append(current)
+                current = []
+            elif size >= MAX_CHARACTERS or len(current) >= MAX_WORDS:
+                kept, current = split_connectors(current)
+                captions.append(kept)
+    if current:
+        captions.append(current)
+    return captions
+
+
+def clean(words):
+    """Tira a pontuação do fim das palavras e a maiúscula de começo de frase; siglas e marcas (GB, macOS, iPhone) ficam."""
+    words = [(re.sub(r"[.,;:!?…]+$", "", text), start, end) for text, start, end in words]
+    first, start, end = words[0]
+    is_brand = first.isupper() or re.match(r"^[A-Z][a-z]*[A-Z0-9]", first)
+    if first[:1].isupper() and not is_brand:
+        words[0] = (first[0].lower() + first[1:], start, end)
+    return [word for word in words if word[0]]
+
+
+def word_timing(words, origin):
+    """Tempos por palavra, em milissegundos a partir de `origin`; o CapCut quer os espaços como itens próprios."""
+    starts, ends, texts = [], [], []
+    for index, (text, start, end) in enumerate(words):
+        begin = int((start - origin) * 1000)
+        if index:
+            starts.append(begin)
+            ends.append(begin)
+            texts.append(" ")
+        starts.append(begin)
+        ends.append(int((end - origin) * 1000))
+        texts.append(text)
+    return {"start_time": starts, "end_time": ends, "text": texts}
+
+
+def text_material(model, text, words, origin):
+    """Material de texto do CapCut para uma legenda."""
+    material = {**deepcopy(model), "id": new_id(), "recognize_text": text, "recognize_task_id": ""}
+    for key in ("content", "base_content"):
+        content = json.loads(material[key])
+        content["text"] = text
+        content["styles"][0]["range"] = [0, len(text)]
+        material[key] = json.dumps(content, ensure_ascii=False)
+    material["words"] = word_timing(words, origin)
+    return material
+
+
 def build(transcription_path):
-    M=json.load(open(MODEL));tr=json.load(open(transcription_path))
-    track=deepcopy(M['track']);track['id']=uid();track['segments']=[];texts=[];anims=[]
-    for ws in chunks(tr):
-        ws=clean(ws);ws=[w for w in ws if w[0]]
-        if not ws: continue
-        text=' '.join(w[0] for w in ws);s0=ws[0][1];s1=max(ws[-1][2],s0+.4)
-        m=deepcopy(M['text']);m['id']=uid();a=deepcopy(M['anim']);a['id']=uid()
-        for k in ('content','base_content'):
-            c=json.loads(m[k]);c['text']=text;c['styles'][0]['range']=[0,len(text)];m[k]=json.dumps(c,ensure_ascii=False)
-        m['recognize_text']=text;m['recognize_task_id']=''
-        st=[];en=[];tx=[]
-        for i,(t,a0,a1) in enumerate(ws):
-            if i: st.append(int((a0-s0)*1000));en.append(int((a0-s0)*1000));tx.append(' ')
-            st.append(int((a0-s0)*1000));en.append(int((a1-s0)*1000));tx.append(t)
-        m['words']={'start_time':st,'end_time':en,'text':tx}
-        sg=deepcopy(M['segment']);sg['id']=uid();sg['material_id']=m['id'];sg['extra_material_refs']=[a['id']]
-        sg['target_timerange']={'start':int(s0*1e6),'duration':int((s1-s0)*1e6)}
-        track['segments'].append(sg);texts.append(m);anims.append(a)
-    return {'tracks':[track],'materials':{'texts':texts,'material_animations':anims}}
-if __name__=='__main__':
-    import sys;L=build(sys.argv[1]);print(len(L['tracks'][0]['segments']),'legendas');print([json.loads(m['content'])['text'] for m in L['materials']['texts'][:8]])
+    """Gera a trilha e os materiais das legendas a partir de uma transcrição com tempos por palavra."""
+    model = json.loads(MODEL.read_text(encoding="utf8"))
+    transcription = json.loads(Path(transcription_path).read_text(encoding="utf8"))
+    track = {**deepcopy(model["track"]), "id": new_id(), "segments": []}
+    texts, animations = [], []
+    for raw_words in chunks(transcription):
+        words = clean(raw_words)
+        if not words:
+            continue
+        start = words[0][1]
+        end = max(words[-1][2], start + MIN_DURATION)
+        material = text_material(model["text"], joined(words), words, start)
+        animation = {**deepcopy(model["anim"]), "id": new_id()}
+        span = {"start": int(start * 1e6), "duration": int((end - start) * 1e6)}
+        segment = {**deepcopy(model["segment"]), "id": new_id(), "material_id": material["id"], "extra_material_refs": [animation["id"]], "target_timerange": span}
+        track["segments"].append(segment)
+        texts.append(material)
+        animations.append(animation)
+    return {"tracks": [track], "materials": {"texts": texts, "material_animations": animations}}
+
+
+def main(arguments):
+    """Mostra quantas legendas sairiam e uma amostra."""
+    captions = build(arguments[0])
+    print(len(captions["tracks"][0]["segments"]), "legendas")
+    print([json.loads(material["content"])["text"] for material in captions["materials"]["texts"][:8]])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

@@ -1,88 +1,95 @@
 #!/usr/bin/env python3
-"""Descrição automática (1ª passada) de TODAS as imagens do catálogo: campo `description` (pt-br) + `description_by` ("auto" | "visual" | "manual").
-Monta o texto a partir do que a fonte já diz (nome do arquivo na Wikipédia/Commons, assunto, tipo, autor). A 2ª passada (VISUAL: eu olho a imagem
-e escrevo o que é) usa scripts/images/describe_apply.py e marca `description_by = "visual"`; descrições "visual"/"manual" NUNCA são sobrescritas.
-Uso: python describe_auto.py [--force-auto]      (--force-auto recalcula também as "auto"; grava o catálogo e a coluna `description` do assets.db)"""
+"""Descrição automática das imagens do banco, montada com o que a fonte já diz (nome do arquivo, assunto, tipo).
 
-import json, os, re, sqlite3, sys, urllib.parse
+É a primeira passada. A segunda (describe_apply.py) grava o que se vê na imagem; descrições "visual" e "manual" nunca são sobrescritas.
+Uso: describe_auto.py [--force-auto]     (--force-auto refaz também as automáticas)
+"""
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CAT = os.path.join(ROOT, "database", "image_catalog.json")
-DB = os.path.join(ROOT, "database", "assets.db")
-SUBJ = os.path.join(ROOT, "scripts", "images", "subjects.py")
-KIND = dict(logo="Logo", tela="Captura de tela", foto="Foto", obj="Objeto/produto (foto de estúdio ou caixa)")
+import json
+import re
+import sqlite3
+import sys
+import urllib.parse
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+# Catálogo do banco privado, banco de dados e lista de assuntos
+CATALOG = ROOT / "database" / "image_catalog.json"
+DATABASE = ROOT / "database" / "assets.db"
+SUBJECTS = ROOT / "scripts" / "images" / "subjects.py"
+# Quem escreveu descrições que não podem ser trocadas
+PROTECTED_AUTHORS = ("visual", "manual")
 
 
-def wiki_titles():
-    out = {}
-    for m in re.finditer(r'^\s*\("([a-z0-9_]+)",\s*"((?:[^"\\]|\\.)*)",', open(SUBJ, encoding="utf8").read(), re.M):
-        out[m.group(1)] = m.group(2)
-    return out
+def wiki_titles(source=None):
+    """Mapa assunto -> título legível, lido do código de subjects.py."""
+    text = source if source is not None else SUBJECTS.read_text(encoding="utf8")
+    return dict(re.findall(r'^\s*\("([a-z0-9_]+)",\s*"((?:[^"\\]|\\.)*)",', text, re.M))
 
 
 def clean_title(source_key):
     """'commons.wikimedia.org:File:Foo_Bar baz.png' → 'Foo Bar baz'."""
     if not source_key or "File:" not in source_key:
         return ""
-    t = urllib.parse.unquote(source_key.split("File:", 1)[1])
-    t = re.sub(r"\.(png|jpe?g|svg|webp|gif|tiff?|xcf|bmp)$", "", t, flags=re.I)
-    t = t.replace("_", " ").strip()
-    return re.sub(r"\s+", " ", t)[:140]
+    title = urllib.parse.unquote(source_key.split("File:", 1)[1])
+    title = re.sub(r"\.(png|jpe?g|svg|webp|gif|tiff?|xcf|bmp)$", "", title, flags=re.I)
+    return re.sub(r"\s+", " ", title.replace("_", " ").strip())[:140]
 
 
-def describe(name, e, titles):
-    kind = e.get("kind")
-    subj = e.get("subject") or ""
-    sk = e.get("source_key") or ""
-    nice = titles.get(subj) or subj.replace("_", " ")
-    if sk.startswith("simpleicons.org:"):
-        return f"Logo da marca {sk.split(':', 1)[1]} (Simple Icons, ícone monocromático na cor oficial)."
-    if sk.startswith("github.com/microsoft/fluentui-emoji"):
-        return f"Emoji 3D (Fluent Emoji): {sk.split(': ', 1)[-1]}."
-    t = clean_title(sk)
+def describe(entry, titles):
+    """Descrição em português de uma imagem do catálogo."""
+    subject, source = entry.get("subject") or "", entry.get("source_key") or ""
+    subject_name = titles.get(subject) or subject.replace("_", " ")
+    if source.startswith("simpleicons.org:"):
+        return f"Logo da marca {source.split(':', 1)[1]} (Simple Icons, ícone monocromático na cor oficial)."
+    if source.startswith("github.com/microsoft/fluentui-emoji"):
+        return f"Emoji 3D (Fluent Emoji): {source.split(': ', 1)[-1]}."
+    title, kind = clean_title(source), entry.get("kind")
     if kind == "logo":
-        return f"Logo/ícone de {nice}" + (f" (arquivo: {t})." if t else ".")
-    if kind == "tela":
-        if e.get("tags") and "frame" in e.get("tags", []):
-            return f"Quadro extraído de vídeo sobre {nice}."
-        return f"Captura de tela — {t} (assunto: {nice})." if t else f"Captura de tela (assunto: {nice})."
-    if kind == "foto":
-        return f"Foto — {t} (assunto: {nice})." if t else f"Foto (assunto: {nice})."
-    if kind == "obj":
-        return f"Objeto/produto — {t} (assunto: {nice})." if t else f"Objeto/produto (assunto: {nice})."
-    return f"Imagem de {nice}."
+        return f"Logo/ícone de {subject_name} (arquivo: {title})." if title else f"Logo/ícone de {subject_name}."
+    if kind == "tela" and "frame" in (entry.get("tags") or []):
+        return f"Quadro extraído de vídeo sobre {subject_name}."
+    prefix = {"tela": "Captura de tela", "foto": "Foto", "obj": "Objeto/produto"}.get(kind)
+    if prefix is None:
+        return f"Imagem de {subject_name}."
+    return f"{prefix} — {title} (assunto: {subject_name})." if title else f"{prefix} (assunto: {subject_name})."
+
+
+def needs_description(entry, force):
+    """A imagem precisa (ou pode) receber descrição automática?"""
+    if not entry.get("description"):
+        return True
+    return entry.get("description_by") not in PROTECTED_AUTHORS and (force or entry.get("description_by") != "auto")
+
+
+def sync_db(catalog, database=None):
+    """Copia as descrições do catálogo para o banco, criando as colunas se faltarem."""
+    database = Path(database or DATABASE)
+    if not database.exists():
+        return
+    connection = sqlite3.connect(database, timeout=60)
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(assets)")}
+    for column in ("description", "description_by"):
+        if column not in columns:
+            connection.execute(f"ALTER TABLE assets ADD COLUMN {column} TEXT")
+    rows = [(entry["description"], entry.get("description_by"), name) for name, entry in catalog["images"].items() if entry.get("description")]
+    connection.executemany("UPDATE assets SET description=?, description_by=? WHERE name=?", rows)
+    connection.commit()
+    connection.close()
+    print(f"banco atualizado: {len(rows)} linhas")
 
 
 def main(force=False):
-    cat = json.load(open(CAT, encoding="utf8"))
-    titles = wiki_titles()
-    n = 0
-    for name, e in cat["images"].items():
-        by = e.get("description_by")
-        if e.get("description") and (by in ("visual", "manual") or (by == "auto" and not force)):
-            continue
-        e["description"] = describe(name, e, titles)
-        e["description_by"] = "auto"
-        n += 1
-    json.dump(cat, open(CAT, "w", encoding="utf8"), ensure_ascii=False, indent=1, sort_keys=True)
-    print(f"{n} descrições automáticas gravadas no catálogo")
-    sync_db(cat)
-
-
-def sync_db(cat):
-    """Copia description/description_by do catálogo para o assets.db (cria as colunas se faltarem)."""
-    if not os.path.exists(DB):
-        return
-    c = sqlite3.connect(DB, timeout=60)
-    cols = {r[1] for r in c.execute("PRAGMA table_info(assets)")}
-    for col in ("description", "description_by"):
-        if col not in cols:
-            c.execute(f"ALTER TABLE assets ADD COLUMN {col} TEXT")
-    rows = [(e.get("description"), e.get("description_by"), n) for n, e in cat["images"].items() if e.get("description")]
-    c.executemany("UPDATE assets SET description=?, description_by=? WHERE name=?", rows)
-    c.commit()
-    c.close()
-    print(f"banco atualizado: {len(rows)} linhas")
+    """Descreve o que falta, grava o catálogo e sincroniza o banco."""
+    catalog = json.loads(CATALOG.read_text(encoding="utf8"))
+    titles, written = wiki_titles(), 0
+    for entry in catalog["images"].values():
+        if needs_description(entry, force):
+            entry["description"], entry["description_by"] = describe(entry, titles), "auto"
+            written += 1
+    CATALOG.write_text(json.dumps(catalog, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf8")
+    print(f"{written} descrições automáticas gravadas no catálogo")
+    sync_db(catalog)
 
 
 if __name__ == "__main__":

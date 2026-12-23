@@ -1,29 +1,62 @@
-"""Recorta fotos em quadrado 600x600 centrado no rosto (OpenCV Haar). Uso: python crop_face.py pasta_entrada pasta_saida [prefixo]"""
+#!/usr/bin/env python3
+"""Recorta fotos em quadrados de 600x600 centrados no rosto (sem rosto, centraliza um pouco acima do meio).
 
-import sys, os, cv2
+Uso: crop_face.py pasta_entrada pasta_saida [prefixo=foto_]
+"""
+
+import sys
+from pathlib import Path
+
 from PIL import Image
 
-ent, sai = sys.argv[1], sys.argv[2]
-pref = sys.argv[3] if len(sys.argv) > 3 else "foto_"
-os.makedirs(sai, exist_ok=True)
-casc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
-for f in sorted(os.listdir(ent)):
-    if not f.lower().endswith((".jpg", ".jpeg", ".png")):
-        continue
-    p = os.path.join(ent, f)
-    im = Image.open(p).convert("RGB")
-    w, h = im.size
-    g = cv2.cvtColor(cv2.imread(p), cv2.COLOR_BGR2GRAY)
-    faces = casc.detectMultiScale(g, 1.1, 5, minSize=(max(40, w // 12),) * 2)
-    if len(faces):
-        x, y, cw, ch = max(faces, key=lambda c: c[2] * c[3])
-        cx, cy = x + cw / 2, y + ch / 2 + ch * 0.08
-        side = min(min(w, h), cw * 2.6)
+# Lado da imagem final
+OUTPUT_SIDE = 600
+# O recorte tem esta quantidade de larguras de rosto
+FACE_MARGIN = 2.6
+IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
+
+
+def face_square(width, height, face=None):
+    """Quadrado (esquerda, topo, lado) do recorte, sempre dentro da imagem. `face` é (x, y, largura, altura) ou None."""
+    if face is None:
+        center_x, center_y, side = width / 2, height * 0.38, min(width, height)
     else:
-        cx, cy, side = w / 2, h * 0.38, min(w, h)
-    x0 = min(max(0, cx - side / 2), w - side)
-    y0 = min(max(0, cy - side / 2), h - side)
-    out = im.crop((int(x0), int(y0), int(x0 + side), int(y0 + side))).resize((600, 600), Image.LANCZOS)
-    name = pref + os.path.splitext(f)[0] + ".jpg"
-    out.save(os.path.join(sai, name), quality=92)
-    print(f, "face" if len(faces) else "center", "->", name)
+        left, top, face_width, face_height = face
+        # Um pouco abaixo do centro do rosto, para caber o queixo
+        center_x, center_y = left + face_width / 2, top + face_height * 0.58
+        side = min(width, height, face_width * FACE_MARGIN)
+    return min(max(0, center_x - side / 2), width - side), min(max(0, center_y - side / 2), height - side), side
+
+
+def largest_face(path, detector, width):
+    """Maior rosto encontrado na foto, ou None."""
+    import cv2
+
+    gray = cv2.cvtColor(cv2.imread(str(path)), cv2.COLOR_BGR2GRAY)
+    smallest = max(40, width // 12)
+    faces = detector.detectMultiScale(gray, 1.1, 5, minSize=(smallest, smallest))
+    return max(faces, key=lambda face: face[2] * face[3]) if len(faces) else None
+
+
+def main(arguments):
+    """Recorta todas as fotos da pasta."""
+    import cv2
+
+    source, target = Path(arguments[0]), Path(arguments[1])
+    prefix = arguments[2] if len(arguments) > 2 else "foto_"
+    target.mkdir(parents=True, exist_ok=True)
+    detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    for path in sorted(source.iterdir()):
+        if path.suffix.lower() not in IMAGE_SUFFIXES:
+            continue
+        image = Image.open(path).convert("RGB")
+        face = largest_face(path, detector, image.width)
+        left, top, side = face_square(image.width, image.height, face)
+        output = image.crop((int(left), int(top), int(left + side), int(top + side))).resize((OUTPUT_SIDE, OUTPUT_SIDE), Image.LANCZOS)
+        name = f"{prefix}{path.stem}.jpg"
+        output.save(target / name, quality=92)
+        print(path.name, "rosto" if face is not None else "centro", "->", name)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

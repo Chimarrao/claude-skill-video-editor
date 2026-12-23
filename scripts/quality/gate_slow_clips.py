@@ -1,35 +1,67 @@
 #!/usr/bin/env python3
-"""GATE clipes parados (regra do usuário 2026-12-09: "evite imagens estáticas ou vídeos muito parados por muito tempo; se o vídeo estiver lerdo, acelere para 2x — falta 2x no canal").
-Mede o MOVIMENTO de cada trecho de B-roll do capcut_spec.json (diferença média entre quadros amostrados a 2 fps, 64x36 cinza) e lista os de velocidade 1,0x com pouco movimento
-e mais de 6 s: sugere 2,0x (ou trocar de trecho). Aprendido ao ver 6 clipes que o usuário acelerou para 2,0x à mão no Mint 27.
-Uso (em animacao/): python gate_slow_clips.py [capcut_spec.json] [--thr 1.6] [--min-dur 6]    · só avisa (exit 0); `--strict` sai com 1.
+"""Gate de clipes parados: trecho de B-roll a 1x, longo e com pouco movimento deve ir a 2x ou ser trocado.
+
+Mede o movimento de cada trecho do capcut_spec.json (diferença média entre quadros a 2 por segundo, 64x36, cinza).
+Uso, em animacao/: gate_slow_clips.py [capcut_spec.json] [--thr 1.6] [--min-dur 6] [--strict]
+Só avisa; com --strict sai com erro.
 """
-import argparse, json, os, subprocess, sys
-ap = argparse.ArgumentParser()
-ap.add_argument("spec", nargs="?", default="capcut_spec.json")
-ap.add_argument("--thr", type=float, default=1.6, help="movimento médio (0-255) abaixo do qual o trecho é 'parado'")
-ap.add_argument("--min-dur", type=float, default=6.0)
-ap.add_argument("--strict", action="store_true")
-a = ap.parse_args()
-spec = json.load(open(a.spec))
 
-def motion(f, ss, dur):
-    p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{ss:.2f}", "-t", f"{dur:.2f}", "-i", f, "-vf", "fps=2,scale=64:36,format=gray", "-f", "rawvideo", "-"], capture_output=True)
-    d = p.stdout; n = 64 * 36; fr = [d[i:i + n] for i in range(0, len(d) - n + 1, n)]
-    if len(fr) < 2: return 99.0
-    tot = sum(sum(abs(x - y) for x, y in zip(fr[i], fr[i + 1])) / n for i in range(len(fr) - 1))
-    return tot / (len(fr) - 1)
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
 
-bad = 0
-for c in spec["clips"]:
-    sp = c.get("speed") or 1.0
-    if not os.path.exists(c["file"]):
-        print(f"AVISO arquivo não encontrado: {c['file']}"); continue
-    src, dur = c["in"], (c["out"] - c["in"]) / sp
-    if sp > 1.0 or dur < a.min_dur: continue
-    m = motion(c["file"], src, min(dur * sp, 40))
-    flag = m < a.thr
-    print(f"{'AVISO' if flag else 'ok   '} {c.get('item') or c['file'].split('/')[-1][:30]:28s} {dur:5.1f}s mov={m:.2f}" + ("  → parado: acelere para 2,0x (ou troque o trecho)" if flag else ""))
-    bad += flag
-print(f"\n{bad} clipe(s) parado(s) a 1,0x" if bad else "\nsem clipes parados a 1,0x")
-sys.exit(1 if (bad and a.strict) else 0)
+# Tamanho do quadro reduzido usado na medição
+SAMPLE_WIDTH, SAMPLE_HEIGHT = 64, 36
+# Valor devolvido quando não há quadros suficientes para medir: conta como "em movimento"
+UNKNOWN_MOTION = 99.0
+# Trecho máximo medido, em segundos da fonte
+MAX_MEASURED = 40
+
+
+def mean_motion(raw, frame_size=SAMPLE_WIDTH * SAMPLE_HEIGHT):
+    """Diferença média entre quadros vizinhos (0-255), a partir de quadros cinza crus."""
+    frames = [raw[index : index + frame_size] for index in range(0, len(raw) - frame_size + 1, frame_size)]
+    if len(frames) < 2:
+        return UNKNOWN_MOTION
+    differences = [sum(abs(first - second) for first, second in zip(before, after)) / frame_size for before, after in zip(frames, frames[1:])]
+    return sum(differences) / len(differences)
+
+
+def measure(path, start, duration):
+    """Movimento médio de um trecho de vídeo."""
+    command = ["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{duration:.2f}", "-i", path]
+    command += ["-vf", f"fps=2,scale={SAMPLE_WIDTH}:{SAMPLE_HEIGHT},format=gray", "-f", "rawvideo", "-"]
+    return mean_motion(subprocess.run(command, capture_output=True).stdout)
+
+
+def main(arguments=None):
+    """Mede os clipes a 1x e avisa dos parados. Devolve o código de saída."""
+    parser = argparse.ArgumentParser(description="Avisa de clipes de B-roll parados")
+    parser.add_argument("spec", nargs="?", default="capcut_spec.json")
+    parser.add_argument("--thr", type=float, default=1.6, help="movimento abaixo do qual o trecho é parado")
+    parser.add_argument("--min-dur", type=float, default=6.0)
+    parser.add_argument("--strict", action="store_true")
+    options = parser.parse_args(arguments)
+    slow = 0
+    for clip in json.loads(Path(options.spec).read_text(encoding="utf8"))["clips"]:
+        speed = clip.get("speed") or 1.0
+        duration = (clip["out"] - clip["in"]) / speed
+        if not Path(clip["file"]).exists():
+            print(f"AVISO arquivo não encontrado: {clip['file']}")
+            continue
+        if speed > 1.0 or duration < options.min_dur:
+            continue
+        motion = measure(clip["file"], clip["in"], min(duration * speed, MAX_MEASURED))
+        is_slow = motion < options.thr
+        slow += is_slow
+        label = clip.get("item") or Path(clip["file"]).name[:30]
+        advice = "  → parado: acelere para 2x ou troque o trecho" if is_slow else ""
+        print(f"{'AVISO' if is_slow else 'ok   '} {label:28s} {duration:5.1f}s mov={motion:.2f}{advice}")
+    print(f"\n{slow} clipe(s) parado(s) a 1x" if slow else "\nsem clipes parados a 1x")
+    return 1 if slow and options.strict else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

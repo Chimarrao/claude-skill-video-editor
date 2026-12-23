@@ -1,36 +1,56 @@
 #!/usr/bin/env python3
-"""Folhas de contato dos CLIPES de B-roll escolhidos (5 quadros por clipe, dos proxies de src/videos/): para OLHAR antes do render.
-O classificador (CLIP+OCR+rosto) não vê tudo: jogo/página de vídeo dentro do desktop, quadro preto, janelinha minúscula, câmera filmando monitor.
-Roda em animacao/: python clip_sheets.py → qa/clips_sheet_NN.png (6 clipes por folha). Depois: Read nas PNGs e troque o que estiver ruim.
+"""Folhas de contato dos clipes de B-roll escolhidos: 5 quadros por clipe, para olhar antes do render.
+
+O classificador automático não vê tudo: página de vídeo dentro do desktop, quadro preto, janelinha minúscula, câmera filmando monitor.
+Uso, em animacao/: clip_sheets.py      -> qa/clips_sheet_NN.png, com 6 clipes por folha
 """
 
-import json, os, subprocess, tempfile
+import json
+import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.media import duration_of, grab_frame, grid_sheet  # noqa: E402
 
-cwd = Path.cwd()
-broll = json.load(open(cwd / "src/scenes/broll.json"))
-out = cwd / "qa"
-out.mkdir(exist_ok=True)
-for f in out.glob("clips_sheet_*.png"):
-    f.unlink()
-POR_FOLHA, N = 6, 5
-for s0 in range(0, len(broll), POR_FOLHA):
-    grupo = broll[s0 : s0 + POR_FOLHA]
-    folha = Image.new("RGB", (N * 384, len(grupo) * 234), (25, 25, 25))
-    for r, b in enumerate(grupo):
-        proxy = cwd / f"src/videos/clip_{s0 + r + 1:02d}.mp4"
-        if not proxy.exists():
-            continue
-        dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(proxy)], capture_output=True, text=True).stdout or 0)
-        for k in range(N):
-            with tempfile.TemporaryDirectory() as d:
-                f = Path(d) / "f.png"
-                subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{dur * (k + 0.5) / N:.2f}", "-i", str(proxy), "-frames:v", "1", "-vf", "scale=384:216", str(f)])
-                if f.exists():
-                    folha.paste(Image.open(f).convert("RGB"), (k * 384, r * 234 + 18))
-        d = ImageDraw.Draw(folha)
-        d.text((4, r * 234 + 3), f"#{s0 + r + 1} {os.path.basename(b['file'])[:44]} {b['in']:.0f}-{b['out']:.0f}s x{b['speed']} @ {b['t_start']:.0f}s", fill=(255, 255, 0))
-    folha.save(out / f"clips_sheet_{s0 // POR_FOLHA:02d}.png")
-print(f"{len(broll)} clipes → {out}/clips_sheet_*.png (OLHE cada folha)")
+# Clipes por folha e quadros por clipe
+CLIPS_PER_SHEET = 6
+FRAMES_PER_CLIP = 5
+# Tamanho de cada quadro na folha
+WIDTH, HEIGHT = 384, 216
+
+
+def clip_caption(number, clip):
+    """Legenda do clipe: número, arquivo, trecho da fonte, velocidade e instante no vídeo."""
+    name = Path(clip["file"]).name[:44]
+    return f"#{number} {name} {clip['in']:.0f}-{clip['out']:.0f}s x{clip['speed']} @ {clip['t_start']:.0f}s"
+
+
+def clip_cells(number, clip, proxy):
+    """Células de um clipe; a legenda vai só na primeira. Sem o vídeo reduzido, saem vazias."""
+    length = duration_of(proxy) if proxy.exists() else 0
+    cells = []
+    for index in range(FRAMES_PER_CLIP):
+        frame = grab_frame(proxy, length * (index + 0.5) / FRAMES_PER_CLIP, WIDTH, HEIGHT) if length else None
+        cells.append((frame, clip_caption(number, clip) if index == 0 else ""))
+    return cells
+
+
+def main(project_dir=None):
+    """Gera todas as folhas do projeto."""
+    project_dir = Path(project_dir or Path.cwd())
+    clips = json.loads((project_dir / "src/scenes/broll.json").read_text(encoding="utf8"))
+    output = project_dir / "qa"
+    output.mkdir(exist_ok=True)
+    for old_sheet in output.glob("clips_sheet_*.png"):
+        old_sheet.unlink()
+    for first in range(0, len(clips), CLIPS_PER_SHEET):
+        cells = []
+        for offset, clip in enumerate(clips[first : first + CLIPS_PER_SHEET]):
+            number = first + offset + 1
+            cells += clip_cells(number, clip, project_dir / f"src/videos/clip_{number:02d}.mp4")
+        grid_sheet(cells, FRAMES_PER_CLIP, WIDTH, HEIGHT).save(output / f"clips_sheet_{first // CLIPS_PER_SHEET:02d}.png")
+    print(f"{len(clips)} clipes → {output}/clips_sheet_*.png (OLHE cada folha)")
+
+
+if __name__ == "__main__":
+    main()

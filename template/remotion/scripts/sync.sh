@@ -1,19 +1,35 @@
 #!/usr/bin/env bash
-# uso: sync.sh <pasta animacao do video> <pasta de trabalho do Remotion (com node_modules)>
-# Copia o motor (src), plan.json/scenes.json do plan.py e as imagens para a pasta de trabalho. Rode depois de CADA plan.py.
+# Copia o motor, o plano e as imagens de um vídeo para a pasta de trabalho do Remotion. Rode depois de cada plan.py.
+#
+# Uso: sync.sh <pasta animacao do vídeo> <pasta de trabalho, com node_modules>
+# Depois, calcule as faixas ativas na pasta de trabalho:
+#   npx esbuild src/ranges.ts --bundle --platform=node --format=cjs --outfile=/tmp/ranges.cjs && node /tmp/ranges.cjs > ranges.json
 set -euo pipefail
-A=$(cd "$1" && pwd); R=$2; HERE=$(cd "$(dirname "$0")/.." && pwd)
-mkdir -p "$R/data" "$R/public/img"
-rm -rf "$R/src"; cp -r "$HERE/src" "$R/src"; cp "$HERE/tsconfig.json" "$R/"; cp "$HERE"/scripts/*.mjs "$R/" 2>/dev/null || true
-cp "$A/plan.json" "$R/data/plan.json"; cp "$A/src/scenes/scenes.json" "$R/data/scenes.json"
-rsync -a --delete "$A/src/images/" "$R/public/img/" 2>/dev/null || { rm -rf "$R/public/img"; cp -r "$A/src/images" "$R/public/img"; }
-python3 - "$R" <<'PY'
-import os,sys,json
-r=sys.argv[1]; d={}
-for f in sorted(os.listdir(r+"/public/img")):
-    n=os.path.splitext(f)[0]
-    if n not in d or f.endswith(".png"): d[n]=f
-json.dump(d,open(r+"/data/images.json","w"),indent=0)
-print(len(d),"imagens")
+
+project="$(cd "${1:?pasta animacao}" && pwd)"
+work="${2:?pasta de trabalho}"
+engine="$(cd "$(dirname "$0")/.." && pwd)"
+
+mkdir -p "$work/data" "$work/public"
+work="$(cd "$work" && pwd)"
+rm -rf "${work:?}/src" "${work:?}/public/img"
+cp -R "$engine/src" "$work/src"
+cp "$engine/tsconfig.json" "$engine"/scripts/*.mjs "$work/"
+cp "$project/plan.json" "$work/data/plan.json"
+cp "$project/src/scenes/scenes.json" "$work/data/scenes.json"
+cp -R "$project/src/images" "$work/public/img"
+
+# Índice nome -> arquivo; havendo dois formatos, vale o PNG
+python3 - "$work" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+work = Path(sys.argv[1])
+index = {}
+for path in sorted((work / "public/img").iterdir()):
+    if path.stem not in index or path.suffix == ".png":
+        index[path.stem] = path.name
+(work / "data/images.json").write_text(json.dumps(index, indent=0), encoding="utf8")
+print(len(index), "imagens")
 PY
-# após sync: calcular faixas ativas  ->  cd /tmp/rmproj && npx esbuild src/ranges.ts --bundle --platform=node --format=cjs --outfile=/tmp/rmtmp/ranges.cjs && node /tmp/rmtmp/ranges.cjs > ranges.json
