@@ -56,6 +56,7 @@ def presets() -> dict:
         "backup_unschedule": dict(title="Desligar o backup diário", desc="A sincronização com o Backblaze passa a ser só pelo botão.", params=[]),
         "drive_test": dict(title="Testar o Telegram Drive", desc="Confere a chave e a pasta, só com leituras. Não envia nada.", params=[]),
         "videos_upload": dict(title="Enviar vídeos ao Telegram", desc="Envia em lote os vídeos de stock que faltam. O que falhar é tentado de novo.", params=[dict(name="names", label=ALL_VIDEOS, required=False)]),
+        "videos_import": dict(title="Converter e incluir vídeos pendentes", desc="Converte para H.264 a lista de vídeos pesados já catalogados e inclui na biblioteca. Os originais ficam como estão.", params=[]),
         "videos_check": dict(title="Conferir vídeos no Telegram", desc="Pergunta ao Telegram quais vídeos estão mesmo lá.", params=[dict(name="names", label=ALL_VIDEOS, required=False)]),
         "videos_download": dict(title="Baixar vídeos do Telegram", desc="Traz de volta para o Mac.", params=[dict(name="names", label=VIDEO_NAMES, required=True)]),
         "videos_free": dict(title="Apagar vídeos do Mac", desc="Libera espaço. Só apaga os que têm a cópia do Telegram confirmada na hora.", params=[dict(name="names", label=VIDEO_NAMES, required=True)], danger=True),
@@ -121,6 +122,8 @@ def _cmd(preset: str, p: dict):
     if preset == "drive_test":
         return [PY, str(S / "scripts/backup/sync_videos.py"), "test"], S
     if preset.startswith("videos_"):
+        if preset == "videos_import":
+            return [PY, str(S / "scripts/assets_db.py"), "stock-import"], S
         return [PY, str(S / "scripts/backup/sync_videos.py"), preset.removeprefix("videos_"), *_video_names(p, preset in ("videos_download", "videos_free"))], S
     if preset == "test":
         f = str(p.get("file", ""))

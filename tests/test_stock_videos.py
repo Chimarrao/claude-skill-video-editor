@@ -196,6 +196,24 @@ def test_convert(library, tmp_path, capsys):
     assert "mesmo conteúdo de bruto," in capsys.readouterr().out
 
 
+@needs_ffmpeg
+def test_import_pending(library, tmp_path, capsys):
+    """A lista pendente entra convertida e com os dados; repetido é pulado e o que falha continua na lista."""
+    source = make_video(tmp_path / "bruto.mov", 3, "1920x1080")
+    copy = tmp_path / "copia.mov"
+    copy.write_bytes(source.read_bytes())
+    lost = {"file": str(tmp_path / "sumiu.mov"), "subject": "espaco"}
+    stock_convert.write_pending([lost, {"file": str(source), "subject": "espaco", "title": "Foguete na base", "tags": "foguete"}, {"file": str(copy), "subject": "espaco", "title": "Outro"}])
+    assert stock_convert.import_pending() == 1
+    output = capsys.readouterr().out
+    assert "o HD está ligado?" in output and "repetido de foguete_na_base" in output
+    video = stock_videos.get_video("foguete_na_base")
+    assert (video["codec"], video["tags"], video["title"]) == ("h264", "foguete", "Foguete na base") and stock_videos.video_path(video).exists() and source.exists()
+    assert stock_convert.read_pending() == [lost] and not list((library / stock_convert.FOLDER).iterdir())
+    stock_convert.write_pending([])
+    assert stock_convert.read_pending() == [] and stock_convert.import_pending() == 0
+
+
 @pytest.fixture
 def clip(library, tmp_path):
     """Biblioteca com um vídeo, chamado a; devolve o conteúdo dele."""

@@ -9,7 +9,7 @@ const BATCH_FIELDS = FIELDS.filter(([key]) => ['subject', 'tags', 'source', 'lic
 const STATES = {both: ['Mac + Telegram', 'ok', 'No Mac e no Telegram'], local: ['só no Mac', 'warn', 'Só no Mac (sem backup)'], cloud: ['só no Telegram', 'blue', 'Só no Telegram'], lost: ['sumiu', 'bad', 'Sumiram']};
 const SORTS = {bytes: 'Mais pesados', duration: 'Mais longos', added: 'Mais recentes', name: 'Nome A→Z'};
 // ação: tarefa do servidor e em que situação ela vale
-const ACTIONS = {upload: ['videos_upload', ['local']], download: ['videos_download', ['cloud']], check: ['videos_check', ['both', 'cloud', 'local', 'lost']], free: ['videos_free', ['both']]};
+const ACTIONS = {upload: ['videos_upload', ['local']], download: ['videos_download', ['cloud']], check: ['videos_check', ['both', 'cloud', 'local', 'lost']], free: ['videos_free', ['both']], import: ['videos_import', []]};
 const videoUrl = (name, kind) => authUrl(`/api/videos/${encodeURIComponent(name)}/${kind}`);
 
 const StateBadge = ({video}) => <Badge kind={STATES[video.state][1]}>{STATES[video.state][0]}</Badge>;
@@ -131,6 +131,12 @@ export default function Videos({user}) {
   return (
     <div className="fade-in">
       {jobs.map((job) => <JobBanner key={job.id} job={job} />)}
+      {canEdit && list.data?.pending > 0 && !jobs.some((job) => job.preset === 'videos_import' && job.status === 'running') && (
+        <div className="banner">
+          🎬 <span style={{flex: 1}}><b>{list.data.pending} vídeo(s) pesado(s) esperando conversão para H.264.</b> Já estão catalogados; os originais ficam como estão. O HD precisa estar ligado.</span>
+          <button className="btn sm" onClick={() => run('import')}>Converter e incluir</button>
+        </div>
+      )}
       {totals && (
         <div className="stats">
           {[['local', 'orange', '💻'], ['both', 'green', '✅'], ['cloud', 'blue', '☁️'], ...(totals.lost.count ? [['lost', 'red', '⚠️']] : [])].map(([state, color, icon]) => (

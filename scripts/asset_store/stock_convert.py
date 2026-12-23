@@ -3,6 +3,7 @@
 O trabalho é feito em pedaços: se parar no meio, continua do ponto em que estava.
 """
 
+import hashlib
 import json
 import math
 import subprocess
@@ -155,3 +156,110 @@ def original_hash(path):
     notes = store.ROOT / FOLDER / "originals.json"
     known = json.loads(notes.read_text(encoding="utf8")) if notes.exists() else {}
     return known.get(f"{path}|{Path(path).stat().st_size}")
+
+
+# ---------- importação de uma lista ----------
+def pending_path():
+    """Lista de vídeos já catalogados que esperam a conversão.
+
+    Returns:
+        Path: Arquivo JSON; não existe quando não há nada pendente.
+    """
+    return store.ROOT / stock_videos.FOLDER / ".imports" / "pending.json"
+
+
+def read_pending():
+    """Lê a lista pendente.
+
+    Returns:
+        list: Dados de cada vídeo: file, subject e os outros campos de stock_videos.EDITABLE.
+    """
+    path = pending_path()
+    return json.loads(path.read_text(encoding="utf8")) if path.exists() else []
+
+
+def write_pending(items):
+    """Grava a lista pendente, ou apaga o arquivo se ela acabou.
+
+    Args:
+        items (list): O que ainda falta.
+    """
+    path = pending_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not items:
+        path.unlink(missing_ok=True)
+        return
+    unfinished = path.with_suffix(".tmp")
+    unfinished.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf8")
+    unfinished.replace(path)
+
+
+def copy_with_hash(source, target):
+    """Copia um arquivo e calcula o hash na mesma leitura, porque um HD externo é lento.
+
+    Args:
+        source (Path): O original.
+        target (Path): A cópia.
+
+    Returns:
+        str: Hash sha256.
+    """
+    digest = hashlib.sha256()
+    with source.open("rb") as origin, target.open("wb") as copy:
+        while block := origin.read(store.BLOCK):
+            digest.update(block)
+            copy.write(block)
+    return digest.hexdigest()
+
+
+def import_item(item):
+    """Converte um vídeo da lista e o inclui na biblioteca.
+
+    Args:
+        item (dict): Dados dele.
+
+    Returns:
+        str: O que aconteceu.
+
+    Raises:
+        VideoError: Se o original não estiver acessível ou a conversão falhar.
+    """
+    details = dict(item)
+    source, subject = Path(details.pop("file")), details.pop("subject")
+    if not source.exists():
+        raise stock_videos.VideoError("arquivo não encontrado: o HD está ligado?")
+    folder = store.ROOT / FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    copy = folder / f"original_{source.name}"
+    try:
+        digest = copy_with_hash(source, copy)
+        twin = stock_videos.find_twin(digest)
+        if twin:
+            return f"repetido de {twin}, pulado"
+        converted = convert_video(copy)
+        video = stock_videos.add_video(converted, subject, name=details.get("title"), original_sha256=digest, **details)
+        converted.unlink()
+        return f"{source.stat().st_size / 1e9:.2f} GB → {video['bytes'] / 1e9:.2f} GB, incluído como {video['name']}"
+    finally:
+        copy.unlink(missing_ok=True)
+
+
+def import_pending():
+    """Converte e inclui tudo o que está na lista pendente. O que falhar continua nela.
+
+    Returns:
+        int: 0 se deu tudo certo, 1 se algo falhou.
+    """
+    items = read_pending()
+    failed = []
+    for number, item in enumerate(items, 1):
+        label = f"[{number}/{len(items)}] {Path(item['file']).name}:"
+        print(f"{label} {item.get('title') or 'convertendo'}…", flush=True)
+        try:
+            print(f"{label} {import_item(item)}", flush=True)
+        except (stock_videos.VideoError, OSError, subprocess.CalledProcessError) as error:
+            failed.append(item)
+            print(f"{label} !! {error}", flush=True)
+        write_pending(failed + items[number:])
+    print(f"prontos: {len(items) - len(failed)} de {len(items)}")
+    return 1 if failed else 0

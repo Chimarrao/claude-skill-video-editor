@@ -10,6 +10,7 @@
   video-register, video-list                            referência dos vídeos de apoio
   stock-list, stock-get, stock-add, stock-edit                biblioteca de vídeos de stock; stock-get baixa do Telegram se for preciso
   stock-covers                                          cria a capa e os quadros que faltam
+  stock-import                                          converte e inclui a lista pendente (videos/stock/.imports/pending.json)
   stock-convert                                         converte vídeos pesados para H.264, sem mexer nos originais; se parar, continua de onde estava
   stock-remove                                          tira da biblioteca o que entrou por engano
   variant-save, variant-list, variant-choose, variant-export     variações de lista
@@ -141,6 +142,7 @@ def build_parser():
     )
     command("stock-convert", convert_stock, ("files", {"nargs": "+"}), ("--seconds", {"type": float, "default": float("inf"), "help": "tempo máximo; saída 2 = falta continuar"}))
     command("stock-covers", lambda o: print("sem imagem:", ", ".join(stock_videos.fill_covers()) or "nenhum"))
+    command("stock-import", lambda o: sys.exit(stock_convert.import_pending()))
     command("stock-edit", edit_stock, ("name", {}), ("--subject", {}), *details)
     command("stock-list", lambda o: stock_videos.show_videos(o.text), ("text", {"nargs": "?", "default": ""}))
     command(

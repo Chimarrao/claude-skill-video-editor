@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.responses import FileResponse
 
 from . import audit, auth, config
-from asset_store import stock_videos, video_cloud
+from asset_store import stock_convert, stock_videos, video_cloud
 from common.settings import TELEGRAM_MAX_BYTES
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
@@ -47,7 +47,7 @@ def list_videos(q: str = "", subject: str = "", state: str = "", sort: str = "by
         user (dict): Usuário conectado.
 
     Returns:
-        dict: items, subjects (todos os assuntos), max_bytes (limite por vídeo) e totals, com quantidade e bytes de cada situação da biblioteca inteira.
+        dict: items, subjects (todos os assuntos), frames (quadros por vídeo), pending (vídeos esperando conversão), max_bytes (limite por vídeo) e totals, com quantidade e bytes de cada situação da biblioteca inteira.
     """
     library = stock_videos.find_videos()
     totals = {name: dict(count=0, bytes=0) for name in stock_videos.PLACES}
@@ -57,7 +57,7 @@ def list_videos(q: str = "", subject: str = "", state: str = "", sort: str = "by
     found = [video for video in stock_videos.find_videos(q, subject) if state in ("", video["state"])]
     field = sort if sort in ("name", "duration", "added") else "bytes"
     found.sort(key=lambda video: video[field], reverse=field != "name")
-    return dict(items=found, subjects=sorted({video["subject"] for video in library}), totals=totals, frames=stock_videos.FRAMES, max_bytes=TELEGRAM_MAX_BYTES)
+    return dict(items=found, subjects=sorted({video["subject"] for video in library}), totals=totals, frames=stock_videos.FRAMES, pending=len(stock_convert.read_pending()), max_bytes=TELEGRAM_MAX_BYTES)
 
 
 @router.get("/{name}/thumb")
