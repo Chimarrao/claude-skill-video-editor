@@ -7,7 +7,7 @@ Ordem de tentativa: transcrição já guardada no banco, Groq (com GROQ_API_KEY 
 Grava transcription.json, transcription_raw.json e transcription.txt.
 
     PROMPT="nomes, siglas"   vocabulário (ou o arquivo vocabulary.txt)
-    MODEL=large-v3           modelo local
+    MODEL=large-v2           outro modelo large, só na transcrição local (padrão: large-v3)
     WHISPER_ENGINE=local     não usa o Groq
     FORCE=1                  ignora o que está no banco
 """
@@ -116,6 +116,21 @@ def transcribe_online(audio, vocabulary):
     return {"duration": duration, "segments": segments}
 
 
+def local_model():
+    """Modelo da transcrição feita aqui, sempre um large.
+
+    Returns:
+        str: Nome do modelo.
+    """
+    skill = skill_folder()
+    if skill is None:
+        return "large-v3"
+    sys.path.insert(0, str(skill / "scripts" / "common"))
+    from speech_model import pick_local_model
+
+    return pick_local_model(os.environ.get("MODEL"))
+
+
 def transcribe_here(audio, vocabulary, model_name):
     """Transcreve com o faster-whisper, neste computador.
 
@@ -160,7 +175,7 @@ def main():
         int: 0.
     """
     audio = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_AUDIO
-    model_name, source = os.environ.get("MODEL", "large-v3"), "do banco"
+    source = "do banco"
     if not os.environ.get("FORCE") and run_database("transcript-find", audio, "--output", RESULT):
         result = json.loads(RESULT.read_text(encoding="utf8"))
         RAW_RESULT.write_text(RESULT.read_text(encoding="utf8"), encoding="utf8")
@@ -168,7 +183,8 @@ def main():
         vocabulary = read_vocabulary()
         result, source = transcribe_online(audio, vocabulary), ONLINE_MODEL
         if result is None:
-            result, source = transcribe_here(audio, vocabulary, model_name), model_name
+            source = local_model()
+            result = transcribe_here(audio, vocabulary, source)
         text = json.dumps(result, ensure_ascii=False, indent=1)
         RAW_RESULT.write_text(text, encoding="utf8")
         RESULT.write_text(text, encoding="utf8")

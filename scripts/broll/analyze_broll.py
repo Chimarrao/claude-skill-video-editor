@@ -9,6 +9,11 @@ Trechos candidatos = intervalos entre cortes (curtos são unidos), com score aut
 import argparse, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
+
+import groq_speech  # noqa: E402
+from speech_model import LOCAL_MODEL  # noqa: E402
+
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 # Volume, em dB, de um vídeo sem som, e a partir do qual vale procurar fala
@@ -100,7 +105,7 @@ def _db():
 def transcribe(path):
     # cache no banco (SHA-1 do arquivo + modelo)
     """Transcreve o áudio do clipe reaproveitando o cache do banco (SHA-1 + modelo); salva o resultado novo no banco."""
-    model = os.environ.get("MODEL", "small")
+    model = LOCAL_MODEL
     cache = Path(tempfile.mktemp(suffix=".json"))
     if (
         subprocess.run(
@@ -130,7 +135,21 @@ def transcribe(path):
 
 
 def _transcribe(path):
-    """Transcrição propriamente dita com faster-whisper (primeiros `SPEECH_MAX` s); `None` se a lib não estiver instalada."""
+    """Transcreve os primeiros SPEECH_MAX segundos, pelo Groq ou, sem ele, aqui mesmo.
+
+    Args:
+        path (Path): O clipe.
+
+    Returns:
+        Optional[dict]: Idioma e segmentos; None se não houver como transcrever.
+    """
+    limit = float(os.environ.get("SPEECH_MAX", 600))
+    if groq_speech.is_available():
+        try:
+            phrases = groq_speech.transcribe_file(path, min(limit, ffprobe(path)["duration"]), language=None)
+            return {"language": None, "segments": [{"start": phrase["start"], "end": phrase["end"], "text": phrase["text"]} for phrase in phrases]}
+        except groq_speech.SpeechUnavailable as error:
+            print(f"Groq indisponível ({error}): transcrevendo aqui")
     try:
         from faster_whisper import WhisperModel
     except ImportError:
@@ -142,10 +161,10 @@ def _transcribe(path):
         capture_output=True,
     ).stdout
     w = np.frombuffer(raw, dtype=np.float32)[
-        : int(float(os.environ.get("SPEECH_MAX", 600)) * 16000)
+        : int(limit * 16000)
     ]  # só os primeiros SPEECH_MAX s (padrão 600) p/ não demorar em vídeos longos
-    m = WhisperModel(os.environ.get("MODEL", "small"), device="cpu", compute_type="int8")
-    segments, info = m.transcribe(w, beam_size=3, vad_filter=True, condition_on_previous_text=False)
+    m = WhisperModel(LOCAL_MODEL, device="cpu", compute_type="int8")
+    segments, info = m.transcribe(w, beam_size=5, vad_filter=True, condition_on_previous_text=False)
     return dict(
         language=info.language,
         segments=[dict(start=round(s.start, 2), end=round(s.end, 2), text=s.text.strip()) for s in segments],

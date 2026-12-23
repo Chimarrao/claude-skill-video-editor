@@ -2,26 +2,34 @@
 """Transcreve ../pronto.wav com o tempo de cada palavra (transcription.json e transcription.txt).
 
 Com GROQ_API_KEY no .env, usa o Groq e termina em segundos. Sem a chave, ou quando os créditos do dia acabam, transcreve aqui mesmo:
-em pedaços de 60 s, retomável (rodar de novo até aparecer "transcrição completa"). Áudio trocado é percebido sozinho.
+em pedaços de até 30 s cortados nos silêncios, retomável (rodar de novo até aparecer "transcrição completa"). Áudio trocado é percebido sozinho.
+
+A qualidade vem antes da velocidade: a transcrição daqui usa sempre um modelo large, que leva alguns minutos por minuto de áudio.
 
 Uso: transcribe.py [segundos_por_chamada=130]
     WHISPER_ENGINE=local         não usa o Groq
     vocabulario.txt (opcional)   nomes próprios do vídeo, separados por vírgula
-    WHISPER_MODEL=medium         troca o modelo local (padrão: small)
+    WHISPER_MODEL=large-v2       outro modelo large, só na transcrição local (padrão: large-v3)
 """
 
+import array
 import hashlib
 import os
 import subprocess
 import sys
 import tempfile
 import time
+import wave
 from pathlib import Path
 
 import project
 
-# Tamanho de cada pedaço, em segundos
-CHUNK_SECONDS = 60
+# Tamanho máximo de cada pedaço, em segundos: a janela que o modelo ouve de uma vez
+MAX_CHUNK = 30
+# O corte é procurado nos últimos segundos do pedaço, no ponto mais silencioso
+CUT_SEARCH = 10
+# Duração de cada medida de volume, em segundos
+VOLUME_STEP = 0.1
 # Pasta dos pedaços já transcritos
 CHUNKS_DIR = project.ANIMATION_DIR / "chunks"
 # Narração final do vídeo e a versão mono 16 kHz que o modelo usa
@@ -36,9 +44,42 @@ def audio_signature(path, model):
     return hashlib.sha1(Path(path).read_bytes()).hexdigest() + model
 
 
-def chunk_count(duration):
-    """Quantos pedaços cobrem `duration` (uma sobra menor que 0,05 s não conta)."""
-    return int(duration // CHUNK_SECONDS) + (duration % CHUNK_SECONDS > 0.05)
+def measure_volume(path):
+    """Volume do áudio ao longo do tempo.
+
+    Args:
+        path (Path): WAV mono de 16 bits.
+
+    Returns:
+        list: Uma medida a cada VOLUME_STEP segundos.
+    """
+    volumes = []
+    with wave.open(str(path)) as audio:
+        while frames := audio.readframes(int(audio.getframerate() * VOLUME_STEP)):
+            samples = array.array("h", frames)
+            volumes.append(sum(map(abs, samples)) / len(samples))
+    return volumes
+
+
+def plan_chunks(volumes, duration):
+    """Divide o áudio em pedaços sem cortar palavras.
+
+    Args:
+        volumes (list): Medidas de measure_volume.
+        duration (float): Duração, em segundos.
+
+    Returns:
+        list: Pares (início, fim) em segundos. Cada corte fica no meio do trecho mais silencioso.
+    """
+    chunks, start = [], 0.0
+    while duration - start > MAX_CHUNK:
+        first, last = round((start + MAX_CHUNK - CUT_SEARCH) / VOLUME_STEP), round((start + MAX_CHUNK) / VOLUME_STEP) - 1
+        # soma com os vizinhos: um silêncio de verdade dura mais que uma medida
+        quietest = min(range(first, last), key=lambda index: sum(volumes[index - 1:index + 2]))
+        cut = round((quietest + 0.5) * VOLUME_STEP, 2)
+        chunks.append((start, cut))
+        start = cut
+    return chunks + [(start, duration)]
 
 
 def longest_silences(words, count=3):
@@ -64,13 +105,22 @@ def prepare(model):
     return project.media_duration(MONO_AUDIO)
 
 
-def transcribe_chunk(model, index, vocabulary):
-    """Transcreve um pedaço e devolve os segmentos com tempos relativos ao áudio inteiro."""
-    offset = index * CHUNK_SECONDS
+def transcribe_chunk(model, span, vocabulary):
+    """Transcreve um pedaço.
+
+    Args:
+        model (WhisperModel): Modelo carregado.
+        span (tuple): Início e fim, em segundos.
+        vocabulary (str): Nomes que ajudam o reconhecimento.
+
+    Returns:
+        list: Segmentos com tempos do áudio inteiro.
+    """
+    offset, end = span
     with tempfile.TemporaryDirectory() as folder:
         piece = os.path.join(folder, "piece.wav")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(offset), "-t", str(CHUNK_SECONDS), "-i", str(MONO_AUDIO), piece], check=True)
-        segments, _ = model.transcribe(piece, language="pt", word_timestamps=True, initial_prompt=vocabulary, beam_size=3, vad_filter=False)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(offset), "-t", str(round(end - offset, 2)), "-i", str(MONO_AUDIO), piece], check=True)
+        segments, _ = model.transcribe(piece, language="pt", word_timestamps=True, initial_prompt=vocabulary, beam_size=5, condition_on_previous_text=False, vad_filter=False)
         return [
             {
                 "s": round(segment.start + offset, 2),
@@ -138,14 +188,18 @@ def main():
         int: 0 se terminou, 2 se é preciso rodar de novo.
     """
     budget = float(sys.argv[1]) if len(sys.argv) > 1 else 130
-    model_name = os.environ.get("WHISPER_MODEL", "small")
+    sys.path.insert(0, str(project.skill_root() / "scripts" / "common"))
+    from speech_model import pick_local_model
+
+    model_name = pick_local_model(os.environ.get("WHISPER_MODEL"))
     duration, vocabulary = prepare(model_name), read_vocabulary()
-    total = chunk_count(duration)
     started_here = any(CHUNKS_DIR.glob("c*.json"))
     online = None if started_here else transcribe_online(duration, vocabulary)
     if online:
         save(online)
         return 0
+    chunks = plan_chunks(measure_volume(MONO_AUDIO), duration)
+    total = len(chunks)
     pending = [index for index in range(total) if not (CHUNKS_DIR / f"c{index:02d}.json").exists()]
     if pending:
         # Na máquina virtual o disco é pequeno: o modelo fica ao lado dos vídeos, se a pasta existir
@@ -158,7 +212,7 @@ def main():
         model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
         while pending and time.time() - started < budget:
             index = pending.pop(0)
-            project.write_json(CHUNKS_DIR / f"c{index:02d}.json", transcribe_chunk(model, index, vocabulary))
+            project.write_json(CHUNKS_DIR / f"c{index:02d}.json", transcribe_chunk(model, chunks[index], vocabulary))
             print(f"pedaço {index + 1} de {total}", flush=True)
     if pending:
         print(f"faltam {len(pending)} pedaços: rode de novo")

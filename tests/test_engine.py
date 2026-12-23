@@ -223,7 +223,12 @@ def test_sfx_events_respect_the_cut():
 # ---------- transcrição ----------
 def test_transcription_helpers(tmp_path):
     """Pedaços, assinatura e maiores silêncios."""
-    assert [transcribe.chunk_count(seconds) for seconds in (60, 60.04, 61, 10)] == [1, 1, 2, 1]
+    volumes = [100] * 700
+    volumes[249:253] = [0] * 4
+    chunks = transcribe.plan_chunks(volumes, 70)
+    assert chunks[0][0] == 0 and 24.9 <= chunks[0][1] <= 25.3 and chunks[-1][1] == 70
+    assert all(end - start <= transcribe.MAX_CHUNK for start, end in chunks) and all(before[1] == after[0] for before, after in zip(chunks, chunks[1:]))
+    assert transcribe.plan_chunks([1] * 100, 10) == [(0, 10)]
     (tmp_path / "a.wav").write_bytes(b"1")
     assert transcribe.audio_signature(tmp_path / "a.wav", "small") != transcribe.audio_signature(tmp_path / "a.wav", "medium")
     words = [{"s": 0, "e": 1}, {"s": 3, "e": 4}, {"s": 4.5, "e": 5}]
@@ -266,7 +271,7 @@ def test_quoted_names_and_copy(tmp_path):
     Image.new("RGB", (10, 10)).save(public / "foto.jpg")
     known = {"debian": {"path": "foto.jpg"}, "meu": {"path": "foto.jpg"}}
     (target / "meu.png").touch()
-    catalog = types.SimpleNamespace(PUBLIC_DIR=public, load_catalog=dict, resolve=lambda _, name: known.get(name))
+    catalog = types.SimpleNamespace(PUBLIC_DIR=public, load_catalog=dict, resolve=lambda _, name, year=None: known.get(name))
     assert sync_images.copy_used_images("'debian' 'meu' 'x'", catalog, target) == ["debian"]
     assert Image.open(target / "debian.png").format == "PNG"
     (target / "meu.png").unlink()

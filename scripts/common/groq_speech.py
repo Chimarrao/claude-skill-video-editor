@@ -83,7 +83,7 @@ def transcribe_block(audio, offset=0.0, length=MAX_BLOCK, vocabulary="", languag
         offset (float): Início do pedaço, em segundos.
         length (float): Duração do pedaço, até MAX_BLOCK.
         vocabulary (str): Nomes próprios que ajudam o reconhecimento.
-        language (str): Idioma da fala.
+        language (Optional[str]): Idioma da fala; None deixa o serviço descobrir.
 
     Returns:
         list: Frases com start, end, text e words; os tempos contam do início do áudio inteiro.
@@ -97,7 +97,7 @@ def transcribe_block(audio, offset=0.0, length=MAX_BLOCK, vocabulary="", languag
     with tempfile.TemporaryDirectory() as folder:
         piece = Path(folder) / "bloco.wav"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(offset), "-t", str(min(length, MAX_BLOCK)), "-i", str(audio), "-ac", "1", "-ar", "16000", str(piece)], check=True)
-        fields = [("model", MODEL), ("response_format", "verbose_json"), ("language", language), ("temperature", "0")]
+        fields = [("model", MODEL), ("response_format", "verbose_json"), ("temperature", "0")] + ([("language", language)] if language else [])
         fields += [("timestamp_granularities[]", name) for name in ("word", "segment")]
         if vocabulary:
             fields.append(("prompt", vocabulary[:MAX_PROMPT]))
@@ -119,7 +119,7 @@ def transcribe_file(audio, duration, vocabulary="", language="pt"):
         audio (Path): O áudio.
         duration (float): Duração dele, em segundos.
         vocabulary (str): Nomes próprios que ajudam o reconhecimento.
-        language (str): Idioma da fala.
+        language (Optional[str]): Idioma da fala; None deixa o serviço descobrir.
 
     Returns:
         list: Todas as frases, no formato de transcribe_block.

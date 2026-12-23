@@ -35,7 +35,8 @@ def save_transcript(source, audio, model="large-v3", aligned=False, note=""):
 
 def find_transcript(audio, output="transcription.json", only_aligned=False):
     """Grava em `output` a melhor transcrição guardada. Devolve o código de saída: 0 se achou."""
-    condition = " AND aligned=1" if only_aligned else ""
+    # as feitas com modelos menores que large não servem mais: o áudio é transcrito de novo
+    condition = " AND model LIKE '%large%'" + (" AND aligned=1" if only_aligned else "")
     query = f"SELECT json, model, aligned, created FROM transcripts WHERE sha1=?{condition} ORDER BY aligned DESC, created DESC"
     row = connect().execute(query, (store.file_hash(audio),)).fetchone()
     if not row:
