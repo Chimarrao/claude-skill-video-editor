@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LIB = os.path.join(ROOT, "library")
+LIB = os.path.join(ROOT, "images", "private", "originals")
 CAT = os.path.join(ROOT, "database", "image_catalog.json")
 
 

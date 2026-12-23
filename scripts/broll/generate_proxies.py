@@ -58,7 +58,7 @@ def build_filler():
     current = os.path.abspath(".")
     while current != "/":
         asset = os.path.join(
-            current, ".claude", "skills", "animacao-narracao", "assets", "background_filler.mp4"
+            current, ".claude", "skills", "animacao-narracao", "assets", "brand", "background_filler.mp4"
         )
         if os.path.exists(asset):
             break

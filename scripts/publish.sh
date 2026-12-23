@@ -1,14 +1,36 @@
 #!/usr/bin/env bash
-# Commit + push automático da skill (regra do usuário: TODA alteração na skill é commitada e enviada ao GitHub).
-# Uso: scripts/publish.sh "mensagem do commit"      (rodar depois de editar qualquer arquivo da skill)
-# Antes do commit regenera database/assets.publico.db (só referências) + database/public_images/ (arquivos) a partir de database/assets.db, SEM transcrições (assets.db e database/images/ ficam fora do git).
-set -e
-cd "$(dirname "$0")/.."
-MSG="${1:-atualização da skill}"
-python3 scripts/build_public_db.py   # banco público = só referências; as imagens públicas vão como arquivos em database/public_images/
-git add -A
-if git diff --cached --quiet; then echo "publish: nada a commitar"; exit 0; fi
-git commit -q -m "$MSG
+# Faz o commit das alterações da skill. O push é SEMPRE do usuário (regra dele): só acontece com --push.
+#
+# Uso: scripts/publish.sh "mensagem curta" [--push]
+#
+# Regras da mensagem: uma linha só, sem corpo, dizendo o que mudou de forma genérica
+# (sem nome de vídeo, de canal ou de patrocinador).
+set -euo pipefail
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
-git push -q origin "$(git branch --show-current)" && echo "publish: enviado ($(git log --oneline | head -1))"
+# Raiz da skill, para o script funcionar de qualquer pasta
+cd "$(dirname "$0")/.."
+
+message="${1:-}"
+if [ -z "$message" ]; then
+  echo "uso: scripts/publish.sh \"mensagem curta\" [--push]" >&2
+  exit 1
+fi
+
+# Gate do catálogo: imagem pequena ou fora do índice não entra no repositório
+python3 scripts/images/image_catalog.py check
+# Banco público atualizado (só as linhas de images/public)
+python3 scripts/build_public_db.py
+
+git add -A
+if git diff --cached --quiet; then
+  echo "publish: nada a commitar"
+  exit 0
+fi
+git commit -q -m "$message"
+echo "publish: commit feito ($(git log --oneline -1))"
+
+if [ "${2:-}" = "--push" ]; then
+  git push origin "$(git branch --show-current)"
+else
+  echo "publish: falta o push (é com você): git push"
+fi

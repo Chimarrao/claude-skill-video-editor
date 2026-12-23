@@ -11,7 +11,7 @@ from . import audit, auth, config
 
 router = APIRouter(prefix="/api/skills", tags=["skills"])
 TEXT_EXT = {".md", ".py", ".sh", ".ts", ".tsx", ".js", ".mjs", ".json", ".txt", ".yml", ".yaml", ".css", ".html", ".toml", ".cfg", ".ini", ".csv", ".meta", ".gitignore", ""}
-SKIP_DIRS = {".git", "node_modules", "venv", "venv_align", "__pycache__", "library", "images", "public_images", "dist", ".vite"}
+SKIP_DIRS = {".git", "node_modules", "venv", "venv_align", "__pycache__", "images", "dist", ".vite"}
 MAX_TEXT = 1_500_000
 
 

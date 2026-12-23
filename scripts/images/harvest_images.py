@@ -12,9 +12,9 @@ Como funciona (por assunto):
      (inclui arquivos de "uso justo" que não estão no Commons, como a logo do BeOS);
   2. complementa com a busca do Commons (`commons`), exigindo as palavras do assunto no título;
   3. classifica cada arquivo (logo / tela / foto / objeto) pelo nome, descarta ícones de interface, bandeiras e miniaturas;
-  4. baixa em `library/` (ignorada pelo git) com o nome `<tipo>_<assunto>[_n].<ext>` e grava os metadados (fonte, licença,
+  4. baixa em `images/private/originals/` (ignorada pelo git) com o nome `<tipo>_<assunto>[_n].<ext>` e grava os metadados (fonte, licença,
      autor, dimensões, proporção) em `database/image_catalog.json` (este SIM vai para o git).
-Os arquivos ficam em `library/`; o banco privado (`assets_db.py sync library`) guarda a cópia em base64.
+Os arquivos ficam em `images/private/originals/`; o banco privado (`assets_db.py sync library`) guarda a cópia em base64.
 Educado com os servidores: 1 requisição por vez, pausas e retentativa com espera crescente em caso de 429.
 """
 
@@ -22,7 +22,7 @@ import argparse, hashlib, html, io, json, os, re, sys, time, urllib.parse, urlli
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-LIB = os.path.join(ROOT, "library")
+LIB = os.path.join(ROOT, "images", "private", "originals")
 CATALOG = os.path.join(ROOT, "database", "image_catalog.json")
 UA = "animacao-narracao-skill/1.0 (https://github.com/Chimarrao/claude-skill-video-editor; catalogo de imagens para video educativo) python-urllib"
 sys.path.insert(0, HERE)
@@ -214,7 +214,7 @@ def merge_shards():
 
 
 def repair(shard_k=0, shard_n=1):
-    """Rebaixa os arquivos que estão no catálogo mas não existem em `library/` (por título do arquivo, em lotes de 40), conferindo o SHA-1."""
+    """Rebaixa os arquivos que estão no catálogo mas não existem em `images/private/originals/` (por título do arquivo, em lotes de 40), conferindo o SHA-1."""
     cat = load_catalog()
     files = set(os.listdir(LIB)) if os.path.isdir(LIB) else set()
     faltam = sorted(k for k, v in cat["images"].items() if v["file"] not in files)
@@ -354,7 +354,7 @@ def main():
     ap.add_argument("--refresh", help="slug a recolher do zero")
     ap.add_argument("--shard", help="K/N: este worker colhe os assuntos de índice K (mod N); use vários em paralelo e depois --merge")
     ap.add_argument("--merge", action="store_true", help="junta os catálogos dos workers")
-    ap.add_argument("--repair", action="store_true", help="rebaixa arquivos do catálogo que faltam em library/ (use com --shard K/N para paralelizar)")
+    ap.add_argument("--repair", action="store_true", help="rebaixa arquivos do catálogo que faltam em images/private/originals/ (use com --shard K/N para paralelizar)")
     ap.add_argument("--max-logo", type=int, default=3)
     ap.add_argument("--max-tela", type=int, default=4)
     ap.add_argument("--max-foto", type=int, default=2)

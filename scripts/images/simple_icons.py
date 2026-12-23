@@ -2,13 +2,13 @@
 """Baixa logos de marcas do Simple Icons (CC0, SVG monocromático na cor oficial da marca) → PNG transparente 512 px na biblioteca + catálogo.
 Uso: python simple_icons.py slug [slug ...]      (slug = nome no site simpleicons.org, ex.: archlinux docker rust)
      python simple_icons.py --list-file lista.txt
-Grava library/logo_si_<slug>.png (quality ok, license "CC0 (Simple Icons)"); marcas registradas continuam sendo das empresas: use como identificação editorial.
+Grava images/private/originals/logo_si_<slug>.png (quality ok, license "CC0 (Simple Icons)"); marcas registradas continuam sendo das empresas: use como identificação editorial.
 Requer rsvg-convert (brew install librsvg)."""
 
 import hashlib, json, os, subprocess, sys, time, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LIB = os.path.join(ROOT, "library")
+LIB = os.path.join(ROOT, "images", "private", "originals")
 CAT = os.path.join(ROOT, "database", "image_catalog.json")
 UA = {"User-Agent": "animacao-narracao-skill/1.0 (logos editoriais)"}
 

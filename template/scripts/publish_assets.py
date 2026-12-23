@@ -1,4 +1,4 @@
-"""Publica na biblioteca da skill (assets/) as imagens deste projeto que ainda não existem lá (logo_*, foto_*, tela_*, etc.)
+"""Publica na biblioteca da skill (images/private/originals/) as imagens deste projeto que ainda não existem lá (logo_*, foto_*, tela_*, etc.)
 para reaproveitar em outros projetos. Uso: python scripts/publish_assets.py"""
 
 import os, shutil, glob
@@ -6,7 +6,7 @@ import os, shutil, glob
 d = os.path.abspath(".")
 lib = None
 while d != "/":
-    c = os.path.join(d, ".claude", "skills", "animacao-narracao", "assets")
+    c = os.path.join(d, ".claude", "skills", "animacao-narracao", "images", "private", "originals")
     if os.path.isdir(c):
         lib = c
         break

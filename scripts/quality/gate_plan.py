@@ -56,7 +56,8 @@ catalog = {}
 cat_path = ROOT / "database" / "image_catalog.json"
 if cat_path.exists():
     catalog = json.load(open(cat_path, encoding="utf8")).get("images", {})
-assets = {p.stem for p in (ROOT / "assets").glob("*") if p.is_file()}
+public = json.load(open(ROOT / "images" / "public" / "catalog.json", encoding="utf8"))
+assets = {"logo_" + alias for alias, target in public["aliases"].items() if target.startswith("logos/")}
 subjects = {}  # slug -> melhor nome de arquivo de logo/foto
 for name, v in catalog.items():
     if v.get("quality", "ok") == "ok":  # só sugere imagem verificada (check/low ficam de fora)

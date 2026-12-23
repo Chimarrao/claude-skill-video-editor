@@ -30,13 +30,13 @@ export default function Dashboard() {
         <Box title="Qualidade das imagens" kind="plain"><Bars data={quals} colors={{'Boas (ok)': '#00a65a', 'Descartadas (low)': '#dd4b39', 'Para conferir (check)': '#f39c12'}} /></Box>
         <Box title="Armazenamento" kind="plain" tools={<button className="btn ghost sm" onClick={reload}>↻</button>}>
           <div className="col">
-            {[['library/ (arquivos originais)', st.library_bytes], ['database/images (banco privado)', st.images_dir_bytes], ['public_images (GitHub)', st.public_images_bytes], ['assets.db', st.db_bytes], ['assets.publico.db', st.public_db_bytes]].map(([l, v]) => (
+            {[['images/private/originals/ (arquivos originais)', st.library_bytes], ['images/private/bank (banco privado)', st.images_dir_bytes], ['public_images (GitHub)', st.public_images_bytes], ['assets.db', st.db_bytes], ['assets.publico.db', st.public_db_bytes]].map(([l, v]) => (
               <div key={l}>
                 <div className="row small" style={{justifyContent: 'space-between'}}><span>{l}</span><span className="muted">{fmtBytes(v)}</span></div>
                 <div className="bar"><i style={{width: `${Math.max(1, (100 * v) / maxStore)}%`, background: '#3c8dbc'}} /></div>
               </div>
             ))}
-            <div className="muted small">{fmtNum(st.library_files)} arquivos na library/</div>
+            <div className="muted small">{fmtNum(st.library_files)} arquivos na images/private/originals/</div>
           </div>
         </Box>
         <Box title="Git" kind={git.data?.clean ? 'ok' : 'warn'} tools={<Link to="/git">abrir →</Link>}>

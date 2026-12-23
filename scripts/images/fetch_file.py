@@ -5,7 +5,7 @@ Use quando a colheita por assunto (harvest_images.py) não trouxe a imagem exata
 CLÁSSICA do Windows 9x em vez da moderna:
   python fetch_file.py --slug bsod_windows_9x --kind tela "File:Windows 9X BSOD.png" "File:Windows Me BSoD Windows 01.png"
   python fetch_file.py --slug beos --kind logo --host en.wikipedia.org "File:BeOS logo.png"
-Saída: library/<tipo>_<slug>[_n].<ext> + entrada em database/image_catalog.json (mesmos metadados da colheita: licença, fonte, proporção).
+Saída: images/private/originals/<tipo>_<slug>[_n].<ext> + entrada em database/image_catalog.json (mesmos metadados da colheita: licença, fonte, proporção).
 Para achar o título certo: https://commons.wikimedia.org/w/index.php?search=...&ns6=1
 """
 

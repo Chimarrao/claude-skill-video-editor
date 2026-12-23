@@ -62,9 +62,9 @@ def frames_to_us(n):  # frames -> microssegundos
     return int(round(n * 1_000_000 / FPS))
 
 
-DEFAULT_FILLER = HERE.parent.parent / "assets" / "background_filler.mp4"  # 20 s (fallback: várias cópias)
+DEFAULT_FILLER = HERE.parent.parent / "assets" / "brand" / "background_filler.mp4"  # 20 s (fallback: várias cópias)
 LONG_FILLER = (
-    HERE.parent.parent / "assets" / "background_filler_20min.mp4"
+    HERE.parent.parent / "assets" / "brand" / "background_filler_20min.mp4"
 )  # 20 min (padrão: 1 segmento aparado)
 
 

@@ -4,7 +4,7 @@
 # Gera engine/*_mock* (apagáveis). Os tempos reais vêm depois, com o áudio.
 export LD_LIBRARY_PATH=$HOME/libs/root/usr/lib/x86_64-linux-gnu NODE_PATH=$HOME/pp/node_modules CHROME=$(find $HOME/pp/browsers -name chrome-headless-shell -type f | head -1)
 cd "$(dirname "$0")"; DUR=${2:-620}
-cat engine/scene_head.js engine/scene_body.js > engine/scene.js && node --check engine/scene.js || exit 1
+python3 medir_logos.py && cat engine/scene_head.js engine/scene_body.js > engine/scene.js && node --check engine/scene.js || exit 1
 python3 anchors_texto.py "$1" | python3 -c "
 import sys,re,json
 T={}

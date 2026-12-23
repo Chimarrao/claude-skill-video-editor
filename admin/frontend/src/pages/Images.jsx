@@ -313,14 +313,14 @@ function ImageDetail({name, user, onClose, onChanged, onNav}) {
       </>}>
       <div className="grid2" style={{gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr)'}}>
         <div>
-          <div className="pic-big" style={{cursor: 'zoom-in'}} onClick={() => setZoom(true)}>{d.data.file_exists ? <img src={thumbUrl(name, 1000)} alt={name} /> : <span className="muted">Arquivo ausente na library/</span>}</div>
+          <div className="pic-big" style={{cursor: 'zoom-in'}} onClick={() => setZoom(true)}>{d.data.file_exists ? <img src={thumbUrl(name, 1000)} alt={name} /> : <span className="muted">Arquivo ausente na images/private/originals/</span>}</div>
           <div className="row small" style={{marginTop: 8}}>
             <Badge kind={KIND[e.kind]?.[1]}>{KIND[e.kind]?.[0] || e.kind}</Badge>
             <span className="muted">{e.width}×{e.height} · {fmtBytes(d.data.file_bytes ?? e.bytes)} · proporção {e.aspect} ({e.aspect_class})</span>
           </div>
           <div style={{marginTop: 10, padding: 10, border: '1px solid var(--line)', borderRadius: 4}} className="small">
             <b>{d.data.public ? '🌐 ' : '🔒 '}GitHub:</b> {d.data.public_reason}
-            {d.data.public_copy && <div className="muted">Há cópia pública em database/public_images.</div>}
+            {d.data.public_copy && <div className="muted">Há cópia pública em images/public.</div>}
           </div>
         </div>
         <div className="col">
@@ -389,19 +389,19 @@ function FileCheck({user}) {
   const [busy, setBusy] = useState(false);
   const run = async () => { setBusy(true); try { setR(await api('/api/images/check-files', {method: 'POST'})); } catch (e) { toast.err(e); } setBusy(false); };
   const purge = async () => {
-    if (!(await confirm({title: 'Remover entradas sem arquivo', message: `Excluir do catálogo/banco as ${r.missing_total} entradas cujo arquivo não existe mais na library/?`, danger: true, ok: 'Remover'}))) return;
+    if (!(await confirm({title: 'Remover entradas sem arquivo', message: `Excluir do catálogo/banco as ${r.missing_total} entradas cujo arquivo não existe mais na images/private/originals/?`, danger: true, ok: 'Remover'}))) return;
     try { const x = await api('/api/images/bulk', {method: 'POST', body: {names: r.missing, action: 'delete'}}); toast.ok(`${x.done} entradas removidas`); run(); } catch (e) { toast.err(e); }
   };
   return (
     <Box title="Catálogo × disco" tools={<button className="btn sm" onClick={run} disabled={busy}>{busy ? 'Conferindo…' : 'Conferir agora'}</button>}>
-      {!r ? <div className="muted">Compara o catálogo com a pasta library/: acha entradas sem arquivo e arquivos soltos sem entrada.</div> : (
+      {!r ? <div className="muted">Compara o catálogo com a pasta images/private/originals/: acha entradas sem arquivo e arquivos soltos sem entrada.</div> : (
         <div className="grid2">
           <div>
             <h4>Entradas sem arquivo ({r.missing_total})</h4>
             {r.missing.length ? <><pre className="small" style={{maxHeight: 280, overflow: 'auto'}}>{r.missing.join('\n')}</pre>{user.role !== 'viewer' && <button className="btn bad sm" style={{marginTop: 8}} onClick={purge}>Remover essas entradas</button>}</> : <div className="muted">✅ Todas as entradas têm arquivo.</div>}
           </div>
           <div>
-            <h4>Arquivos soltos na library/ ({r.orphans_total})</h4>
+            <h4>Arquivos soltos na images/private/originals/ ({r.orphans_total})</h4>
             {r.orphans.length ? <pre className="small" style={{maxHeight: 280, overflow: 'auto'}}>{r.orphans.join('\n')}</pre> : <div className="muted">✅ Nenhum arquivo solto.</div>}
           </div>
         </div>

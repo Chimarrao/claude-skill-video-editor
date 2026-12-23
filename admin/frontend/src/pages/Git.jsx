@@ -86,7 +86,7 @@ function Size() {
     <div className="grid2">
       <Box title="Repositório" kind={s.git_bytes > 500 * 1024 ** 2 ? 'warn' : 'ok'}>
         <div className="kv"><div>Pasta .git</div><div><b>{fmtBytes(s.git_bytes)}</b></div><div>Arquivos versionados</div><div>{fmtNum(s.tracked)} · {fmtBytes(s.tracked_bytes)}</div><div>Limite por arquivo</div><div>100 MB (GitHub)</div></div>
-        <div className="muted small" style={{marginTop: 10}}>O GitHub bloqueia arquivos acima de 100 MB e recomenda repositórios abaixo de ~1 GB. Imagens grandes ficam fora (library/ e database/images/ são ignoradas).</div>
+        <div className="muted small" style={{marginTop: 10}}>O GitHub bloqueia arquivos acima de 100 MB e recomenda repositórios abaixo de ~1 GB. Imagens grandes ficam fora (images/private/originals/ e images/private/bank/ são ignoradas).</div>
       </Box>
       <Box title="Maiores arquivos versionados" kind="plain">
         <div className="col" style={{gap: 6}}>{s.biggest.map((f) => <div key={f.path}><div className="row small" style={{justifyContent: 'space-between'}}><span className="mono" style={{wordBreak: 'break-all'}}>{f.path}</span><span className="muted">{fmtBytes(f.bytes)}</span></div><div className="bar"><i style={{width: `${(100 * f.bytes) / max}%`, background: f.bytes > 50 * 1024 ** 2 ? '#dd4b39' : '#3c8dbc'}} /></div></div>)}</div>

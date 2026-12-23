@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """TESTE da colheita de imagens (sem rede): o merge dos workers NUNCA pode apagar um arquivo já catalogado, e o worker só grava o que acrescentou.
  H1 worker grava apenas o novo (não copia o catálogo principal)      H2 merge com shard que repete o principal não apaga arquivos
- H3 duplicata por SHA-1 com OUTRO nome é descartada (e só o arquivo dela)   H4 reparo lista exatamente o que falta em library/
+ H3 duplicata por SHA-1 com OUTRO nome é descartada (e só o arquivo dela)   H4 reparo lista exatamente o que falta em images/private/originals/
 """
 
 import json, os, sys, tempfile
@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "images"))
 import harvest_images as h  # noqa: E402
 
 tmp = Path(tempfile.mkdtemp(prefix="harv_"))
-h.LIB = str(tmp / "library")
+h.LIB = str(tmp / "originais")
 h.CATALOG = str(tmp / "database" / "image_catalog.json")
 os.makedirs(h.LIB)
 os.makedirs(tmp / "database")

@@ -17,13 +17,13 @@ JOBS_DIR = DATA / "jobs"
 for d in (DATA, THUMBS, BACKUPS, JOBS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
-LIB = SKILL_ROOT / "library"
+LIB = SKILL_ROOT / "images" / "private" / "originals"
 DB_DIR = SKILL_ROOT / "database"
 CATALOG = DB_DIR / "image_catalog.json"
 ASSETS_DB = DB_DIR / "assets.db"
 PUBLIC_DB = DB_DIR / "assets.publico.db"
-IMG_DIR = DB_DIR / "images"  # arquivos referenciados pelo banco privado
-PUBLIC_IMG = DB_DIR / "public_images"
+IMG_DIR = SKILL_ROOT / "images" / "private" / "bank"  # arquivos referenciados pelo banco privado
+PUBLIC_IMG = SKILL_ROOT / "images" / "public"
 SUBJECTS_PY = SKILL_ROOT / "scripts" / "images" / "subjects.py"
 FRONT_DIST = ADMIN_ROOT / "frontend" / "dist"
 

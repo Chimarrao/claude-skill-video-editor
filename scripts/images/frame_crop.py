@@ -2,7 +2,7 @@
 """Extrai UM quadro de um vídeo (B-roll do usuário) e recorta uma região → imagem da biblioteca (para jogos/telas que não existem em fontes públicas).
 Uso: python frame_crop.py <video> <segundos> <nome_sem_ext> [--crop x0,y0,x1,y1 (frações 0–1)] [--kind obj|tela|foto] [--slug assunto]
 Ex.: frame_crop.py ../assets/rx580.mp4 150 obj_game_alan_wake_2 --crop 0.19,0.0,0.5,0.82 --kind obj --slug game_alan_wake_2   (quadro do lado Windows sem o HUD de FPS)
-Grava library/<nome>.jpg e o catálogo (nonfree: frame de vídeo de terceiros, só ilustração)."""
+Grava images/private/originals/<nome>.jpg e o catálogo (nonfree: frame de vídeo de terceiros, só ilustração)."""
 
 import argparse, hashlib, json, os, subprocess, tempfile
 
@@ -25,7 +25,7 @@ x0, y0, x1, y1 = [float(v) for v in a.crop.split(",")]
 im = im.crop((int(x0 * im.width), int(y0 * im.height), int(x1 * im.width), int(y1 * im.height)))
 if im.width > a.width:
     im = im.resize((a.width, int(im.height * a.width / im.width)), Image.LANCZOS)
-out = os.path.join(ROOT, "library", a.name + ".jpg")
+out = os.path.join(ROOT, "images", "private", "originals", a.name + ".jpg")
 im.save(out, quality=90)
 cat = json.load(open(os.path.join(ROOT, "database", "image_catalog.json"), encoding="utf8"))
 cat["images"][a.name] = dict(

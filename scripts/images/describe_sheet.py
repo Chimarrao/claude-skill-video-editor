@@ -32,7 +32,7 @@ for i, n in enumerate(names):
     x, y = (i % a.cols) * C, (i // a.cols) * C
     d.rectangle([x, y, x + C - 3, y + C - 3], fill=(200, 200, 200) if cat[n]["kind"] == "logo" else (90, 90, 90))
     try:
-        f = os.path.join(ROOT, "library", cat[n]["file"])
+        f = os.path.join(ROOT, "images", "private", "originals", cat[n]["file"])
         im = Image.open(f)
         im.draft("RGB", (C * 2, C * 2))
         im = im.convert("RGBA")

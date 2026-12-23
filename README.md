@@ -73,7 +73,7 @@ Depois, no Claude Code, peça: *"crie as animações e o projeto do CapCut para 
 | `assets/` | logos e fundos de preenchimento (o de 20 min **não** vai para o repositório) |
 | `admin/` | painel local (Electron + React + FastAPI, porta 9123): administra imagens, assuntos, banco, skills, projetos, tarefas e Git — ver `admin/README.md` |
 | `database/` | `assets.publico.db` (SQLite só com referências) + `public_images/` (arquivos das logos/miniaturas públicas) e `image_catalog.json` (fonte, licença e proporção de cada imagem colhida) |
-| `library/` | **ignorada pelo git**: imagens colhidas (recriáveis com `scripts/images/harvest_images.py`) |
+| `images/private/originals/` | **ignorada pelo git**: imagens colhidas (recriáveis com `scripts/images/harvest_images.py`) |
 | `references/` | aprendizados de edições reais |
 | `private/` | **ignorado pelo git**: pacote de marca do CapCut, assets de vídeos específicos |
 
@@ -81,7 +81,7 @@ Depois, no Claude Code, peça: *"crie as animações e o projeto do CapCut para 
 Música de fundo, avatar no canto, propaganda e vinheta final entram no CapCut a partir de um pacote extraído de um projeto seu (`scripts/capcut/extract_brand_pack.py`), guardado em `private/` e **nunca versionado**. Veja `SKILL.md`.
 
 ## Fundo de preenchimento de 20 min
-`assets/background_filler_20min.mp4` (1,1 GB) não está no repositório. Sem ele o gerador usa `background_filler.mp4` (20 s) em cópias sequenciais. Para gerar o seu: repita um vídeo curto até 20 min com `ffmpeg -stream_loop`.
+`assets/brand/background_filler_20min.mp4` (1,1 GB) não está no repositório. Sem ele o gerador usa `background_filler.mp4` (20 s) em cópias sequenciais. Para gerar o seu: repita um vídeo curto até 20 min com `ffmpeg -stream_loop`.
 
 ## Testes
 ```bash

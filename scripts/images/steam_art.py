@@ -3,14 +3,14 @@
 O Wikimedia/Commons NÃO serve para jogos (traz fotos de pessoas/eventos): use este script para qualquer jogo à venda na Steam.
 Uso: python steam_art.py slug:appid [slug:appid ...]          ex.: cyberpunk:1091500 rdr2:1174180
      python steam_art.py --search "Resident Evil Requiem"      (acha o appid pela busca da loja)
-Saída: library/obj_game_<slug>.jpg (capa 600x900 — usar como poster), library/tela_game_<slug>.jpg (hero 1920x620, largo) e
-       library/foto_game_<slug>_banner.jpg (header 460x215) quando existirem. Uso editorial/ilustração (nonfree=True no catálogo).
+Saída: images/private/originals/obj_game_<slug>.jpg (capa 600x900 — usar como poster), images/private/originals/tela_game_<slug>.jpg (hero 1920x620, largo) e
+       images/private/originals/foto_game_<slug>_banner.jpg (header 460x215) quando existirem. Uso editorial/ilustração (nonfree=True no catálogo).
 Jogo fora da Steam (ex.: Alan Wake 2, só Epic): recorte um quadro do gameplay do próprio B-roll (`frame_crop.py`)."""
 
 import hashlib, json, os, sys, time, urllib.parse, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LIB = os.path.join(ROOT, "library")
+LIB = os.path.join(ROOT, "images", "private", "originals")
 CAT = os.path.join(ROOT, "database", "image_catalog.json")
 UA = {"User-Agent": "animacao-narracao-skill/1.0 (ilustracao editorial)"}
 CDN = "https://cdn.akamai.steamstatic.com/steam/apps/{id}/{k}.jpg"

@@ -3,6 +3,7 @@
 import json,os,re,subprocess,sys
 from anchors import resolve
 from blocks import *
+import medir_logos   # atualiza engine/logos_medidas.js (gate de logo cortada)
 T,miss,W=resolve(); assert not miss,miss
 HERE=os.path.dirname(os.path.abspath(__file__))
 DUR=float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',HERE+'/../pronto.wav']))

@@ -43,7 +43,7 @@ meta = json.load(open(cwd / "src/scenes/scene1.meta"))
 scenes = {c["id"]: c for c in json.load(open(cwd / "src/scenes/scenes.json"))}
 spec = json.load(open(cwd / args.spec))
 clips = sorted(spec.get("clips", []), key=lambda c: c["t_start"])
-filler = Path(spec.get("filler") or ROOT / "assets" / "background_filler.mp4")
+filler = Path(spec.get("filler") or ROOT / "assets" / "brand" / "background_filler.mp4")
 events = {e["name"]: e["targetTime"] for e in meta["timeEvents"]}
 light = [tuple(x) for x in plan.get("overlay_light", [])]
 

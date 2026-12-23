@@ -602,21 +602,41 @@ def Impact(id, entry, lines, tag="atenção", style=None):
 
 # ---------- layout ----------
 def _library():
-    """Pastas de imagens da skill: `assets/` (logos curadas) e `library/` (colheita da Wikipédia/Commons, ignorada pelo git).
+    """Pastas de imagens da skill: `images/public` (aprovadas, via `_public_image`) e `images/private/originals/` (colheita da Wikipédia/Commons, ignorada pelo git).
     Sobe os diretórios até achar `.claude/skills/animacao-narracao`."""
     d = os.path.abspath(".")
     while d != "/":
         base = os.path.join(d, ".claude", "skills", "animacao-narracao")
-        pastas = [os.path.join(base, n) for n in ("assets", "library") if os.path.isdir(os.path.join(base, n))]
+        pastas = [os.path.join(base, n) for n in ("images/private/originals",) if os.path.isdir(os.path.join(base, n))]
         if pastas:
             return pastas
         d = os.path.dirname(d)
     return []
 
 
+def _public_image(name):
+    """Caminho da imagem aprovada em images/public (por apelido, pasta ou caminho completo), ou None."""
+    import sys
+
+    for folder in _library():
+        root = folder.split("images" + os.sep + "private")[0]
+        sys.path.insert(0, os.path.join(root, "scripts", "images"))
+        import image_catalog
+
+        image = image_catalog.resolve(image_catalog.load_catalog(), name[5:] if name.startswith("logo_") else name)
+        return str(image_catalog.PUBLIC_DIR / image["path"]) if image else None
+    return None
+
+
 def pull_asset(name):
-    """Reaproveita imagens entre projetos: se src/images/<nome>.* não existe, copia da biblioteca da skill (assets/, depois library/);
+    """Reaproveita imagens entre projetos: se src/images/<nome>.* não existe, copia da biblioteca da skill (assets/, depois images/private/originals/);
     imagens da colheita maiores que 1600 px são reduzidas (o Motion Canvas não precisa de 4K para um logo de 200 px)."""
+    f = _public_image(name)
+    if f:
+        import shutil
+
+        shutil.copy(f, f"src/images/{name}{os.path.splitext(f)[1]}")
+        return True
     for lib in _library():
         for ext in ("png", "jpg", "webp", "svg"):
             f = os.path.join(lib, f"{name}.{ext}")

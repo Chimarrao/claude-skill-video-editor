@@ -9,7 +9,7 @@ from copy import deepcopy
 import os as _os,sys as _sys;_sys.path.insert(0,_os.path.dirname(_os.path.abspath(__file__)));import promo as PR
 D=PR.DRAFT
 H=PR.PASTA+'/animacao'
-SFX=os.path.expanduser('~/mnt/Tecnologia/.claude/skills/animacao-narracao/assets/sfx')
+SFX=H+'/engine/assets/sfx'
 import sys;sys.path.insert(0,os.path.expanduser('~/mnt/Tecnologia/.claude/skills/animacao-narracao/scripts/capcut'))
 import native_captions as NC
 # legendas: (1) as feitas à mão pelo usuário têm prioridade; (2) senão, nativas geradas (ATIVO POR PADRÃO; NATIVE_CAPTIONS=0 ou animacao/native_captions.off desliga)
@@ -20,9 +20,9 @@ PLAN=json.load(open(H+'/plan.json'));EV=json.load(open(H+'/ev.json'))['ev']
 VOL={'whoosh':.20,'pop':.22,'tick':.15,'hit':.35};SFX_GAIN=0.5      # mesmo ganho efetivo da trilha contínua anterior
 import sys;sys.path.insert(0,H);import promo as PR;PT,RS,_l,_n=PR.cut();_pv=PR.PROMO_VIDEO
 import subprocess as _sp
-PD=float(_sp.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',_pv]))
+PD=PR.dur()
 SHIFT=lambda t:(t if t<=PT else t+PD-(RS-PT))
-PEV=json.load(open(PR.PROMO_EV))['ev']
+PEV=json.load(open(PR.PROMO_EV))['ev'] if PR.PECA else []
 def uid(): return str(uuid.uuid4()).upper()
 def wav_dur(n):
     import subprocess;return int(float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'{SFX}/{n}.wav']))*1e6)

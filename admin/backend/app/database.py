@@ -42,12 +42,12 @@ def overview(user=Depends(auth.current_user)):
             no_banco=len(rows),
             fora_do_banco=len([n for n in imgs if n not in rows]),
             banco_sem_catalogo=len([n for n in rows if n not in imgs]),
-            arquivos_ausentes=len([n for n, f in rows.items() if f and not (config.DB_DIR / f).exists() and not (config.IMG_DIR / f.split("/")[-1]).exists()]),
+            arquivos_ausentes=len([n for n, f in rows.items() if f and not (config.SKILL_ROOT / f).exists()]),
         )
     out["pastas"] = dict(
         library=len([1 for _ in config.LIB.glob("*")]) if config.LIB.exists() else 0,
-        images=len([1 for _ in config.IMG_DIR.glob("*")]) if config.IMG_DIR.exists() else 0,
-        public_images=len([1 for _ in config.PUBLIC_IMG.glob("*")]) if config.PUBLIC_IMG.exists() else 0,
+        images=len([1 for _ in config.IMG_DIR.glob("*/*/*")]) if config.IMG_DIR.exists() else 0,
+        public_images=len([1 for _ in config.PUBLIC_IMG.glob("**/*.*")]) if config.PUBLIC_IMG.exists() else 0,
     )
     return out
 

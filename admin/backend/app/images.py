@@ -181,7 +181,7 @@ def detail(name: str, user=Depends(auth.current_user)):
         public_reason=catalog.public_reason(e),
         db=catalog.db_row(name),
         usages=_find_usages(name),
-        public_copy=any((config.PUBLIC_IMG / f"{name}.{x}").exists() for x in catalog.EXTS),
+        public_copy=False,
     )
 
 
@@ -266,10 +266,9 @@ def edit(name: str, body: dict = Body(...), user=Depends(auth.editor)):
 def _remove_files(name: str, e: dict) -> list:
     removed = []
     cand = [catalog.file_of(e)]
-    cand += [config.IMG_DIR / f"{name}.{x}" for x in catalog.EXTS]
-    cand += [config.PUBLIC_IMG / f"{name}.{x}" for x in catalog.EXTS]
+    cand += [p for x in catalog.EXTS for p in config.IMG_DIR.glob(f"*/*/{name}.{x}")]
     for p in cand:
-        if p.exists() and (config.inside(p, config.LIB) or config.inside(p, config.DB_DIR)):
+        if p.exists() and (config.inside(p, config.LIB) or config.inside(p, config.IMG_DIR)):
             p.unlink()
             removed.append(str(p.relative_to(config.SKILL_ROOT)))
     for t in config.THUMBS.glob(f"{name}_*.png"):
@@ -313,17 +312,18 @@ def rename(name: str, body: dict = Body(...), user=Depends(auth.editor)):
     ext = f.suffix
     if f.exists():
         f.rename(config.LIB / f"{new}{ext}")
-    for src, dst in ((config.IMG_DIR, config.IMG_DIR), (config.PUBLIC_IMG, config.PUBLIC_IMG)):
-        p = src / f"{name}{ext}"
-        if p.exists():
-            p.rename(dst / f"{new}{ext}")
+    ref = None
+    for p in list(config.IMG_DIR.glob(f"*/*/{name}{ext}")):
+        target = p.with_name(f"{new}{ext}")
+        p.rename(target)
+        ref = target.relative_to(config.SKILL_ROOT).as_posix()
     data["images"].pop(name)
     e["name"], e["file"] = new, f"{new}{ext}"
     data["images"][new] = e
     c = catalog.db()
     if c:
         try:
-            c.execute("UPDATE assets SET name=?, file=? WHERE name=?", (new, f"images/{new}{ext}", name))
+            c.execute("UPDATE assets SET name=?, file=COALESCE(?, file) WHERE name=?", (new, ref, name))
             c.commit()
         finally:
             c.close()
@@ -361,7 +361,7 @@ def _register(raw: bytes, kind: str, subject: str, license: str, nonfree: bool, 
             raise HTTPException(409, f"Já existe uma imagem chamada {name}")
     else:
         name = _new_name(kind, subject, data)
-    config.LIB.mkdir(exist_ok=True)
+    config.LIB.mkdir(parents=True, exist_ok=True)
     path = config.LIB / f"{name}.{ext}"
     path.write_bytes(raw)
     w, h = im.size if im else (None, None)
@@ -378,16 +378,16 @@ def _register(raw: bytes, kind: str, subject: str, license: str, nonfree: bool, 
     data["images"][name] = entry
     catalog.recount_subjects(data, {subject})
     catalog.save(data)
-    # banco privado: arquivo compactado em database/images + linha em assets
+    # banco privado: arquivo compactado em images/private/bank + linha em assets
     try:
         adb = assets_db()
-        config.IMG_DIR.mkdir(exist_ok=True)
+        reference = adb.bank_reference(name, ext, catalog.KIND_CATEGORY.get(kind, "object"), subject)
         packed = adb.compact_for_db(str(path), ext)
-        (config.IMG_DIR / f"{name}.{ext}").write_bytes(packed)
+        adb.write_bank_file(reference, packed)
         c = adb.connect()
         c.execute(
             "INSERT OR REPLACE INTO assets(name, ext, mime, bytes, width, height, category, origin, added, file, subject, kind, tags, license, source_url, aspect, nonfree, quality) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (name, ext, mimetypes.guess_type(path.name)[0] or "image/" + ext, len(packed), w, h, catalog.KIND_CATEGORY.get(kind, "object"), "painel", time.strftime("%Y-%m-%d"), f"images/{name}.{ext}", subject, kind, " ".join(tags), license, source_url, entry["aspect"], int(nonfree), "ok"),
+            (name, ext, mimetypes.guess_type(path.name)[0] or "image/" + ext, len(packed), w, h, catalog.KIND_CATEGORY.get(kind, "object"), "painel", time.strftime("%Y-%m-%d"), reference, subject, kind, " ".join(tags), license, source_url, entry["aspect"], int(nonfree), "ok"),
         )
         c.commit()
         c.close()
@@ -500,7 +500,7 @@ def export_zip(body: dict = Body(...), user=Depends(auth.current_user)):
 
 @router.post("/check-files")
 def check_files(user=Depends(auth.current_user)):
-    """Confere catálogo × disco: entradas sem arquivo e arquivos soltos na library/ sem entrada no catálogo."""
+    """Confere catálogo × disco: entradas sem arquivo e arquivos soltos na images/private/originals/ sem entrada no catálogo."""
     imgs = catalog.images()
     missing = [n for n, e in imgs.items() if not catalog.file_of(e).exists()]
     known = {e.get("file") for e in imgs.values()}

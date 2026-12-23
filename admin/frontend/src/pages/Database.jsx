@@ -42,7 +42,7 @@ function Overview({user}) {
             <div>Arquivos ausentes</div><div>{c.arquivos_ausentes ? <Badge kind="bad">{c.arquivos_ausentes}</Badge> : <Badge kind="ok">0</Badge>}</div>
           </div>}
           <hr style={{border: 0, borderTop: '1px solid var(--line)', margin: '12px 0'}} />
-          <div className="kv small"><div>library/</div><div>{fmtNum(o.pastas.library)} arquivos</div><div>database/images/</div><div>{fmtNum(o.pastas.images)} arquivos</div><div>database/public_images/</div><div>{fmtNum(o.pastas.public_images)} arquivos</div></div>
+          <div className="kv small"><div>images/private/originals/</div><div>{fmtNum(o.pastas.library)} arquivos</div><div>images/private/bank/</div><div>{fmtNum(o.pastas.images)} arquivos</div><div>images/public/</div><div>{fmtNum(o.pastas.public_images)} arquivos</div></div>
         </Box>
       </div>
       {canEdit && (

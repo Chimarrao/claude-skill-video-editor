@@ -1,5 +1,5 @@
 # arquivos grandes / pessoais (não publicar)
-assets/background_filler_20min.mp4
+assets/brand/background_filler_20min.mp4
 database/assets.db
 database/images/
 database/*.db-journal
@@ -14,7 +14,7 @@ venv_align/
 private/
 
 # biblioteca de imagens colhidas (grande; o catálogo com as fontes fica em database/image_catalog.json)
-library/
+images/private/
 database/image_catalog.[0-9]*.json
 database/image_catalog.json.tmp
 

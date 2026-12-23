@@ -8,7 +8,12 @@ console.log('DROP:',(await p.evaluate('window.DROP')).join(' | '));
 {const ti=await p.evaluate('window.TXTICON||[]'),fx=await p.evaluate('window.FSX||[]'),si=await p.evaluate('window.SMALLICON||[]');
  console.log('ÍCONE-TEXTO em bolha (proibido; usar logo/ícone real):',ti.length?ti.join(' | '):'nenhum');
  console.log('RÓTULO com fonte fora do padrão:',fx.length?fx.join(' | '):'nenhum');
- console.log('ÍCONE PEQUENO (<50% da bolha):',si.length?si.join(' | '):'nenhum');if(ti.length||fx.length||si.length)process.exitCode=1}
+ console.log('ÍCONE PEQUENO (<50% da bolha):',si.length?si.join(' | '):'nenhum');if(ti.length||fx.length||si.length)process.exitCode=1;
+ const lc=await p.evaluate('window.LOGOCUT||[]'),lo=await p.evaluate('window.LOGOLOW||[]'),tb=(await p.evaluate('window.TERMS||[]')).filter(x=>x[1]<480),dr=await p.evaluate('window.DROP');
+ console.log('LOGO CORTADA na bolha (proibido):',lc.length?lc.join(' | '):'nenhuma');
+ console.log('LOGO EM BAIXA (menos pixels que o tamanho em tela):',lo.length?lo.join(' | '):'nenhuma');
+ console.log('TERMINAL pequeno (<480px; tem que abrir no tamanho máximo):',tb.length?tb.map(x=>x.join(' ')).join(' | '):'nenhum');
+ if(lc.length||lo.length||tb.length||dr.length)process.exitCode=1}
 const END=await p.evaluate('window.DUR');const bad=new Map();const bal=[];
 for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
  const r=await p.evaluate(()=>{const op=e=>{let o=1;for(let x=e;x&&x!==document.body;x=x.parentElement)o*=parseFloat(getComputedStyle(x).opacity);return o};
@@ -21,9 +26,9 @@ for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
   return {out,l,rr,n:v.length}});
  r.out.forEach(([a,c,ar])=>{const k=a+' x '+c;if(!bad.has(k))bad.set(k,[t,ar])});
  if(r.n>=2&&Math.abs((r.l+r.rr)/2-640)>110)bal.push([+t.toFixed(2),Math.round((r.l+r.rr)/2)]);}
-console.log('SOBREPOSIÇÕES:',bad.size);for(const [k,[t,a]] of bad)console.log('  t=',t.toFixed(1),k,a+'px²');
+console.log('SOBREPOSIÇÕES:',bad.size);if(bad.size)process.exitCode=1;for(const [k,[t,a]] of bad)console.log('  t=',t.toFixed(1),k,a+'px²');
 let runs=0,cur=0,last=-9;for(const [t] of bal){cur=(t-last<=.3)?cur+.25:0;if(cur>=3&&cur<3.25){runs++;console.log('  desequilíbrio t≈',t.toFixed(1),'centro',bal.find(b=>b[0]==t)[1])}last=t}
-console.log('DESEQUILIBRADOS (>=3s seguidos fora do centro):',runs);
+console.log('DESEQUILIBRADOS (>=3s seguidos fora do centro):',runs);if(runs)process.exitCode=1;
 import fs from 'fs';const _sc=fs.readFileSync(decodeURIComponent(new URL('./scene.js',import.meta.url).pathname),'utf8');const _g=[...new Set(_sc.match(/[→←↔⇄⇒⇔➜➔⟶⟷]/g)||[])];
 {const _gl=(_sc.match(/(text-?[sS]hadow|box-?[sS]hadow)\s*:\s*['"`]?[^;'"`]*rgba\((?!0\s*,\s*0\s*,\s*0)[^)]*\)/g)||[]);console.log('BRILHO-COLORIDO translúcido (proibido: no CapCut vira mancha; usar sombra preta ou painel opaco):',_gl.length?_gl.length+' ocorrência(s)':'nenhum');if(_gl.length)process.exitCode=1}
 console.log('SETAS-GLIFO em texto (proibido; usar a seta desenhada `arr`):',_g.length?_g.join(' '):'nenhuma');if(_g.length)process.exitCode=1;

@@ -14,7 +14,7 @@ from PIL import Image
 from transformers import CLIPModel, CLIPProcessor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LIB = os.path.join(ROOT, "library")
+LIB = os.path.join(ROOT, "images", "private", "originals")
 CAT = os.path.join(ROOT, "database", "image_catalog.json")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from subjects import SUBJECTS  # noqa: E402

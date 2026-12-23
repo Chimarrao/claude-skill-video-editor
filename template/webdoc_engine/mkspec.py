@@ -6,6 +6,9 @@ H=PR.PASTA; A=H+'/animacao'
 from blocks import SRC
 import gate_qualidade_broll as GQ
 if not GQ.check(False): print('!! GATE QUALIDADE B-ROLL reprovado (rode python3 gate_qualidade_broll.py)');sys.exit(1)
+import gate_texto_queimado as GT
+_g=GT.checar()
+if _g: print('!! GATE TEXTO QUEIMADO: rascunho bloqueado\n   - '+'\n   - '.join(_g));sys.exit(1)
 P=json.load(open(A+'/plan.json'))
 dur={};F={}
 for k,v in SRC.items():
@@ -33,7 +36,8 @@ for k,w in enumerate(P['windows']):
     parts.append({'file':f,'start':w['s'],'duration':round(w['e']-w['s'],3)})
 spec={'name':PR.NOME,'voice':H+'/pronto.wav','overlay':parts[0]['file'],'overlay_parts':parts,
  'filler':A+'/fundo_preenchimento_'+PR.SLUG+'.mp4','clips':clips,
- 'sfx':{'file':A+'/'+PR.SLUG+'_sfx_trilha_separada.wav','volume':0.5,'shifted':True},'brand':{'final_before_end':6.9,'promo_t':PT,'promo_resume':RS,'custom_promo':{'video':PR.PROMO_VIDEO,'audio':PR.PROMO_AUDIO}}}
+ 'sfx':{'file':A+'/'+PR.SLUG+'_sfx_trilha_separada.wav','volume':0.5,'shifted':True},'brand':{'final_before_end':6.9}}
+if PR.PECA: spec['brand'].update(promo_t=PT,promo_resume=RS,custom_promo={'video':PR.PROMO_VIDEO,'audio':PR.PROMO_AUDIO})
 json.dump(spec,open(A+'/capcut_spec.json','w'),indent=1)
 print(len(clips),'clipes 2x',len(parts),'janelas','ERROS' if bad else 'ok')
 sys.exit(1 if bad else 0)

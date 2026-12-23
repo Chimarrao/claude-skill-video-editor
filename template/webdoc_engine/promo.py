@@ -4,11 +4,13 @@ O trecho de voz entre PT e RESUME é REMOVIDO; tudo depois de RESUME desloca (du
 import json,os,re,unicodedata
 H=os.path.dirname(os.path.abspath(__file__))
 # configuração do projeto (projeto.json): {"nome","pasta","slug","promo":"anuncio|vps|hospedagem|null","promo_apos":"frase falada logo antes da propaganda"}
-CFG=json.load(open(H+'/projeto.json')) if os.path.exists(H+'/projeto.json') else {}
-NOME=CFG.get('nome','LMDE vs Linux Mint');SLUG=CFG.get('slug','LMDEvsMint')
-PASTA=os.path.expanduser('~/mnt/Tecnologia/'+NOME)
+assert os.path.exists(H+'/projeto.json'),'falta projeto.json (criar com novo_projeto.sh)'
+CFG=json.load(open(H+'/projeto.json'))
+NOME=CFG['nome'];SLUG=CFG['slug']
+PASTA=os.path.dirname(H)
 DRAFT=os.path.expanduser('~/mnt/com.lveditor.draft/'+NOME)
-PECA=CFG.get('promo','anuncio')
+PECA=CFG.get('promo')          # null = vídeo SEM propaganda (cut() devolve um corte depois do fim: nada desloca)
+SEM=1e6
 PRO=os.path.expanduser('~/mnt/Tecnologia/_patrocinio HostGator/pronto')
 PROMO_VIDEO=f'{PRO}/promo_{PECA}_mudo.mp4'
 PROMO_AUDIO=PRO+('/audio_anuncio_patrocinador.wav' if PECA=='anuncio' else f'/audio_promo_{PECA}.wav')
@@ -27,11 +29,16 @@ def approx_frase():
 TAIL=0.7; LEAD=0.28; MAXTAIL=0.8; MAXLEAD=0.35
 def words(): return [x for s in json.load(open(H+'/transcription.json'))['segments'] for x in s['words']]
 def cut(approx=None):
+    if not PECA: return SEM,SEM,SEM,SEM
     approx=approx_frase() if approx is None else approx
     W=words(); prev=[w for w in W if w['e']<=approx+0.01]; nxt=[w for w in W if w['s']>=approx-0.01]
     last=prev[-1]['e']; nstart=nxt[0]['s']
     pt=round(min(last+TAIL,(last+nstart)/2),2); resume=round(max(nstart-LEAD,pt),2)
     return pt,resume,last,nstart
+def dur():
+    """Duração da propaganda (0 quando o vídeo não tem)."""
+    import subprocess
+    return float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',PROMO_VIDEO])) if PECA else 0.0
 def gate(pt,resume,last,nstart):
     """GATE SILÊNCIO NO CORTE DA PROPAGANDA: voz antes da propaganda não pode sobrar >0,8 s de silêncio; ao retomar, no máx 0,35 s antes da fala."""
     errs=[]

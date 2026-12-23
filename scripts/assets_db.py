@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Banco SQLite de assets da skill: database/assets.db  (o banco guarda só a REFERÊNCIA: coluna `file`; as imagens ficam como arquivos em database/images/)
+"""Banco SQLite de assets da skill: database/assets.db  (o banco guarda só a REFERÊNCIA: coluna `file`; as imagens ficam como arquivos em images/private/bank/)
 Comandos:
-  assets_db.py sync [pasta ...]   importa imagens (default: assets/ + ./src/images do projeto atual) sem duplicar (por name); raster > 1600 px é reduzido no banco
-  assets_db.py externalize               tira as imagens/miniaturas do banco (base64 → arquivos em database/images/) e compacta o .db (rode uma vez em bancos antigos)
+  assets_db.py sync [pasta ...]   importa imagens (sempre images/public; e, por padrão, ./src/images do projeto atual) sem duplicar (por name); raster > 1600 px é reduzido no banco
+  assets_db.py externalize               tira as imagens/miniaturas do banco (base64 → arquivos em images/private/bank/) e compacta o .db (rode uma vez em bancos antigos)
   assets_db.py list [filtro]            lista name, tipo, dimensões, categoria
   assets_db.py export <name|%pattern> [destino=src/images]   grava os arquivos decodificados
   assets_db.py open                      abre o sqlite3 interativo
@@ -25,7 +25,7 @@ DB = os.path.join(ROOT, "database", "assets.db")
 os.makedirs(os.path.dirname(DB), exist_ok=True)
 
 
-IMG_DIR = os.path.join(ROOT, "database", "images")  # arquivos das imagens (fora do banco); o publish.sh copia as públicas para database/public_images/
+IMG_DIR = os.path.join(ROOT, "images", "private", "bank")  # arquivos das imagens (fora do banco); o publish.sh copia as públicas para images/public/
 NEW_COLUMNS = dict(file="TEXT", subject="TEXT", kind="TEXT", tags="TEXT", license="TEXT", source_url="TEXT", aspect="REAL", nonfree="INTEGER", quality="TEXT", description="TEXT", description_by="TEXT")
 CATALOG = os.path.join(ROOT, "database", "image_catalog.json")
 KIND_CATEGORY = dict(logo="logo", tela="screen", foto="photo", obj="object")
@@ -80,7 +80,55 @@ def dimensions(path, ext):
         return (None, None)
 
 
-DB_MAX_SIDE = 1600  # no banco, imagens maiores que isso são reduzidas (o arquivo original continua em library/); evita um .db de vários GB
+BANK_FOLDERS = dict(logo="logos", icon="logos", screen="screens", photo="photos", person="people", object="objects")  # images/private/bank/<pasta>/<assunto>/
+
+
+def bank_reference(name, ext, cat, subject=None):
+    """Caminho (relativo à skill) onde a imagem `name` mora no banco: pasta do tipo + pasta do assunto."""
+    # Sem assunto no catálogo, deduz do nome: logo_debian_2 -> debian
+    slug = subject or re.sub(r"^(logo|foto|tela|obj)_", "", re.sub(r"_\d+$", "", name))
+    slug = re.sub(r"[^a-z0-9_.]", "_", slug.lower())
+    slug = slug[3:] if slug.startswith("si_") else slug
+    return f"images/private/bank/{BANK_FOLDERS.get(cat, 'objects')}/{slug}/{name}.{ext}"
+
+
+def write_bank_file(reference, data):
+    """Grava os bytes da imagem no caminho de `bank_reference`, criando as pastas."""
+    path = os.path.join(ROOT, reference)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(data)
+
+
+def sync_public(conn):
+    """Espelha images/public/catalog.json no banco: uma linha por imagem, com o caminho como nome. Devolve quantas linhas mudaram."""
+    catalog_path = os.path.join(ROOT, "images", "public", "catalog.json")
+    if not os.path.exists(catalog_path):
+        return 0
+    wanted = {i["path"].rsplit(".", 1)[0]: i for i in json.load(open(catalog_path, encoding="utf8"))["images"]}
+    have = {r[0]: r[1] for r in conn.execute("SELECT name, bytes FROM assets WHERE file LIKE 'images/public/%'")}
+    changed = 0
+    for name in set(have) - set(wanted):
+        conn.execute("DELETE FROM assets WHERE name=?", (name,))
+        changed += 1
+    for name, i in wanted.items():
+        path = os.path.join(ROOT, "images", "public", i["path"])
+        size = os.path.getsize(path)
+        if have.get(name) == size:
+            continue
+        kind, folder = name.split("/")[0], name.split("/")[1:-1]
+        ext = i["path"].rsplit(".", 1)[1]
+        conn.execute("DELETE FROM assets WHERE name=?", (name,))
+        conn.execute(
+            "INSERT INTO assets(name, ext, mime, bytes, width, height, category, origin, added, file, subject, kind, tags, license, source_url, aspect, nonfree, quality, description) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (name, ext, "image/" + ("jpeg" if ext == "jpg" else ext), size, i["width"], i["height"], dict(logos="logo", icons="icon").get(kind, "photo"), "images/public", time.strftime("%Y-%m-%d"),
+             "images/public/" + i["path"], "/".join(folder), dict(logos="logo", icons="icone").get(kind, "foto"), name.replace("/", " ").replace("_", " "), i.get("license"), i.get("source_url"), round(i["width"] / i["height"], 3), 0, "ok", i.get("title")),
+        )
+        changed += 1
+    return changed
+
+
+DB_MAX_SIDE = 1600  # no banco, imagens maiores que isso são reduzidas (o arquivo original continua em images/private/originals/); evita um .db de vários GB
 
 
 def compact_for_db(path, ext):
@@ -121,7 +169,7 @@ def sync(folders):
     e grava os metadados do catálogo (assunto, tipo, tags, licença, fonte, proporção, qualidade) quando existirem."""
     conn = connect()
     meta = catalog_meta()
-    new_count = 0
+    new_count = sync_public(conn)
     for folder in folders:
         for file_path in sorted(glob.glob(os.path.join(folder, "*"))):
             basename = os.path.basename(file_path)
@@ -143,8 +191,9 @@ def sync(folders):
                 continue
             w, h = dimensions(file_path, ext)
             data = compact_for_db(file_path, ext)
-            os.makedirs(IMG_DIR, exist_ok=True)
-            open(os.path.join(IMG_DIR, f"{name}.{ext}"), "wb").write(data)  # a imagem fica FORA do banco; o banco guarda a referência
+            cat = KIND_CATEGORY.get(m["kind"]) if m else category(name)
+            reference = bank_reference(name, ext, cat, m["subject"] if m else None)
+            write_bank_file(reference, data)  # a imagem fica FORA do banco; o banco guarda a referência
             conn.execute(
                 "INSERT INTO assets(name, ext, mime, bytes, width, height, category, origin, added, file, subject, kind, tags, license, source_url, aspect, nonfree, quality, description, description_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
@@ -154,10 +203,10 @@ def sync(folders):
                     len(data),
                     w,
                     h,
-                    KIND_CATEGORY.get(m["kind"]) if m else category(name),
+                    cat,
                     os.path.relpath(folder),
                     time.strftime("%Y-%m-%d"),
-                    f"images/{name}.{ext}",
+                    reference,
                 )
                 + extra,
             )
@@ -325,7 +374,7 @@ def ensure_variant_tables(conn):
     )
     conn.execute("CREATE TABLE IF NOT EXISTS variation_base(key TEXT PRIMARY KEY, code TEXT)")
     if "thumb_file" not in {r[1] for r in conn.execute("PRAGMA table_info(list_variations)")}:
-        conn.execute("ALTER TABLE list_variations ADD COLUMN thumb_file TEXT")  # miniatura como arquivo (database/images/variations/Vnn.png)
+        conn.execute("ALTER TABLE list_variations ADD COLUMN thumb_file TEXT")  # miniatura como arquivo (images/private/bank/variations/Vnn.png)
 
 
 def save_variant(file, thumbs=None, origin=""):
@@ -351,9 +400,9 @@ def save_variant(file, thumbs=None, origin=""):
         name, usage = meta.get(vid, (m.group(2), ""))[:2]
         thumb = None
         if thumbs and os.path.exists(os.path.join(thumbs, vid + ".png")):
-            os.makedirs(os.path.join(IMG_DIR, "variations"), exist_ok=True)
-            shutil.copy(os.path.join(thumbs, vid + ".png"), os.path.join(IMG_DIR, "variations", vid + ".png"))
-            thumb = f"images/variations/{vid}.png"
+            os.makedirs(os.path.join(ROOT, "images", "private", "variations"), exist_ok=True)
+            shutil.copy(os.path.join(thumbs, vid + ".png"), os.path.join(ROOT, "images", "private", "variations", vid + ".png"))
+            thumb = f"images/private/variations/{vid}.png"
         previous = c.execute("SELECT chosen, note FROM list_variations WHERE id=?", (vid,)).fetchone() or (
             0,
             "",
@@ -441,29 +490,30 @@ def list_assets(filter="%"):
 
 
 def read_asset(name, ext, b64=None, ref=None):
-    """Bytes da imagem: do arquivo referenciado (database/<file>; também tenta database/images e database/public_images) ou, em bancos antigos, do base64."""
-    base = os.path.join(ROOT, "database")
-    for cand in filter(None, [ref and os.path.join(base, ref), os.path.join(IMG_DIR, f"{name}.{ext}"), os.path.join(base, "public_images", f"{name}.{ext}")]):
-        if os.path.exists(cand):
-            return open(cand, "rb").read()
+    """Bytes da imagem: do arquivo referenciado (database/<file>; também tenta images/private/bank e images/public) ou, em bancos antigos, do base64."""
+    path = os.path.join(ROOT, ref) if ref else None
+    if path and os.path.exists(path):
+        with open(path, "rb") as handle:
+            return handle.read()
     return base64.b64decode(b64) if b64 else None
 
 
 def externalize():
-    """Move as imagens (e miniaturas das variações) de base64 dentro do banco para arquivos em database/images/ e compacta o banco."""
+    """Move as imagens (e miniaturas das variações) de base64 dentro do banco para arquivos em images/private/bank/ e compacta o banco."""
     c = connect()
     os.makedirs(IMG_DIR, exist_ok=True)
     n = 0
-    for name, ext, b64 in c.execute("SELECT name, ext, base64 FROM assets WHERE base64 IS NOT NULL").fetchall():
-        open(os.path.join(IMG_DIR, f"{name}.{ext}"), "wb").write(base64.b64decode(b64))
-        c.execute("UPDATE assets SET file=?, base64=NULL WHERE name=?", (f"images/{name}.{ext}", name))
+    for name, ext, b64, cat in c.execute("SELECT name, ext, base64, category FROM assets WHERE base64 IS NOT NULL").fetchall():
+        reference = bank_reference(name, ext, cat)
+        write_bank_file(reference, base64.b64decode(b64))
+        c.execute("UPDATE assets SET file=?, base64=NULL WHERE name=?", (reference, name))
         n += 1
     ensure_variant_tables(c)
     t = 0
     for vid, b64 in c.execute("SELECT id, thumb_base64 FROM list_variations WHERE thumb_base64 IS NOT NULL").fetchall():
-        os.makedirs(os.path.join(IMG_DIR, "variations"), exist_ok=True)
-        open(os.path.join(IMG_DIR, "variations", f"{vid}.png"), "wb").write(base64.b64decode(b64))
-        c.execute("UPDATE list_variations SET thumb_file=?, thumb_base64=NULL WHERE id=?", (f"images/variations/{vid}.png", vid))
+        os.makedirs(os.path.join(ROOT, "images", "private", "variations"), exist_ok=True)
+        open(os.path.join(ROOT, "images", "private", "variations", f"{vid}.png"), "wb").write(base64.b64decode(b64))
+        c.execute("UPDATE list_variations SET thumb_file=?, thumb_base64=NULL WHERE id=?", (f"images/private/variations/{vid}.png", vid))
         t += 1
     c.commit()
     c.execute("VACUUM")
@@ -487,7 +537,7 @@ def export_assets(pattern, destination="src/images"):
 if __name__ == "__main__":
     args = sys.argv[1:] or ["sync"]
     if args[0] == "sync":
-        sync(args[1:] or [p for p in (os.path.join(ROOT, "assets"), "src/images") if os.path.isdir(p)])
+        sync(args[1:] or [p for p in ["src/images"] if os.path.isdir(p)])
     elif args[0] == "list":
         list_assets(args[1] if len(args) > 1 else "%")
     elif args[0] == "externalize":
