@@ -7828,6 +7828,16 @@
    "real_side": 1171
   },
   {
+   "path": "logos/next/nextstep/icon_wordmark_below_color.png",
+   "width": 2048,
+   "height": 1651,
+   "real_side": 512,
+   "license": "marca registrada (uso editorial)",
+   "source_url": "https://en.wikipedia.org/wiki/File:NeXTSTEP_logo.svg",
+   "year": 1989,
+   "description": "Logo do NeXTSTEP: pilha de cubos coloridos sobre o nome NEXTSTEP em preto."
+  },
+  {
    "path": "logos/nextcloud/icon_blue.png",
    "width": 1000,
    "height": 455,
@@ -15612,6 +15622,8 @@
   "microsoftedge": "logos/microsoft/edge/icon_color",
   "next": "logos/next/icon_color",
   "nextcloud": "logos/nextcloud/icon_blue",
+  "nextstep": "logos/next/nextstep/icon_wordmark_below_color",
+  "nextstep_nome": "logos/next/nextstep/icon_wordmark_below_color",
   "nvidia": "logos/nvidia/icon_green",
   "nvme_nome": "logos/nvme/wordmark_color",
   "obs": "logos/obs/icon_black_on_white",
