@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 import sys
 import threading
 import time
@@ -11,7 +12,7 @@ import pytest
 from helpers import ROOT, load, make_video, needs_ffmpeg
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from asset_store import stock_videos, store, transcripts, video_cloud  # noqa: E402
+from asset_store import stock_convert, stock_videos, store, transcripts, video_cloud  # noqa: E402
 
 sync_videos = load("scripts/backup/sync_videos.py")
 assets_db = load("scripts/assets_db.py")
@@ -156,6 +157,11 @@ def test_library(library, tmp_path):
     (tmp_path / "texto.mp4").write_text("nada")
     with pytest.raises(stock_videos.VideoError, match="não é um vídeo"):
         stock_videos.add_video(tmp_path / "texto.mp4", "x")
+    assert stock_videos.frame_path("maos_no_teclado", stock_videos.FRAMES).exists()
+    # só no Telegram e sem imagem nenhuma além da prévia: a capa volta a partir dela
+    shutil.rmtree(stock_videos.frame_path("maos_no_teclado", 1).parent)
+    stock_videos.video_path(video).rename(tmp_path / "guardado.mp4")
+    assert stock_videos.fill_covers() == [] and stock_videos.frame_path("maos_no_teclado", 1).exists()
     with (tmp_path / "pesado.mp4").open("wb") as heavy:
         heavy.truncate(2_000_000_001)
     with pytest.raises(stock_videos.VideoError, match="limite é de 2 GB"):
@@ -165,6 +171,29 @@ def test_library(library, tmp_path):
     assert [found["name"] for found in stock_videos.find_videos("TECLADO cc0")] == ["maos_no_teclado"]
     stock_videos.remove_video("velho")
     assert len(stock_videos.find_videos()) == 1
+
+
+@needs_ffmpeg
+def test_convert(library, tmp_path, capsys):
+    """A conversão mantém os quadros, continua de onde parou e não repete conteúdo."""
+    source = make_video(tmp_path / "bruto.mp4", 5, "1920x1080")
+    copy = tmp_path / "bruto (1).mp4"
+    copy.write_bytes(source.read_bytes())
+    before = source.read_bytes()
+    assert not stock_convert.convert_all([source], -1)
+    with pytest.raises(stock_convert.OutOfTime):
+        stock_convert.convert_video(source, 0)
+    assert stock_convert.convert_all([source, copy])
+    assert "mesmo conteúdo de bruto.mp4" in capsys.readouterr().out and source.read_bytes() == before
+    target = library / stock_convert.FOLDER / "bruto.mp4"
+    assert stock_convert.read_frames(target) == stock_convert.read_frames(source) and not list(target.parent.glob("*.parts"))
+    digest = stock_convert.original_hash(source)
+    stock_videos.add_video(target, "tema", original_sha256=digest)
+    for repeated in (source, copy, target):
+        with pytest.raises(stock_videos.VideoError, match="já está"):
+            stock_videos.add_video(repeated, "outro")
+    stock_convert.convert_all([source])
+    assert "mesmo conteúdo de bruto," in capsys.readouterr().out
 
 
 @pytest.fixture

@@ -14,6 +14,34 @@ const videoUrl = (name, kind) => authUrl(`/api/videos/${encodeURIComponent(name)
 
 const StateBadge = ({video}) => <Badge kind={STATES[video.state][1]}>{STATES[video.state][0]}</Badge>;
 
+// Capa do vídeo: com o mouse em cima, passa os quadros dele. Só carrega os quadros nessa hora
+function Cover({name, frames = 0, style}) {
+  const [frame, setFrame] = useState(0);
+  const [empty, setEmpty] = useState(false);
+  const timer = useRef();
+  const stop = () => { clearInterval(timer.current); setFrame(0); };
+  useEffect(() => stop, []); // eslint-disable-line
+  const play = async () => {
+    stop();
+    const mine = {};
+    timer.current = mine;
+    const loaded = await Promise.all(Array.from({length: frames}, (_, i) => new Promise((done) => {
+      const image = new Image();
+      image.onload = () => done(i + 1);
+      image.onerror = () => done(0);
+      image.src = videoUrl(name, `frame/${i + 1}`);
+    })));
+    const ready = loaded.filter(Boolean);
+    // o mouse pode ter saído enquanto carregava
+    if (timer.current !== mine || ready.length < 2) return;
+    let step = 0;
+    setFrame(ready[0]);
+    timer.current = setInterval(() => { step = (step + 1) % ready.length; setFrame(ready[step]); }, 450);
+  };
+  if (empty) return <div className="muted" style={{...style, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28}}>🎞️</div>;
+  return <img loading="lazy" src={videoUrl(name, frame ? `frame/${frame}` : 'thumb')} alt={name} style={style} onMouseEnter={play} onMouseLeave={() => { timer.current = clearInterval(timer.current); setFrame(0); }} onError={() => !frame && setEmpty(true)} />;
+}
+
 const DataFields = ({fields, data, setData}) => fields.map(([key, label, placeholder]) => (
   <label className="f" key={key}>{label}<input value={data[key] || ''} placeholder={placeholder} onChange={(e) => setData({...data, [key]: e.target.value})} /></label>
 ));
@@ -145,7 +173,7 @@ export default function Videos({user}) {
               <div key={video.name} className={`icard ${selected.has(video.name) ? 'sel' : ''}`} onClick={() => setOpen(video)}>
                 <input type="checkbox" className="chk" checked={selected.has(video.name)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(video.name)} />
                 <div className="tags"><StateBadge video={video} /></div>
-                <div className="pic" style={{height: view.size * 0.58}}><img loading="lazy" src={videoUrl(video.name, 'thumb')} alt={video.name} /></div>
+                <div className="pic" style={{height: view.size * 0.58}}><Cover name={video.name} frames={list.data.frames} style={{width: '100%', height: '100%', objectFit: 'contain'}} /></div>
                 <div className="meta"><div className="nm" style={{wordBreak: 'normal'}}>{video.title || video.name}</div><div className="muted"><b>{fmtBytes(video.bytes)}</b> · {video.width}×{video.height} · {fmtDur(video.duration)} · {video.subject}</div></div>
               </div>
             ))}
@@ -157,7 +185,7 @@ export default function Videos({user}) {
               {visible.items.map((video) => (
                 <tr key={video.name} className={selected.has(video.name) ? 'sel' : ''} style={{cursor: 'pointer'}} onClick={() => setOpen(video)}>
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(video.name)} onChange={() => toggle(video.name)} /></td>
-                  <td><img loading="lazy" src={videoUrl(video.name, 'thumb')} alt="" style={{height: rowThumb(view), display: 'block', borderRadius: 3}} /></td>
+                  <td><Cover name={video.name} frames={list.data.frames} style={{height: rowThumb(view), aspectRatio: '16/9', objectFit: 'cover', display: 'block', borderRadius: 3}} /></td>
                   <td><b>{video.title || video.name}</b><div className="muted small" style={{maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}} title={video.description}>{video.description}</div></td>
                   <td><StateBadge video={video} /></td><td>{video.subject}</td><td className="small muted" style={{maxWidth: 220}}>{video.tags}</td>
                   <td className="num">{video.width}×{video.height}</td><td className="num">{fmtDur(video.duration)}</td><td className="num"><b>{fmtBytes(video.bytes)}</b></td><td className="small">{video.added}</td>

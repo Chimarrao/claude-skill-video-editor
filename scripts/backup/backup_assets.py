@@ -37,6 +37,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FOLDERS = ("private", "images/private/bank", "images/private/variations", "images/private/originals")
 # Pasta dos vídeos de stock, que pode não existir. Os vídeos em si vão para o Telegram; aqui ficam só as miniaturas e as prévias
 VIDEO_FOLDER = "videos/stock"
+# Miniaturas, prévias e quadros, dentro dela
+VIDEO_IMAGES = (".thumbs/*.jpg", ".previews/*.mp4", ".frames/*/*.webp")
 # Catálogo das imagens, o primeiro a subir
 CATALOG = "database/image_catalog.json"
 # Banco privado
@@ -97,7 +99,8 @@ def local_files(root=ROOT):
         if not found:
             raise SystemExit(f"a pasta {folder} sumiu ou está vazia: o backup não foi alterado")
         files.update((path.relative_to(root).as_posix(), path) for path in found)
-    files.update((path.relative_to(root).as_posix(), path) for path in sorted((root / VIDEO_FOLDER).glob(".*/*")) if path.suffix in (".jpg", ".mp4"))
+    for pattern in VIDEO_IMAGES:
+        files.update((path.relative_to(root).as_posix(), path) for path in sorted((root / VIDEO_FOLDER).glob(pattern)))
     return files
 
 

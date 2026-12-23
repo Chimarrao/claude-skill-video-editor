@@ -57,7 +57,7 @@ def list_videos(q: str = "", subject: str = "", state: str = "", sort: str = "by
     found = [video for video in stock_videos.find_videos(q, subject) if state in ("", video["state"])]
     field = sort if sort in ("name", "duration", "added") else "bytes"
     found.sort(key=lambda video: video[field], reverse=field != "name")
-    return dict(items=found, subjects=sorted({video["subject"] for video in library}), totals=totals, max_bytes=TELEGRAM_MAX_BYTES)
+    return dict(items=found, subjects=sorted({video["subject"] for video in library}), totals=totals, frames=stock_videos.FRAMES, max_bytes=TELEGRAM_MAX_BYTES)
 
 
 @router.get("/{name}/thumb")
@@ -74,8 +74,29 @@ def thumb(name: str, user=Depends(auth.current_user)):
     find_or_404(name)
     path = stock_videos.thumb_path(name)
     if not path.exists():
+        path = stock_videos.frame_path(name, 3)
+    if not path.exists():
         raise HTTPException(404, "Sem miniatura")
     return FileResponse(path)
+
+
+@router.get("/{name}/frame/{number}")
+def frame(name: str, number: int, user=Depends(auth.current_user)):
+    """Um dos quadros que passam com o mouse em cima.
+
+    Args:
+        name (str): Nome do vídeo.
+        number (int): Quadro, a partir de 1.
+        user (dict): Usuário conectado.
+
+    Returns:
+        FileResponse: A imagem.
+    """
+    find_or_404(name)
+    path = stock_videos.frame_path(name, number)
+    if not path.exists():
+        raise HTTPException(404, "Sem esse quadro")
+    return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.get("/{name}/preview")

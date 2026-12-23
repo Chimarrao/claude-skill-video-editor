@@ -1,5 +1,6 @@
 """Biblioteca de vídeos de stock: os arquivos ficam em videos/stock, fora do git, e os dados no banco."""
 
+import io
 import json
 import os
 import re
@@ -22,6 +23,7 @@ MIN_SIDE = 1080
 COLUMNS = {
     "name": "TEXT PRIMARY KEY", "file": "TEXT", "title": "TEXT", "subject": "TEXT", "description": "TEXT", "tags": "TEXT", "source": "TEXT", "source_url": "TEXT", "artist": "TEXT", "license": "TEXT",
     "duration": "REAL", "width": "INTEGER", "height": "INTEGER", "fps": "REAL", "codec": "TEXT", "bytes": "INTEGER", "sha256": "TEXT", "added": "TEXT",
+    "original_sha256": "TEXT",  # hash do arquivo antes da conversão
     "exception": "TEXT",  # por que entrou abaixo de Full HD
     "remote_id": "INTEGER", "remote_folder": "INTEGER", "uploaded": "TEXT",
     "checked": "TEXT",  # última vez que a cópia do Telegram foi conferida
@@ -33,6 +35,10 @@ EDITABLE = ("title", "subject", "description", "tags", "source", "source_url", "
 PLACES = {"both": "no Mac e no Telegram", "local": "só no Mac", "cloud": "só no Telegram (stock-get baixa)", "lost": "SUMIU"}
 # Largura da miniatura
 THUMB_WIDTH = 480
+# Quadros que passam no painel com o mouse em cima, espalhados pelo vídeo
+FRAMES = 8
+# Altura deles: 720p, para poupar espaço
+FRAME_HEIGHT = 720
 # Prévia leve, que toca no navegador e fica no Mac mesmo quando o vídeo está só no Telegram
 PREVIEW_OPTIONS = ("-map", "0:v:0", "-write_tmcd", "0", "-vf", "scale=854:-2,fps=24", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart")
 
@@ -135,6 +141,62 @@ def preview_path(name):
     return store.ROOT / FOLDER / ".previews" / f"{name}.mp4"
 
 
+def frame_path(name, number):
+    """Um dos quadros mostrados com o mouse em cima.
+
+    Args:
+        name (str): Nome do vídeo.
+        number (int): Quadro, de 1 a FRAMES.
+
+    Returns:
+        Path: Caminho da imagem.
+    """
+    return store.ROOT / FOLDER / ".frames" / name / f"{number}.webp"
+
+
+def make_frames(name, source, duration):
+    """Grava os quadros de 720p do vídeo.
+
+    Args:
+        name (str): Nome do vídeo.
+        source (Path): O arquivo, ou a prévia dele.
+        duration (float): Duração, em segundos.
+    """
+    from PIL import Image
+
+    frame_path(name, 1).parent.mkdir(parents=True, exist_ok=True)
+    for number in range(1, FRAMES + 1):
+        # até 90%: perto do fim pode não haver mais quadro
+        moment = 0.9 * duration * (number - 0.5) / FRAMES
+        size = f"scale=-2:'min({FRAME_HEIGHT},ih)'"
+        command = ["ffmpeg", "-v", "error", "-ss", f"{moment:.3f}", "-i", str(source), "-frames:v", "1", "-vf", size, "-f", "image2pipe", "-c:v", "png", "-"]
+        picture = subprocess.run(command, check=True, capture_output=True).stdout
+        Image.open(io.BytesIO(picture)).convert("RGB").save(frame_path(name, number), quality=70, method=4)
+
+
+def fill_covers():
+    """Cria a capa e os quadros que faltam, inclusive de vídeos que estão só no Telegram, a partir da prévia.
+
+    Returns:
+        list: Nomes que continuam sem imagem, por não haver de onde tirar.
+    """
+    missing = []
+    for video in find_videos():
+        name = video["name"]
+        if thumb_path(name).exists() and preview_path(name).exists() and frame_path(name, FRAMES).exists():
+            continue
+        source = video_path(video)
+        if source.exists() and not (thumb_path(name).exists() and preview_path(name).exists()):
+            make_preview(name, source, video["duration"])
+        source = source if source.exists() else preview_path(name)
+        if not source.exists():
+            missing.append(name)
+            continue
+        make_frames(name, source, video["duration"])
+        print(f"capa pronta: {name}", flush=True)
+    return missing
+
+
 def make_preview(name, source, duration):
     """Grava a miniatura, tirada de um terço do vídeo, e a prévia leve.
 
@@ -192,10 +254,24 @@ def check_size(name, size):
         VideoError: Se passar do limite.
     """
     if size > TELEGRAM_MAX_BYTES:
-        raise VideoError(f"{name} tem {size / 1e9:.2f} GB: o limite é de 2 GB por vídeo")
+        raise VideoError(f"{name} tem {size / 1e9:.2f} GB: o limite é de 2 GB por vídeo. Converta antes com stock-convert")
 
 
-def add_video(path, subject, exception=None, name=None, **details):
+def find_twin(digest, connection=None):
+    """Procura o mesmo conteúdo na biblioteca, convertido ou não.
+
+    Args:
+        digest (str): Hash sha256 de um arquivo.
+        connection (Optional[sqlite3.Connection]): Banco já aberto.
+
+    Returns:
+        Optional[str]: Nome do vídeo, ou None.
+    """
+    found = (connection or connect()).execute("SELECT name FROM stock_videos WHERE ? IN (sha256, original_sha256)", (digest,)).fetchone()
+    return found["name"] if found else None
+
+
+def add_video(path, subject, exception=None, name=None, original_sha256=None, **details):
     """Inclui um vídeo na biblioteca.
 
     Args:
@@ -203,6 +279,7 @@ def add_video(path, subject, exception=None, name=None, **details):
         subject (str): Assunto, que vira a pasta.
         exception (Optional[str]): Por que aceitar um vídeo abaixo de Full HD.
         name (Optional[str]): Nome; sem ele, o do arquivo.
+        original_sha256 (Optional[str]): Hash do arquivo antes da conversão, para o original não entrar de novo.
         **details: Outros dados de EDITABLE, como source_url, license e tags.
 
     Returns:
@@ -224,14 +301,15 @@ def add_video(path, subject, exception=None, name=None, **details):
     if min(technical["width"], technical["height"]) < MIN_SIDE and not exception:
         raise VideoError(f"{original.name} tem {technical['width']}×{technical['height']}: abaixo de Full HD só entra com justificativa")
     digest, connection = store.file_hash(original, "sha256"), connect()
-    twin = connection.execute("SELECT name FROM stock_videos WHERE sha256=?", (digest,)).fetchone()
+    twin = find_twin(digest, connection) or (original_sha256 and find_twin(original_sha256, connection))
     if twin:
-        raise VideoError(f"{original.name} já está na biblioteca: {twin['name']}")
+        raise VideoError(f"{original.name} já está na biblioteca: {twin}")
     name = free_name(connection, slug(name or original.stem) or subject)
     file = f"{FOLDER}/{subject}/{name}{original.suffix.lower()}"
     place_file(original, store.ROOT / file)
     make_preview(name, original, technical["duration"])
-    row = {"name": name, "file": file, **details, **technical, "bytes": original.stat().st_size, "sha256": digest, "added": time.strftime("%Y-%m-%d %H:%M"), "exception": exception}
+    make_frames(name, original, technical["duration"])
+    row = {"name": name, "file": file, **details, **technical, "bytes": original.stat().st_size, "sha256": digest, "original_sha256": original_sha256, "added": time.strftime("%Y-%m-%d %H:%M"), "exception": exception}
     row["subject"] = subject
     store.insert(connection, "stock_videos", row)
     connection.commit()
@@ -343,6 +421,7 @@ def remove_video(name):
     video_path(video).unlink(missing_ok=True)
     thumb_path(name).unlink(missing_ok=True)
     preview_path(name).unlink(missing_ok=True)
+    shutil.rmtree(frame_path(name, 1).parent, ignore_errors=True)
     connection = connect()
     connection.execute("DELETE FROM stock_videos WHERE name=?", (name,))
     connection.commit()

@@ -9,6 +9,8 @@
   transcript-save, transcript-find, transcript-list     transcrições já feitas
   video-register, video-list                            referência dos vídeos de apoio
   stock-list, stock-get, stock-add, stock-edit                biblioteca de vídeos de stock; stock-get baixa do Telegram se for preciso
+  stock-covers                                          cria a capa e os quadros que faltam
+  stock-convert                                         converte vídeos pesados para H.264, sem mexer nos originais; se parar, continua de onde estava
   stock-remove                                          tira da biblioteca o que entrou por engano
   variant-save, variant-list, variant-choose, variant-export     variações de lista
 """
@@ -21,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from asset_store import images, stock_videos, store, transcripts, variations, video_cloud, videos  # noqa: E402
+from asset_store import images, stock_convert, stock_videos, store, transcripts, variations, video_cloud, videos  # noqa: E402
 from asset_store.images import bank_reference, compact_for_db, write_bank_file  # noqa: E402,F401  (usadas pelo painel)
 from asset_store.store import connect  # noqa: E402,F401
 
@@ -35,6 +37,16 @@ def add_stock(options):
     details = {field: getattr(options, field) for field in stock_videos.EDITABLE if field != "subject"}
     video = stock_videos.add_video(options.file, options.subject, options.exception, options.name, **details)
     print(f"{video['name']} -> {video['file']}")
+
+
+def convert_stock(options):
+    """Converte vídeos pesados e avisa se faltou tempo.
+
+    Args:
+        options (argparse.Namespace): Opções do comando stock-convert.
+    """
+    if not stock_convert.convert_all(options.files, options.seconds):
+        sys.exit(2)
 
 
 def edit_stock(options):
@@ -127,6 +139,8 @@ def build_parser():
         "stock-add", add_stock, ("file", {}), ("--subject", {"required": True}), ("--name", {}),
         ("--exception", {"help": "por que aceitar um vídeo abaixo de Full HD"}), *details,
     )
+    command("stock-convert", convert_stock, ("files", {"nargs": "+"}), ("--seconds", {"type": float, "default": float("inf"), "help": "tempo máximo; saída 2 = falta continuar"}))
+    command("stock-covers", lambda o: print("sem imagem:", ", ".join(stock_videos.fill_covers()) or "nenhum"))
     command("stock-edit", edit_stock, ("name", {}), ("--subject", {}), *details)
     command("stock-list", lambda o: stock_videos.show_videos(o.text), ("text", {"nargs": "?", "default": ""}))
     command(
