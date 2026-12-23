@@ -19,6 +19,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.media import grid_sheet, on_background  # noqa: E402
 
+# Extensões aceitas
 EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif")
 # Limites, em pixels, para descartar e para usar como tela cheia
 MIN_SIDE, SCREEN_WIDTH = 400, 700
@@ -29,14 +30,30 @@ CELL, COLUMNS, CELL_COLOR = 300, 5, (70, 70, 70)
 
 
 def has_transparency(image):
-    """A imagem tem mesmo pixels transparentes? (Ter canal alfa não basta.)"""
+    """A imagem tem mesmo pixels transparentes? (Ter canal alfa não basta.)
+
+    Args:
+        image (Image): A imagem.
+
+    Returns:
+        bool: True se há transparência de verdade.
+    """
     if image.mode not in ("RGBA", "LA") and "transparency" not in image.info:
         return False
     return image.convert("RGBA").getchannel("A").getextrema()[0] < 250
 
 
 def suggest_use(width, height, transparent):
-    """Uso sugerido pelas dimensões e pela transparência."""
+    """Uso sugerido pelas dimensões e pela transparência.
+
+    Args:
+        width (int): Largura, em pixels.
+        height (int): Altura, em pixels.
+        transparent (bool): A imagem tem transparência.
+
+    Returns:
+        str: O uso, como logo ou discard.
+    """
     ratio = width / height
     if min(width, height) < MIN_SIDE or ratio > MAX_RATIO or ratio < 1 / MAX_RATIO:
         return "discard"
@@ -46,7 +63,14 @@ def suggest_use(width, height, transparent):
 
 
 def analyze(path):
-    """Ficha de uma imagem; arquivo ilegível vira "discard" com o erro."""
+    """Ficha de uma imagem; arquivo ilegível vira "discard" com o erro.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        dict: A ficha.
+    """
     try:
         image = Image.open(path)
         transparent = has_transparency(image)
@@ -62,7 +86,15 @@ def analyze(path):
 
 
 def sheet_cell(folder, result):
-    """Miniatura e legenda de uma ficha."""
+    """Miniatura e legenda de uma ficha.
+
+    Args:
+        folder (Path): Pasta.
+        result (dict): Ficha da imagem.
+
+    Returns:
+        tuple: Miniatura e legenda.
+    """
     caption = f"{result['file'][:30]} {result.get('width', '?')}x{result.get('height', '?')} {result['use']}"
     if "error" in result:
         return None, caption
@@ -70,7 +102,11 @@ def sheet_cell(folder, result):
 
 
 def main(arguments=None):
-    """Analisa a pasta, grava as fichas e a folha."""
+    """Analisa a pasta, grava as fichas e a folha.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Analisa as imagens de uma pasta")
     parser.add_argument("folder", nargs="?", default="../Assets", type=Path)
     parser.add_argument("--output", default="images_analysis.json", type=Path)

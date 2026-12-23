@@ -14,13 +14,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 from settings import get_setting  # noqa: E402
 from web import HttpError, request_json  # noqa: E402
 
+# Endereço padrão do aplicativo
 DEFAULT_URL = "http://127.0.0.1:8550"
+# Pasta padrão dos vídeos
 DEFAULT_FOLDER = "claude-editor"
 # Maior arquivo aceito pelo Telegram, em bytes
 MAX_BYTES = 2_000_000_000
+# Bytes lidos de cada vez
 BLOCK = 1 << 20
 # Um envio grande demora: espera de até duas horas
 UPLOAD_TIMEOUT = 7200
+# Arquivos por página da listagem; o máximo aceito
 PAGE_SIZE = 100
 
 

@@ -17,8 +17,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Script que gera os efeitos
 SFX_SCRIPT = Path(__file__).resolve().parent.parent / "sfx" / "make_sfx_track.py"
+# Trilha de efeitos do projeto
 SFX_TRACK = Path("output/sfx_track.wav")
+# Volume dos efeitos; 1 é o original
 SFX_VOLUME = 0.5
 # Pedaço de animação mais curto que isto, em segundos, só pisca na tela
 MIN_OVERLAY_SEGMENT = 1.5
@@ -26,17 +29,33 @@ MIN_OVERLAY_SEGMENT = 1.5
 TOLERANCE = 0.05
 # Menor animação que vale uma alternativa em B-roll
 MIN_ALTERNATIVE = 2.0
+# Duração do menu com a cartela, em segundos
 MENU_DURATION = 3.7
+# Duração da vinheta final, em segundos
 FINAL_DURATION = 6.9
 
 
 def absolute(path):
-    """Caminho completo, ou None."""
+    """Caminho completo, ou None.
+
+    Args:
+        path (Optional[str]): Caminho relativo.
+
+    Returns:
+        Optional[str]: Caminho completo, ou None.
+    """
     return os.path.abspath(path) if path else None
 
 
 def media_duration(path):
-    """Duração do arquivo em segundos; 0 se não der para ler."""
+    """Duração do arquivo em segundos; 0 se não der para ler.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        float: Segundos.
+    """
     command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]
     try:
         return float(subprocess.run(command, capture_output=True, text=True).stdout.strip())
@@ -45,12 +64,26 @@ def media_duration(path):
 
 
 def clip_end(clip):
-    """Fim do clipe na linha do tempo."""
+    """Fim do clipe na linha do tempo.
+
+    Args:
+        clip (dict): Clipe do plano.
+
+    Returns:
+        float: Segundos.
+    """
     return clip["t_start"] + (clip["out"] - clip["in"]) / clip["speed"]
 
 
 def clips_from(broll):
-    """Clipes do BROLL do plan_data.py, em ordem de entrada."""
+    """Clipes do BROLL do plan_data.py, em ordem de entrada.
+
+    Args:
+        broll (list): Lista BROLL do plan_data.py.
+
+    Returns:
+        list: Os clipes.
+    """
     return [
         {"file": absolute(file), "in": clip_in, "out": clip_out, "speed": speed, "t_start": start, "item": item}
         for item, file, clip_in, clip_out, speed, start in sorted(broll, key=lambda clip: clip[5])
@@ -59,7 +92,15 @@ def clips_from(broll):
 
 # ---------- janelas da animação ----------
 def gaps_between(clips, duration):
-    """Janelas sem clipe: [início, fim]."""
+    """Janelas sem clipe: [início, fim].
+
+    Args:
+        clips (list): Clipes do plano.
+        duration (float): Duração, em segundos.
+
+    Returns:
+        list: As janelas.
+    """
     gaps, cursor = [], 0.0
     for start, end in [*sorted((clip["t_start"], clip_end(clip)) for clip in clips), (duration, duration)]:
         if start - cursor > TOLERANCE:
@@ -69,7 +110,14 @@ def gaps_between(clips, duration):
 
 
 def merge(windows):
-    """Junta janelas que se tocam."""
+    """Junta janelas que se tocam.
+
+    Args:
+        windows (list): Janelas, como pares [início, fim].
+
+    Returns:
+        list: As janelas unidas.
+    """
     merged = []
     for start, end in sorted(map(list, windows)):
         if merged and start <= merged[-1][1] + TOLERANCE:
@@ -80,7 +128,16 @@ def merge(windows):
 
 
 def overlay_segments(clips, duration, light):
-    """Janelas em que a animação aparece: fora dos clipes e nos rótulos leves. As curtas demais saem."""
+    """Janelas em que a animação aparece: fora dos clipes e nos rótulos leves. As curtas demais saem.
+
+    Args:
+        clips (list): Clipes do plano.
+        duration (float): Duração, em segundos.
+        light (list): Janelas dos rótulos leves.
+
+    Returns:
+        list: As janelas.
+    """
     segments = gaps_between(clips, duration)
     if light:
         segments = merge(segments + light)
@@ -92,7 +149,17 @@ def overlay_segments(clips, duration, light):
 
 # ---------- alternativas ----------
 def find_alternatives(clips, segments, windows, menu_duration):
-    """Para cada animação de um item, até onde esticar o clipe anterior se ela for apagada."""
+    """Para cada animação de um item, até onde esticar o clipe anterior se ela for apagada.
+
+    Args:
+        clips (list): Clipes do plano.
+        segments (list): Janelas da animação.
+        windows (dict): Janela de cada cena.
+        menu_duration (float): Duração da cartela de abertura do item, em segundos.
+
+    Returns:
+        list: As alternativas.
+    """
     found = []
     for item, (start, end, kind) in sorted(windows.items(), key=lambda window: window[1][0]):
         for gap_start, gap_end in segments if kind == "item" else []:
@@ -115,7 +182,12 @@ def find_alternatives(clips, segments, windows, menu_duration):
 
 
 def write_alternatives(alternatives, path="ALTERNATIVES_BROLL.md"):
-    """Tabela das alternativas."""
+    """Tabela das alternativas.
+
+    Args:
+        alternatives (list): Resultado de find_alternatives.
+        path (Path): Caminho do arquivo.
+    """
     lines = [
         "# Se apagar a animação, estenda o B-roll (corte o overlay na janela e puxe a borda do clipe anterior)",
         "",
@@ -130,7 +202,14 @@ def write_alternatives(alternatives, path="ALTERNATIVES_BROLL.md"):
 
 # ---------- marca e efeitos ----------
 def overlay_parts(files):
-    """Partes da animação em sequência, para não precisar juntar arquivos de vários GB."""
+    """Partes da animação em sequência, para não precisar juntar arquivos de vários GB.
+
+    Args:
+        files (list): Arquivos.
+
+    Returns:
+        list: As partes, com início e duração.
+    """
     parts, start = [], 0.0
     for file in files:
         duration = media_duration(file)
@@ -140,7 +219,15 @@ def overlay_parts(files):
 
 
 def brand_settings(plan, options):
-    """Música, avatar e vinheta; a propaganda só entra com --with-promo e com o ponto dela no plano."""
+    """Música, avatar e vinheta; a propaganda só entra com --with-promo e com o ponto dela no plano.
+
+    Args:
+        plan (dict): Conteúdo do plan.json.
+        options (argparse.Namespace): Opções da linha de comando.
+
+    Returns:
+        dict: As opções da marca.
+    """
     promo = plan.get("promo_t") if options.with_promo else None
     brand = {
         "promo_t": promo,
@@ -153,14 +240,27 @@ def brand_settings(plan, options):
 
 
 def make_sfx():
-    """Gera a trilha de efeitos, separada para o usuário ajustar o volume."""
+    """Gera a trilha de efeitos, separada para o usuário ajustar o volume.
+
+    Returns:
+        dict: Arquivo e volume.
+    """
     SFX_TRACK.parent.mkdir(exist_ok=True)
     subprocess.run([sys.executable, str(SFX_SCRIPT), "--out", str(SFX_TRACK)], check=True)
     return {"file": absolute(SFX_TRACK), "volume": SFX_VOLUME}
 
 
 def build_spec(options, plan_data, plan):
-    """Monta o spec completo. `plan` é None quando não há plan.json."""
+    """Monta o spec completo. `plan` é None quando não há plan.json.
+
+    Args:
+        options (argparse.Namespace): Opções da linha de comando.
+        plan_data (module): Módulo plan_data do projeto.
+        plan (Optional[dict]): Conteúdo do plan.json; None se ele não existe.
+
+    Returns:
+        dict: A receita.
+    """
     clips = clips_from(getattr(plan_data, "BROLL", []))
     spec = {"name": options.name, "voice": absolute(options.voice), "overlay": absolute(options.overlay), "cover_frame": absolute(options.cover), "clips": clips}
     if plan is not None:
@@ -186,7 +286,14 @@ def build_spec(options, plan_data, plan):
 
 
 def parse_options(arguments):
-    """Opções da linha de comando."""
+    """Opções da linha de comando.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+
+    Returns:
+        argparse.Namespace: As opções.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--name", required=True, help="nome do projeto no CapCut")
     parser.add_argument("--voice", required=True, help="narração")
@@ -204,7 +311,11 @@ def parse_options(arguments):
 
 
 def main(arguments=None):
-    """Lê o projeto da pasta atual e grava o spec."""
+    """Lê o projeto da pasta atual e grava o spec.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     options = parse_options(arguments)
     sys.path.insert(0, os.getcwd())
     plan_file = Path("plan.json")

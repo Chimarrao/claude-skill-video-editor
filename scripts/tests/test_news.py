@@ -23,12 +23,26 @@ ok, failures = [], []
 
 
 def check(project_name, cond, msg=""):
-    """Anota o resultado de uma verificação."""
+    """Anota o resultado de uma verificação.
+
+    Args:
+        project_name (str): Nome da verificação.
+        cond (bool): Condição que precisa ser verdadeira.
+        msg (str): Explicação mostrada quando falha.
+    """
     (ok if cond else failures).append(project_name if cond else f"{project_name}: {msg}")
 
 
 def make_words(phrases, dur):
-    """frases = [(início, [palavras], dur_palavra)] → (words, feats). Cada palavra dura `dur_palavra`, 0,1 s entre palavras da frase."""
+    """frases = [(início, [palavras], dur_palavra)] → (words, feats). Cada palavra dura `dur_palavra`, 0,1 s entre palavras da frase.
+
+    Args:
+        phrases (list): Frases, como (início, palavras, duração de cada palavra).
+        dur (float): Duração, em segundos.
+
+    Returns:
+        tuple: Palavras e medidas.
+    """
     words = []
     for t0, ws, dw in phrases:
         t = t0
@@ -43,7 +57,16 @@ def make_words(phrases, dur):
 
 
 def run_editor(phrases, dur=40.0, **over):
-    """Passa frases sintéticas pelo editor completo e devolve o resultado."""
+    """Passa frases sintéticas pelo editor completo e devolve o resultado.
+
+    Args:
+        phrases (list): Frases, como (início, palavras, duração de cada palavra).
+        dur (float): Duração, em segundos.
+        **over (dict): Parâmetros trocados.
+
+    Returns:
+        tuple: Palavras, resultado e remoções.
+    """
     Q = dict(P, **over)
     words, feats = make_words(phrases, dur)
     pc.tighten_words(words, feats, Q)

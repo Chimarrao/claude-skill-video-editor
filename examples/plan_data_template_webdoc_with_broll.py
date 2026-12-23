@@ -29,9 +29,11 @@ TITLE_STYLE = "report"  # tom sério
 COVERAGE = (60, 100.5)  # B-roll conta como coberto; ~90% nos trechos de animação
 MAX_TITLES = 5  # % máx.; nunca antes de 30 s (TITLE_MIN_START)
 MENU = []  # não é lista
+# Máximo de clipes em cada item
 MAX_CLIPS_PER_ITEM = 6
 BROLL_PREVIEW = True  # prévia no editor; False antes do render final
 
+# Cenas, na ordem da fala
 SCENES = [
     # 0. gancho/abertura SEM B-roll (título/gancho nos primeiros segundos)
     GraphScene(

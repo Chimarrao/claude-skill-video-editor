@@ -5,6 +5,7 @@ import argparse, itertools, json, os, sys
 
 import numpy as np
 
+# Pasta deste script
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import plan_cuts as pc
@@ -14,7 +15,14 @@ from read_draft_cuts import kept_segments, removed as rem_from_kept
 
 
 def load_episode(episode_dir):
-    """(palavras, features) de um episódio."""
+    """(palavras, features) de um episódio.
+
+    Args:
+        episode_dir (Path): Pasta do episódio.
+
+    Returns:
+        tuple: Palavras e medidas.
+    """
     work = os.path.join(episode_dir, "work")
     tr = json.load(open(os.path.join(work, "transcription.json")))
     z = np.load(os.path.join(work, "features.npz"))
@@ -23,13 +31,30 @@ def load_episode(episode_dir):
 
 
 def user_cuts(draft, dur):
-    """Remoções do usuário [(a, b)]."""
+    """Remoções do usuário [(a, b)].
+
+    Args:
+        draft (dict): JSON do rascunho.
+        dur (float): Duração, em segundos.
+
+    Returns:
+        list: As remoções.
+    """
     kept, d = kept_segments(draft)
     return rem_from_kept(kept, max(m["duration"] for m in d["materials"]["videos"]) / 1e6)
 
 
 def run_editor(words, feats, P):
-    """Cortes automáticos [(a, b)] + resultado completo."""
+    """Cortes automáticos [(a, b)] + resultado completo.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        P (dict): Parâmetros da detecção.
+
+    Returns:
+        tuple: Cortes e resultado completo.
+    """
     import copy
     words = pc.tighten_words(copy.deepcopy(words), feats, P)
     utts = pc.split_utterances(words, P["utterance_gap_s"])
@@ -38,7 +63,17 @@ def run_editor(words, feats, P):
 
 
 def point_metrics(M, G, dur, tol=0.3):
-    """recall/precisão por PONTOS (bordas internas) e por remoção (duas bordas)."""
+    """recall/precisão por PONTOS (bordas internas) e por remoção (duas bordas).
+
+    Args:
+        M (list): Remoções automáticas.
+        G (list): Remoções feitas pelo usuário.
+        dur (float): Duração, em segundos.
+        tol (float): Tolerância.
+
+    Returns:
+        tuple: Acertos por ponto e por remoção.
+    """
     pts = lambda R: [t for a, b in R for t in (a, b) if 0.01 < t < dur - 0.05]
     gp, mp = pts(G), pts(M)
     rec = sum(1 for t in gp if mp and min(abs(t - u) for u in mp) <= tol) / max(1, len(gp))
@@ -48,7 +83,16 @@ def point_metrics(M, G, dur, tol=0.3):
 
 
 def word_metrics(M, G, words):
-    """recall/precisão/F1 no nível de PALAVRAS removidas (o que foi cortado de FALA, ignorando onde caem as bordas)."""
+    """recall/precisão/F1 no nível de PALAVRAS removidas (o que foi cortado de FALA, ignorando onde caem as bordas).
+
+    Args:
+        M (list): Remoções automáticas.
+        G (list): Remoções feitas pelo usuário.
+        words (list): Palavras da transcrição, com texto e tempos.
+
+    Returns:
+        tuple: Cobertura, precisão e F1.
+    """
     pr = lambda R: {i for i, w in enumerate(words) if any(a <= (w["s"] + w["e"]) / 2 <= b for a, b in R)}
     g, m = pr(G), pr(M)
     c = len(g & m)

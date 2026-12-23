@@ -29,11 +29,14 @@ for _c in [
             print("palavras alinhadas: (transcrição alinhada reaproveitada do banco)")
             sys.exit(0)
         break
+# Modelo de alinhamento para o português
 MOD = "jonatasgrosman/wav2vec2-large-xlsr-53-portuguese"
 proc = Wav2Vec2Processor.from_pretrained(MOD)
 model = Wav2Vec2ForCTC.from_pretrained(MOD).eval()
 vocab = proc.tokenizer.get_vocab()
+# Símbolo de silêncio do modelo
 BLANK = vocab["<pad>"]
+# Símbolo de espaço do modelo
 SEP = vocab["|"]
 wav = np.frombuffer(
     subprocess.run(
@@ -43,19 +46,36 @@ wav = np.frombuffer(
     ).stdout,
     dtype=np.float32,
 )
+# Amostras por segundo que o modelo espera
 SR = 16000
+# Segundos entre as saídas do modelo
 STRIDE = 0.02
 T = json.load(open("transcription_raw.json"))
 
 
 def chars(w):
-    """Caracteres da palavra que o modelo CTC conhece (sem o separador `|`)."""
+    """Caracteres da palavra que o modelo CTC conhece (sem o separador `|`).
+
+    Args:
+        w (str): A palavra.
+
+    Returns:
+        list: Os caracteres.
+    """
     w = unicodedata.normalize("NFC", w.lower().strip())
     return [c for c in w if c in vocab and c not in "|"]
 
 
 def emissions(a, b):
-    """Probabilidades (log-softmax) do wav2vec2 para o trecho de áudio [a, b] s."""
+    """Probabilidades (log-softmax) do wav2vec2 para o trecho de áudio [a, b] s.
+
+    Args:
+        a (float): Início do trecho, em segundos.
+        b (float): Fim do trecho, em segundos.
+
+    Returns:
+        torch.Tensor: As probabilidades.
+    """
     x = wav[int(a * SR) : int(b * SR)]
     x = (x - x.mean()) / (x.std() + 1e-7)
     with torch.inference_mode():

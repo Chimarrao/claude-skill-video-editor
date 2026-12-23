@@ -13,18 +13,39 @@ import argparse, os, re, subprocess, sys, time
 
 
 def format_duration(seconds):
-    """Segundos → `h:mm:ss`."""
+    """Segundos → `h:mm:ss`.
+
+    Args:
+        seconds (float): Tempo, em segundos.
+
+    Returns:
+        str: O tempo.
+    """
     seconds = int(max(0, seconds))
     return f"{seconds//3600:d}:{seconds%3600//60:02d}:{seconds%60:02d}"
 
 
 def file_pct(args):
-    """Progresso pelo tamanho atual do arquivo sobre o tamanho esperado."""
+    """Progresso pelo tamanho atual do arquivo sobre o tamanho esperado.
+
+    Args:
+        args (argparse.Namespace): Opções da linha de comando.
+
+    Returns:
+        float: Progresso, de 0 a 1.
+    """
     return os.path.getsize(args.target) / (args.total_mb * 1048576) if os.path.exists(args.target) else 0.0
 
 
 def frames_pct(args):
-    """Progresso pela duração do arquivo (ffprobe) sobre o total de frames/fps."""
+    """Progresso pela duração do arquivo (ffprobe) sobre o total de frames/fps.
+
+    Args:
+        args (argparse.Namespace): Opções da linha de comando.
+
+    Returns:
+        float: Progresso, de 0 a 1.
+    """
     if not os.path.exists(args.target):
         return 0.0
     r = subprocess.run(
@@ -39,7 +60,14 @@ def frames_pct(args):
 
 
 def log_pct(args):
-    """Progresso pelo último percentual que aparece no log."""
+    """Progresso pelo último percentual que aparece no log.
+
+    Args:
+        args (argparse.Namespace): Opções da linha de comando.
+
+    Returns:
+        float: Progresso, de 0 a 1.
+    """
     if not os.path.exists(args.target):
         return 0.0
     txt = open(args.target, errors="ignore").read()[-20000:]
@@ -48,7 +76,15 @@ def log_pct(args):
 
 
 def bar(progress, width=40):
-    """Barra de texto `█░` com o progresso entre 0 e 1."""
+    """Barra de texto `█░` com o progresso entre 0 e 1.
+
+    Args:
+        progress (float): Progresso, de 0 a 1.
+        width (int): Tamanho, em caracteres.
+
+    Returns:
+        str: A barra.
+    """
     progress = min(max(progress, 0), 1)
     n = int(progress * width)
     return "█" * n + "░" * (width - n)

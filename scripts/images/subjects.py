@@ -59,6 +59,7 @@ WINDOWS = [
     ("visual_studio", "Visual Studio", "microsoft ide visual studio"),
     ("visual_studio_code", "Visual Studio Code", "microsoft editor vscode"),
 ]
+# Apple
 APPLE = [
     ("apple", "Apple Inc.", "empresa apple"),
     ("classic_mac_os", "Classic Mac OS", "apple mac os classico"),
@@ -108,6 +109,7 @@ APPLE = [
     ("bebox", "BeBox", "be hardware 1995"),
     ("haiku", "Haiku (operating system)", "haiku beos sistema livre"),
 ]
+# Pessoas
 PEOPLE = [
     ("steve_jobs", "Steve Jobs", "pessoa apple next pixar"),
     ("steve_wozniak", "Steve Wozniak", "pessoa apple"),
@@ -144,6 +146,7 @@ PEOPLE = [
     ("elon_musk", "Elon Musk", "pessoa tech"),
     ("mark_zuckerberg", "Mark Zuckerberg", "pessoa meta"),
 ]
+# Celulares e sistemas móveis
 MOBILE = [
     ("palm_os", "Palm OS", "palm sistema pda 1996"),
     ("palm_os_cobalt", "Palm OS#Palm OS Cobalt", "palm cobalt 2004"),
@@ -195,6 +198,7 @@ MOBILE = [
     ("steamos", "SteamOS", "valve sistema jogos"),
     ("steam_deck", "Steam Deck", "valve hardware"),
 ]
+# Distribuições Linux
 LINUX = [
     ("tux", "Tux (mascot)", "linux mascote"),
     ("linux", "Linux", "linux kernel"),
@@ -297,6 +301,7 @@ LINUX = [
     ("vmware", "VMware", "virtualizacao"),
     ("qemu", "QEMU", "emulacao"),
 ]
+# Unix e sistemas antigos
 UNIX = [
     ("unix", "Unix", "unix"),
     ("freebsd", "FreeBSD", "bsd"),
@@ -362,6 +367,7 @@ UNIX = [
     ("cli", "Command-line interface", "interface terminal"),
     ("kernel_panic", "Kernel panic", "erro"),
 ]
+# Programas e empresas
 SOFTWARE = [
     ("mozilla", "Mozilla", "empresa"),
     ("netscape", "Netscape", "navegador historico"),
@@ -450,6 +456,7 @@ SOFTWARE = [
     ("gpl", "GNU General Public License", "licenca"),
     ("creative_commons", "Creative Commons", "licenca"),
 ]
+# Assuntos incluídos depois
 EXTRA = [
     # Windows: edições, codinomes, periféricos e produtos ligados
     ("windows_8_1", "Windows 8.1", "windows microsoft 2013"),
@@ -1008,6 +1015,7 @@ EXTRA = [
     ("chimarrao", "Mate (drink)", "chimarrao bebida cuia erva mate gaucho"),
     ("rio_grande_do_sul", "Rio Grande do Sul", "mapa estado brasil gaucho"),
 ]
+# Todos os assuntos, montados a partir dos grupos acima
 SUBJECTS = []
 PROFUNDOS = {id(WINDOWS), id(APPLE), id(MOBILE), id(LINUX), id(UNIX)}  # grupos com buscas extras (mais variedade por assunto)
 for _group in (WINDOWS, APPLE, PEOPLE, MOBILE, LINUX, UNIX, SOFTWARE, EXTRA):

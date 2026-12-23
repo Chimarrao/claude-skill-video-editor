@@ -10,13 +10,20 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from . import audit, auth, config
 
 router = APIRouter(prefix="/api/skills", tags=["skills"])
+# Extensões que o editor abre como texto
 TEXT_EXT = {".md", ".py", ".sh", ".ts", ".tsx", ".js", ".mjs", ".json", ".txt", ".yml", ".yaml", ".css", ".html", ".toml", ".cfg", ".ini", ".csv", ".meta", ".gitignore", ""}
+# Pastas que ficam fora da busca e das contagens
 SKIP_DIRS = {".git", "node_modules", "venv", "venv_align", "__pycache__", "images", "dist", ".vite"}
+# Maior arquivo aberto no editor, em bytes
 MAX_TEXT = 1_500_000
 
 
 def _roots() -> list:
-    """Pastas de skills configuradas que existem."""
+    """Pastas de skills configuradas que existem.
+
+    Returns:
+        list: As pastas.
+    """
     out = []
     for r in config.settings().get("skills_roots", []):
         p = Path(r).expanduser()
@@ -26,7 +33,14 @@ def _roots() -> list:
 
 
 def _frontmatter(md: Path) -> dict:
-    """Cabeçalho (nome e descrição) de um SKILL.md."""
+    """Cabeçalho (nome e descrição) de um SKILL.md.
+
+    Args:
+        md (str): Texto do SKILL.md.
+
+    Returns:
+        dict: Campos do cabeçalho.
+    """
     try:
         text = md.read_text(encoding="utf8", errors="ignore")[:6000]
     except Exception:
@@ -42,7 +56,14 @@ def _frontmatter(md: Path) -> dict:
 
 
 def _dir_stats(p: Path) -> dict:
-    """Quantidade e tamanho dos arquivos de uma pasta."""
+    """Quantidade e tamanho dos arquivos de uma pasta.
+
+    Args:
+        p (Path): A pasta.
+
+    Returns:
+        dict: files e bytes.
+    """
     n = size = 0
     for f in p.rglob("*"):
         if any(part in SKIP_DIRS for part in f.relative_to(p).parts[:-1]):
@@ -57,7 +78,14 @@ def _dir_stats(p: Path) -> dict:
 
 
 def find_skill(sid: str) -> Path:
-    """Pasta de uma skill; 404 se não existir."""
+    """Pasta de uma skill; 404 se não existir.
+
+    Args:
+        sid (str): Identificador da skill.
+
+    Returns:
+        Path: A pasta.
+    """
     for root in _roots():
         p = root / sid
         if (p / "SKILL.md").exists():
@@ -66,7 +94,15 @@ def find_skill(sid: str) -> Path:
 
 
 def _safe(skill: Path, rel: str) -> Path:
-    """Caminho dentro da skill; recusa os que saem dela."""
+    """Caminho dentro da skill; recusa os que saem dela.
+
+    Args:
+        skill (Path): Pasta da skill.
+        rel (str): Caminho relativo pedido.
+
+    Returns:
+        Path: O caminho completo.
+    """
     p = (skill / rel).resolve()
     if not config.inside(p, skill):
         raise HTTPException(400, "Caminho fora da skill")
@@ -75,7 +111,11 @@ def _safe(skill: Path, rel: str) -> Path:
 
 @router.get("")
 def list_skills(user=Depends(auth.current_user)):
-    """Todas as skills."""
+    """Todas as skills.
+
+    Returns:
+        list: Dados de cada skill.
+    """
     out = []
     for root in _roots():
         for d in sorted(root.iterdir()):
@@ -88,7 +128,16 @@ def list_skills(user=Depends(auth.current_user)):
 
 @router.get("/{sid}/tree")
 def tree(sid: str, path: str = "", user=Depends(auth.current_user)):
-    """Conteúdo de uma pasta da skill."""
+    """Conteúdo de uma pasta da skill.
+
+    Args:
+        sid (str): Identificador da skill.
+        path (str): Pasta, a partir da raiz da skill.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Itens da pasta.
+    """
     sk = find_skill(sid)
     base = _safe(sk, path)
     if not base.is_dir():
@@ -105,7 +154,16 @@ def tree(sid: str, path: str = "", user=Depends(auth.current_user)):
 
 @router.get("/{sid}/file")
 def read_file(sid: str, path: str, user=Depends(auth.current_user)):
-    """Texto de um arquivo da skill."""
+    """Texto de um arquivo da skill.
+
+    Args:
+        sid (str): Identificador da skill.
+        path (str): Arquivo, a partir da raiz da skill.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Texto e data da alteração.
+    """
     sk = find_skill(sid)
     p = _safe(sk, path)
     if not p.is_file():
@@ -117,7 +175,16 @@ def read_file(sid: str, path: str, user=Depends(auth.current_user)):
 
 @router.put("/{sid}/file")
 def write_file(sid: str, body: dict = Body(...), user=Depends(auth.editor)):
-    """Grava um arquivo, com cópia de segurança do anterior."""
+    """Grava um arquivo, com cópia de segurança do anterior.
+
+    Args:
+        sid (str): Identificador da skill.
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Data da alteração.
+    """
     sk = find_skill(sid)
     path = body.get("path", "")
     p = _safe(sk, path)
@@ -143,7 +210,16 @@ def write_file(sid: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.get("/{sid}/backups")
 def backups(sid: str, path: str, user=Depends(auth.current_user)):
-    """Cópias de segurança de um arquivo."""
+    """Cópias de segurança de um arquivo.
+
+    Args:
+        sid (str): Identificador da skill.
+        path (str): Arquivo, a partir da raiz da skill.
+        user (dict): Usuário conectado.
+
+    Returns:
+        list: Nome, tamanho e data de cada cópia.
+    """
     bdir = config.BACKUPS / sid / Path(path).parent
     name = Path(path).name
     files = sorted(bdir.glob(f"{name}.*.bak"), reverse=True) if bdir.exists() else []
@@ -152,7 +228,17 @@ def backups(sid: str, path: str, user=Depends(auth.current_user)):
 
 @router.get("/{sid}/backups/read")
 def read_backup(sid: str, path: str, file: str, user=Depends(auth.current_user)):
-    """Conteúdo de uma cópia de segurança."""
+    """Conteúdo de uma cópia de segurança.
+
+    Args:
+        sid (str): Identificador da skill.
+        path (str): Arquivo, a partir da raiz da skill.
+        file (str): Nome da cópia.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: O texto.
+    """
     f = config.BACKUPS / sid / Path(path).parent / file
     if not config.inside(f, config.BACKUPS) or not f.exists():
         raise HTTPException(404)
@@ -161,7 +247,16 @@ def read_backup(sid: str, path: str, file: str, user=Depends(auth.current_user))
 
 @router.post("/{sid}/mkdir")
 def mkdir(sid: str, body: dict = Body(...), user=Depends(auth.editor)):
-    """Cria uma pasta na skill."""
+    """Cria uma pasta na skill.
+
+    Args:
+        sid (str): Identificador da skill.
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     p = _safe(find_skill(sid), body.get("path", ""))
     p.mkdir(parents=True, exist_ok=True)
     audit.log(user["username"], "skill.pasta.criar", f"{sid}/{body.get('path')}")
@@ -170,7 +265,16 @@ def mkdir(sid: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.delete("/{sid}/file")
 def delete_file(sid: str, path: str, user=Depends(auth.admin_only)):
-    """Exclui um arquivo da skill; o SKILL.md principal não pode ser excluído."""
+    """Exclui um arquivo da skill; o SKILL.md principal não pode ser excluído.
+
+    Args:
+        sid (str): Identificador da skill.
+        path (str): Arquivo, a partir da raiz da skill.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     sk = find_skill(sid)
     p = _safe(sk, path)
     if not p.is_file() or p.name == "SKILL.md" and p.parent == sk:
@@ -184,7 +288,16 @@ def delete_file(sid: str, path: str, user=Depends(auth.admin_only)):
 
 @router.get("/{sid}/search")
 def search(sid: str, q: str = Query(..., min_length=2), user=Depends(auth.current_user)):
-    """Procura um texto nos arquivos da skill."""
+    """Procura um texto nos arquivos da skill.
+
+    Args:
+        sid (str): Identificador da skill.
+        q (str): Texto procurado.
+        user (dict): Usuário conectado.
+
+    Returns:
+        list: Arquivo, linha e trecho de cada resultado.
+    """
     sk = find_skill(sid)
     ql = q.lower()
     hits = []
@@ -209,7 +322,15 @@ def search(sid: str, q: str = Query(..., min_length=2), user=Depends(auth.curren
 
 @router.get("/{sid}/outline")
 def outline(sid: str, user=Depends(auth.current_user)):
-    """Seções (## …) do SKILL.md com tamanho: ajuda a achar regras e a ver onde o arquivo cresceu."""
+    """Seções (## …) do SKILL.md com tamanho: ajuda a achar regras e a ver onde o arquivo cresceu.
+
+    Args:
+        sid (str): Identificador da skill.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Total de linhas e tamanho de cada seção.
+    """
     text = (find_skill(sid) / "SKILL.md").read_text(encoding="utf8", errors="ignore")
     lines = text.splitlines()
     out, cur = [], None

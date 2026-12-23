@@ -22,7 +22,15 @@ _source = open("plan_data.py", encoding="utf8").read()
 def read_flag(
     name, default
 ):  # lê "NOME = valor" do plan_data.py sem importá-lo (o import puxa o plan.py inteiro)
-    """Lê `NOME = valor` do plan_data.py sem importá-lo (o import puxaria o plan.py inteiro)."""
+    """Lê `NOME = valor` do plan_data.py sem importá-lo (o import puxaria o plan.py inteiro).
+
+    Args:
+        name (str): Nome da constante.
+        default (Any): Valor usado quando nada é encontrado.
+
+    Returns:
+        Any: O valor.
+    """
     m = re.search(rf"^{name}\s*=\s*([^\s#]+)", _source, re.M)
     return (
         default
@@ -49,7 +57,13 @@ passed = []
 
 
 def rule(rule_id, condition, msg):
-    """Registra o resultado de uma regra (passou ou falhou) com a mensagem."""
+    """Registra o resultado de uma regra (passou ou falhou) com a mensagem.
+
+    Args:
+        rule_id (str): Código da regra.
+        condition (bool): Condição que precisa ser verdadeira.
+        msg (str): Explicação mostrada quando falha.
+    """
     (passed if condition else errors).append(f"{rule_id}: {msg}")
 
 

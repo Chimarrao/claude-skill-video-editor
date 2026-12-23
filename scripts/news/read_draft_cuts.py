@@ -7,7 +7,14 @@ import json, os, sys
 
 
 def kept_segments(draft_dir):
-    """[(início, fim)] em segundos no arquivo-fonte, na ordem da trilha de vídeo; avisa se a ordem NÃO é crescente."""
+    """[(início, fim)] em segundos no arquivo-fonte, na ordem da trilha de vídeo; avisa se a ordem NÃO é crescente.
+
+    Args:
+        draft_dir (Path): Pasta do rascunho.
+
+    Returns:
+        tuple: Trechos mantidos e o rascunho.
+    """
     d = json.load(open(os.path.join(draft_dir, "draft_info.json")))
     segs = []
     for t in d["tracks"]:
@@ -20,7 +27,15 @@ def kept_segments(draft_dir):
 
 
 def removed(kept, dur):
-    """Intervalos removidos entre os mantidos (e antes do primeiro / depois do último)."""
+    """Intervalos removidos entre os mantidos (e antes do primeiro / depois do último).
+
+    Args:
+        kept (list): Trechos mantidos, como pares (início, fim).
+        dur (float): Duração, em segundos.
+
+    Returns:
+        list: Os intervalos.
+    """
     out, cur = [], 0.0
     for a, b in kept:
         if a > cur + 1e-3:

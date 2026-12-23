@@ -19,20 +19,39 @@ for r in (system.router, images.router, subjects.router, database.router, skills
 
 @app.get("/api/health")
 def health():
-    """Diz que o servidor está no ar."""
+    """Diz que o servidor está no ar.
+
+    Returns:
+        dict: Pasta da skill e porta.
+    """
     return dict(ok=True, skill=str(config.SKILL_ROOT), port=config.PORT)
 
 
 @app.exception_handler(Exception)
 async def unhandled(request, exc):
-    """Erro não previsto vira uma resposta legível."""
+    """Erro não previsto vira uma resposta legível.
+
+    Args:
+        request (Request): Pedido que falhou.
+        exc (Exception): O erro.
+
+    Returns:
+        JSONResponse: A mensagem, com código 500.
+    """
     return JSONResponse(status_code=500, content=dict(detail=f"Erro interno: {type(exc).__name__}: {exc}"))
 
 
 # front compilado (SPA): qualquer rota que não seja /api cai no index.html
 @app.get("/{path:path}")
 def spa(path: str):
-    """Entrega o front; caminhos desconhecidos caem na página principal."""
+    """Entrega o front; caminhos desconhecidos caem na página principal.
+
+    Args:
+        path (str): Caminho pedido.
+
+    Returns:
+        Response: O arquivo ou a página principal.
+    """
     dist = config.FRONT_DIST
     if not dist.exists():
         return JSONResponse(status_code=503, content=dict(detail="Front não compilado: rode `npm run build` em admin/frontend"))

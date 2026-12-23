@@ -12,7 +12,11 @@ RULES_TEST = HERE / "test_list_broll_rules.py"
 
 
 def setup():
-    """Copia para uma pasta temporária os arquivos que o teste de regras lê."""
+    """Copia para uma pasta temporária os arquivos que o teste de regras lê.
+
+    Returns:
+        Path: A pasta.
+    """
     tmp_dir = Path(tempfile.mkdtemp(prefix="mut_"))
     (tmp_dir / "src/scenes").mkdir(parents=True)
     for f in ("scenes.json", "menu.json", "broll.json", "scene1.meta"):
@@ -23,12 +27,25 @@ def setup():
 
 
 def run(tmp_dir):
-    """Roda o teste de regras na cópia mutada."""
+    """Roda o teste de regras na cópia mutada.
+
+    Args:
+        tmp_dir (Path): Cópia temporária do projeto.
+
+    Returns:
+        subprocess.CompletedProcess: O resultado.
+    """
     return subprocess.run([sys.executable, str(RULES_TEST)], cwd=tmp_dir, capture_output=True, text=True)
 
 
 def mutate_json(tmp_dir, file, fn):
-    """Aplica a mutação `fn` a um JSON da cópia temporária."""
+    """Aplica a mutação `fn` a um JSON da cópia temporária.
+
+    Args:
+        tmp_dir (Path): Cópia temporária do projeto.
+        file (str): Caminho do JSON, a partir da pasta.
+        fn (Callable): Função aplicada.
+    """
     p = tmp_dir / file
     doc = json.load(open(p))
     fn(doc)
@@ -36,7 +53,14 @@ def mutate_json(tmp_dir, file, fn):
 
 
 def shift_meta_event(doc, prefix, delta=None, absolute=None):
-    """Desloca (ou fixa) o tempo do primeiro evento do `.meta` cujo nome começa com `prefix`."""
+    """Desloca (ou fixa) o tempo do primeiro evento do `.meta` cujo nome começa com `prefix`.
+
+    Args:
+        doc (Any): Conteúdo do JSON, alterado no lugar.
+        prefix (str): Começo do nome do evento.
+        delta (float): Segundos a somar.
+        absolute (bool): Fixa o tempo em vez de somar.
+    """
     for e in doc["timeEvents"]:
         if e["name"].startswith(prefix):
             e["targetTime"] = absolute if absolute is not None else e["targetTime"] + delta

@@ -14,19 +14,37 @@ from common.media import duration_of, grab_frame, grid_sheet  # noqa: E402
 
 # Clipes por folha e quadros por clipe
 CLIPS_PER_SHEET = 6
+# Quadros conferidos de cada clipe
 FRAMES_PER_CLIP = 5
 # Tamanho de cada quadro na folha
 WIDTH, HEIGHT = 384, 216
 
 
 def clip_caption(number, clip):
-    """Legenda do clipe: número, arquivo, trecho da fonte, velocidade e instante no vídeo."""
+    """Legenda do clipe: número, arquivo, trecho da fonte, velocidade e instante no vídeo.
+
+    Args:
+        number (int): Número do clipe.
+        clip (dict): Clipe do plano.
+
+    Returns:
+        str: A legenda.
+    """
     name = Path(clip["file"]).name[:44]
     return f"#{number} {name} {clip['in']:.0f}-{clip['out']:.0f}s x{clip['speed']} @ {clip['t_start']:.0f}s"
 
 
 def clip_cells(number, clip, proxy):
-    """Células de um clipe; a legenda vai só na primeira. Sem o vídeo reduzido, saem vazias."""
+    """Células de um clipe; a legenda vai só na primeira. Sem o vídeo reduzido, saem vazias.
+
+    Args:
+        number (int): Número do clipe.
+        clip (dict): Clipe do plano.
+        proxy (Path): Versão leve do clipe.
+
+    Returns:
+        list: Pares (imagem, legenda).
+    """
     length = duration_of(proxy) if proxy.exists() else 0
     cells = []
     for index in range(FRAMES_PER_CLIP):
@@ -36,7 +54,11 @@ def clip_cells(number, clip, proxy):
 
 
 def main(project_dir=None):
-    """Gera todas as folhas do projeto."""
+    """Gera todas as folhas do projeto.
+
+    Args:
+        project_dir (Path): Pasta do projeto.
+    """
     project_dir = Path(project_dir or Path.cwd())
     clips = json.loads((project_dir / "src/scenes/broll.json").read_text(encoding="utf8"))
     output = project_dir / "qa"

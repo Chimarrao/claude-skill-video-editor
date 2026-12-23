@@ -16,7 +16,12 @@ failures = []
 
 
 def check(project_name, cond):
-    """Anota o resultado de uma verificação."""
+    """Anota o resultado de uma verificação.
+
+    Args:
+        project_name (str): Nome da verificação.
+        cond (bool): Condição que precisa ser verdadeira.
+    """
     print(("ok    " if cond else "FALHA ") + project_name)
     if not cond:
         failures.append(project_name)

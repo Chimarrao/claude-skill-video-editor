@@ -26,12 +26,26 @@ def main():
     boundaries = sorted({round(x, 2) for s in transcript["segments"] for x in (s["start"], s["end"])})
 
     def next_boundary(t):  # primeira fronteira >= t
-        """Primeira fronteira de frase >= t (até 6 s depois); senão o próprio t."""
+        """Primeira fronteira de frase >= t (até 6 s depois); senão o próprio t.
+
+        Args:
+            t (float): Instante, em segundos.
+
+        Returns:
+            float: O instante.
+        """
         i = bisect.bisect_left(boundaries, t)
         return boundaries[i] if i < len(boundaries) and boundaries[i] - t <= 6 else t
 
     def prev_boundary(t):
-        """Última fronteira de frase <= t (até 3 s antes); senão o próprio t."""
+        """Última fronteira de frase <= t (até 3 s antes); senão o próprio t.
+
+        Args:
+            t (float): Instante, em segundos.
+
+        Returns:
+            float: O instante.
+        """
         i = bisect.bisect_right(boundaries, t) - 1
         return boundaries[i] if i >= 0 and t - boundaries[i] <= 3 else t
 

@@ -41,32 +41,50 @@ RULES_VERSION = "3.0"
 WIDTH, HEIGHT = 1280, 720
 # Quadros por segundo na conferência dos clipes e na varredura da fonte inteira
 CLIP_FPS = 2
+# Quadros por segundo na varredura da fonte inteira
 SCAN_FPS = 0.5
 # Tamanho dos pedaços da varredura, em segundos
 SCAN_CHUNK = 60
 # Margem em volta de um quadro reprovado, em segundos
 APPLY_MARGIN = 1.1
+# Folga em volta de cada achado da varredura, em segundos
 SCAN_MARGIN = 2.2
 # Folhas de revisão: clipes por folha e quadros por clipe
 CLIPS_PER_SHEET = 6
+# Quadros conferidos de cada clipe
 FRAMES_PER_CLIP = 6
 # Palavras típicas de canal, proibidas em qualquer tamanho
 CHANNEL_WORDS = re.compile(r"^(subscribe[dr]?|inscrev[ae]r?|inscreva-se|patreon|sponsor(ed)?|patrocinad\w*|suscr[ií]bete|abonnieren)$", re.I)
 # Faixas de matiz (OpenCV, 0 a 180) dos selos chapados
 BADGE_HUES = {"amarelo/laranja": [(14, 36)], "vermelho": [(0, 6), (173, 180)], "magenta": [(145, 172)]}
 
+# Resultados já calculados
 CACHE_FILE = project.ANIMATION_DIR / "ocr_cache.json"
+# Clipes que alguém já olhou
 REVIEW_FILE = project.ANIMATION_DIR / "revisao_broll.json"
+# Pasta das folhas de contato
 SHEETS_DIR = project.ANIMATION_DIR / "sheets"
 # Lista dos clipes que estão nas folhas geradas por último
 SHEETS_INDEX = SHEETS_DIR / "revisao_folhas.json"
+# Trechos proibidos pela varredura
 BANNED_FILE = project.ANIMATION_DIR / "bad_auto.json"
+# Trechos liberados à mão
 ALLOWED_FILE = project.ANIMATION_DIR / "ocr_ok.json"
 
 
 # ---------- leitura dos quadros ----------
 def read_frames(path, start, stop, fps):
-    """Gera (instante, quadro BGR). Se nada puder ser lido, para com erro: falha nunca vira aprovação."""
+    """Gera (instante, quadro BGR). Se nada puder ser lido, para com erro: falha nunca vira aprovação.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        start (float): Início, em segundos.
+        stop (float): Onde a fala para.
+        fps (float): Quadros por segundo.
+
+    Yields:
+        tuple: Instante e quadro.
+    """
     command = ["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{max(stop - start, 0.1):.3f}", "-i", str(path)]
     command += ["-vf", f"fps={fps}:start_time=0:round=near,scale={WIDTH}:{HEIGHT}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     process = subprocess.Popen(command, stdout=subprocess.PIPE)
@@ -81,14 +99,29 @@ def read_frames(path, start, stop, fps):
 
 
 def same_frame(first, second):
-    """True se os quadros são iguais. Compara por blocos de 40 px, para uma legenda pequena não se diluir na média."""
+    """True se os quadros são iguais. Compara por blocos de 40 px, para uma legenda pequena não se diluir na média.
+
+    Args:
+        first (numpy.ndarray): Um quadro.
+        second (numpy.ndarray): O outro.
+
+    Returns:
+        bool: True se são iguais.
+    """
     difference = cv2.resize(cv2.absdiff(first, second), (WIDTH // 40, HEIGHT // 40), interpolation=cv2.INTER_AREA)
     return difference.max() < 4
 
 
 # ---------- regras ----------
 def read_words(gray):
-    """OCR (tesseract) de uma imagem em cinza: lista de (texto, x, y, largura, altura, confiança)."""
+    """OCR (tesseract) de uma imagem em cinza: lista de (texto, x, y, largura, altura, confiança).
+
+    Args:
+        gray (numpy.ndarray): Imagem em cinza.
+
+    Returns:
+        list: As palavras.
+    """
     _, bitmap = cv2.imencode(".bmp", gray)
     environment = {**os.environ, "OMP_THREAD_LIMIT": "1"}
     result = subprocess.run(["tesseract", "stdin", "-", "--psm", "11", "tsv"], input=bitmap.tobytes(), capture_output=True, env=environment)
@@ -103,12 +136,26 @@ def read_words(gray):
 
 
 def letters(text):
-    """Quantas letras há no texto."""
+    """Quantas letras há no texto.
+
+    Args:
+        text (str): Texto.
+
+    Returns:
+        int: A quantidade.
+    """
     return sum(char.isalpha() for char in text)
 
 
 def group_lines(words):
-    """Junta palavras de mesma altura em linhas e separa as que estão longe na horizontal."""
+    """Junta palavras de mesma altura em linhas e separa as que estão longe na horizontal.
+
+    Args:
+        words (list): Resultado de read_words.
+
+    Returns:
+        list: As linhas.
+    """
     rows = []
     for word in sorted(words, key=lambda item: (item[2] + item[4] / 2, item[1])):
         middle = word[2] + word[4] / 2
@@ -138,6 +185,12 @@ def word_findings(words):
     """Regras GRANDE e PALAVRA.
 
     Palavra curta exige confiança 80: o OCR "lê" ícones como EAS ou Boa, sempre abaixo de 77.
+
+    Args:
+        words (list): Resultado de read_words.
+
+    Returns:
+        list: Os achados.
     """
     findings = []
     for text, _, _, width, height, confidence in words:
@@ -150,7 +203,14 @@ def word_findings(words):
 
 
 def caption_findings(words):
-    """Regra LEGENDA: linha centralizada na metade de baixo, com pelo menos uma palavra lida com segurança."""
+    """Regra LEGENDA: linha centralizada na metade de baixo, com pelo menos uma palavra lida com segurança.
+
+    Args:
+        words (list): Resultado de read_words.
+
+    Returns:
+        list: Os achados.
+    """
     findings = []
     for line in group_lines([word for word in words if 0.024 * HEIGHT <= word[4] <= 0.2 * HEIGHT]):
         left = line[0][1]
@@ -165,7 +225,14 @@ def caption_findings(words):
 
 
 def find_badges(frame):
-    """Regra SELO: retângulos de cor viva e chapada com texto ou desenho dentro. Devolve (cor, x, y, largura, altura)."""
+    """Regra SELO: retângulos de cor viva e chapada com texto ou desenho dentro. Devolve (cor, x, y, largura, altura).
+
+    Args:
+        frame (numpy.ndarray): Quadro em BGR.
+
+    Returns:
+        list: Os selos.
+    """
     hue, saturation, value = cv2.split(cv2.cvtColor(frame, cv2.COLOR_BGR2HSV))
     vivid = (saturation > 165) & (value > 150)
     badges = []
@@ -189,7 +256,14 @@ def find_badges(frame):
 
 
 def find_scribbles(frame):
-    """Regra RABISCO: traço vermelho de caneta, ou seta cheia, sobre tela lisa. Devolve (x, y, largura, altura)."""
+    """Regra RABISCO: traço vermelho de caneta, ou seta cheia, sobre tela lisa. Devolve (x, y, largura, altura).
+
+    Args:
+        frame (numpy.ndarray): Quadro em BGR.
+
+    Returns:
+        list: Os rabiscos.
+    """
     hue, saturation, value = cv2.split(cv2.cvtColor(frame, cv2.COLOR_BGR2HSV))
     red = (((hue <= 9) | (hue >= 170)) & (saturation > 140) & (value > 120)).astype(np.uint8)
     count, labels, stats, _ = cv2.connectedComponentsWithStats(red, connectivity=8)
@@ -218,7 +292,14 @@ def find_scribbles(frame):
 
 
 def analyze_frame(frame):
-    """Aplica todas as regras a um quadro e devolve a lista de achados, sem repetição."""
+    """Aplica todas as regras a um quadro e devolve a lista de achados, sem repetição.
+
+    Args:
+        frame (numpy.ndarray): Quadro em BGR.
+
+    Returns:
+        list: Os achados.
+    """
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     findings = []
     # Normal e invertido: texto sobre amarelo ou claro só é lido em um dos dois
@@ -231,7 +312,17 @@ def analyze_frame(frame):
 
 
 def analyze_range(path, start, stop, fps):
-    """Analisa um trecho do vídeo e devolve [[instante, achados]] só dos quadros com problema."""
+    """Analisa um trecho do vídeo e devolve [[instante, achados]] só dos quadros com problema.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        start (float): Início, em segundos.
+        stop (float): Onde a fala para.
+        fps (float): Quadros por segundo.
+
+    Returns:
+        list: Os quadros com problema.
+    """
     distinct, moments, previous = [], [], None
     for moment, frame in read_frames(path, start, stop, fps):
         if previous is None or not same_frame(previous, frame):
@@ -246,13 +337,21 @@ def analyze_range(path, start, stop, fps):
 
 # ---------- clipes do plano ----------
 def load_cache():
-    """Resultados já calculados, por ID do vídeo; vazio se as regras mudaram."""
+    """Resultados já calculados, por ID do vídeo; vazio se as regras mudaram.
+
+    Returns:
+        dict: Resultados por vídeo.
+    """
     cache = project.read_json(CACHE_FILE, {})
     return cache if cache.get("_v") == RULES_VERSION else {"_v": RULES_VERSION}
 
 
 def plan_clips():
-    """Clipes do plano como (número, letra, ID do vídeo, início, fim)."""
+    """Clipes do plano como (número, letra, ID do vídeo, início, fim).
+
+    Returns:
+        list: Os clipes.
+    """
     from blocks import SRC
 
     clips = project.read_json(project.ANIMATION_DIR / "plan.json")["clips"]
@@ -260,17 +359,39 @@ def plan_clips():
 
 
 def signature(clip):
-    """Identidade exata do trecho: vídeo + início + fim."""
+    """Identidade exata do trecho: vídeo + início + fim.
+
+    Args:
+        clip (tuple): Resultado de plan_clips.
+
+    Returns:
+        str: A identidade.
+    """
     return f"{clip[2]}@{clip[3]:.2f}-{clip[4]:.2f}"
 
 
 def is_allowed(moment, ranges):
-    """True se o instante está num trecho liberado à mão."""
+    """True se o instante está num trecho liberado à mão.
+
+    Args:
+        moment (float): Instante, em segundos.
+        ranges (list): Trechos, como pares (início, fim).
+
+    Returns:
+        bool: True se está liberado.
+    """
     return any(low <= moment <= high for low, high in ranges)
 
 
 def check_clips(budget):
-    """Roda a parte automática. Devolve (clipes pendentes, achados), com achado = (número, letra, instante, textos)."""
+    """Roda a parte automática. Devolve (clipes pendentes, achados), com achado = (número, letra, instante, textos).
+
+    Args:
+        budget (float): Tempo disponível, em segundos.
+
+    Returns:
+        tuple: Clipes pendentes e achados.
+    """
     started = time.time()
     cache = load_cache()
     allowed = project.read_json(ALLOWED_FILE, {}).get("ok", {})
@@ -290,7 +411,15 @@ def check_clips(budget):
 
 
 def merge_moments(moments, margin):
-    """Transforma instantes em intervalos com folga, unindo os que se encostam."""
+    """Transforma instantes em intervalos com folga, unindo os que se encostam.
+
+    Args:
+        moments (list): Instantes, em segundos.
+        margin (float): Folga.
+
+    Returns:
+        list: Os intervalos.
+    """
     ranges = []
     for moment in sorted(moments):
         start, stop = round(max(0, moment - margin), 1), round(moment + margin, 1)
@@ -302,7 +431,12 @@ def merge_moments(moments, margin):
 
 
 def ban_ranges(letter, ranges):
-    """Acrescenta trechos proibidos da fonte em bad_auto.json (lido pelo blocks.py)."""
+    """Acrescenta trechos proibidos da fonte em bad_auto.json (lido pelo blocks.py).
+
+    Args:
+        letter (str): Letra da fonte de vídeo.
+        ranges (list): Trechos, como pares (início, fim).
+    """
     banned = project.read_json(BANNED_FILE, {})
     known = banned.setdefault(letter, [])
     known += [item for item in ranges if item not in known]
@@ -310,7 +444,15 @@ def ban_ranges(letter, ranges):
 
 
 def scan_source(letter, budget):
-    """Varre a fonte inteira e proíbe tudo que tem texto queimado. Devolve quantos pedaços faltam."""
+    """Varre a fonte inteira e proíbe tudo que tem texto queimado. Devolve quantos pedaços faltam.
+
+    Args:
+        letter (str): Letra da fonte de vídeo.
+        budget (float): Tempo disponível, em segundos.
+
+    Returns:
+        int: Pedaços que faltam.
+    """
     from blocks import SRC
 
     started = time.time()
@@ -336,7 +478,11 @@ def scan_source(letter, budget):
 
 # ---------- revisão visual ----------
 def make_sheets():
-    """Gera as folhas de contato com todos os clipes do plano. Devolve os caminhos."""
+    """Gera as folhas de contato com todos os clipes do plano. Devolve os caminhos.
+
+    Returns:
+        list: Os caminhos.
+    """
     SHEETS_DIR.mkdir(exist_ok=True)
     clips = plan_clips()
     paths = []
@@ -360,7 +506,14 @@ def make_sheets():
 
 
 def approve(selection):
-    """Registra como olhados os clipes `all` ou `1,2,5`. Só aceita clipe que está nas folhas atuais."""
+    """Registra como olhados os clipes `all` ou `1,2,5`. Só aceita clipe que está nas folhas atuais.
+
+    Args:
+        selection (str): all ou números separados por vírgula.
+
+    Returns:
+        int: Quantidade de clipes.
+    """
     chosen = [clip for clip in plan_clips() if selection == "all" or str(clip[0]) in selection.split(",")]
     seen = set(project.read_json(SHEETS_INDEX, []))
     unseen = [clip[0] for clip in chosen if signature(clip) not in seen]
@@ -372,13 +525,21 @@ def approve(selection):
 
 
 def unreviewed_clips():
-    """Números dos clipes que ninguém olhou ainda."""
+    """Números dos clipes que ninguém olhou ainda.
+
+    Returns:
+        list: Os números.
+    """
     reviewed = set(project.read_json(REVIEW_FILE, []))
     return [clip[0] for clip in plan_clips() if signature(clip) not in reviewed]
 
 
 def blocking_problems():
-    """O que impede gerar o rascunho agora (usa só o que já foi calculado). Lista vazia = liberado."""
+    """O que impede gerar o rascunho agora (usa só o que já foi calculado). Lista vazia = liberado.
+
+    Returns:
+        list: Os problemas.
+    """
     pending, findings = check_clips(0)
     problems = []
     if pending:
@@ -391,7 +552,11 @@ def blocking_problems():
 
 
 def main():
-    """Linha de comando: 0 = aprovado, 1 = reprovado, 2 = falta tempo (rodar de novo)."""
+    """Linha de comando: 0 = aprovado, 1 = reprovado, 2 = falta tempo (rodar de novo).
+
+    Returns:
+        int: 0 aprovado, 1 reprovado, 2 falta tempo.
+    """
     arguments = sys.argv[1:]
     numbers = [float(item) for item in arguments if re.fullmatch(r"\d+(\.\d+)?", item)]
     budget = numbers[-1] if numbers and "--approve" not in arguments else 150

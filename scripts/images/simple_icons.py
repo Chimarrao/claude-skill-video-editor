@@ -7,14 +7,25 @@ Requer rsvg-convert (brew install librsvg)."""
 
 import hashlib, json, os, subprocess, sys, time, urllib.request
 
+# Raiz da skill
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Imagens originais colhidas
 LIB = os.path.join(ROOT, "images", "private", "originals")
+# Catálogo das imagens colhidas
 CAT = os.path.join(ROOT, "database", "image_catalog.json")
+# Identificação enviada aos servidores
 UA = {"User-Agent": "animacao-narracao-skill/1.0 (logos editoriais)"}
 
 
 def fetch(slug):
-    """Baixa o SVG de uma marca; None se ela não existe no Simple Icons."""
+    """Baixa o SVG de uma marca; None se ela não existe no Simple Icons.
+
+    Args:
+        slug (str): Nome da marca.
+
+    Returns:
+        Optional[bytes]: O SVG, ou None.
+    """
     try:
         return urllib.request.urlopen(urllib.request.Request(f"https://cdn.simpleicons.org/{slug}", headers=UA), timeout=12).read()
     except Exception:
@@ -22,7 +33,11 @@ def fetch(slug):
 
 
 def main(slugs):
-    """Baixa, converte para PNG e registra as marcas que ainda não estão no catálogo."""
+    """Baixa, converte para PNG e registra as marcas que ainda não estão no catálogo.
+
+    Args:
+        slugs (list): Nomes das marcas.
+    """
     from PIL import Image
 
     cat = json.load(open(CAT, encoding="utf8"))

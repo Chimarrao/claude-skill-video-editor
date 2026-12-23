@@ -26,12 +26,27 @@ ok, failures = [], []
 
 
 def check(project_name, cond, msg=""):
-    """Anota o resultado de uma verificação."""
+    """Anota o resultado de uma verificação.
+
+    Args:
+        project_name (str): Nome da verificação.
+        cond (bool): Condição que precisa ser verdadeira.
+        msg (str): Explicação mostrada quando falha.
+    """
     (ok if cond else failures).append(project_name if cond else f"{project_name}: {msg}")
 
 
 def expect_rejection(fn, *a, **k):
-    """A chamada tem de ser recusada."""
+    """A chamada tem de ser recusada.
+
+    Args:
+        fn (Callable): Função aplicada.
+        *a (Any): Argumentos da função.
+        **k (Any): Argumentos nomeados.
+
+    Returns:
+        bool: True se foi recusada.
+    """
     try:
         fn(*a, **k)
     except SystemExit:

@@ -18,25 +18,55 @@ COLOR_SCALE = 3
 
 
 def corner_color(pixels, size=CORNER):
-    """Cor mediana dos quatro cantos."""
+    """Cor mediana dos quatro cantos.
+
+    Args:
+        pixels (numpy.ndarray): Pixels da imagem.
+        size (int): Tamanho, em pixels.
+
+    Returns:
+        numpy.ndarray: A cor.
+    """
     corners = (pixels[:size, :size], pixels[:size, -size:], pixels[-size:, :size], pixels[-size:, -size:])
     return np.median(np.concatenate([corner.reshape(-1, 3) for corner in corners]), axis=0)
 
 
 def saturation_alpha(pixels):
-    """Opacidade (0 a 1) pela saturação: cinza e branco somem."""
+    """Opacidade (0 a 1) pela saturação: cinza e branco somem.
+
+    Args:
+        pixels (numpy.ndarray): Pixels da imagem.
+
+    Returns:
+        numpy.ndarray: A opacidade.
+    """
     high, low = pixels.max(2) / 255, pixels.min(2) / 255
     return np.clip(((high - low) / (high + 1e-6) - 0.28) / 0.2, 0, 1)
 
 
 def distance_alpha(pixels):
-    """Opacidade (0 a 1) pela distância à cor do fundo."""
+    """Opacidade (0 a 1) pela distância à cor do fundo.
+
+    Args:
+        pixels (numpy.ndarray): Pixels da imagem.
+
+    Returns:
+        numpy.ndarray: A opacidade.
+    """
     distance = np.sqrt(((pixels - corner_color(pixels)) ** 2).sum(2))
     return np.clip((distance - 38) / 25, 0, 1)
 
 
 def remove_background(image, mode="flat"):
-    """Devolve a imagem RGBA sem fundo, recortada no conteúdo."""
+    """Devolve a imagem RGBA sem fundo, recortada no conteúdo.
+
+    Args:
+        image (Image): A imagem.
+        mode (str): color, pela saturação, ou flat, pela distância à cor do fundo.
+
+    Returns:
+        Image: A imagem.
+    """
     image = image.convert("RGB")
     pixels = np.asarray(image).astype(float)
     alpha = saturation_alpha(pixels) if mode == "color" else distance_alpha(pixels)
@@ -52,7 +82,11 @@ def remove_background(image, mode="flat"):
 
 
 def main(arguments):
-    """Processa um arquivo."""
+    """Processa um arquivo.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     source, target = arguments[:2]
     output = remove_background(Image.open(source), arguments[2] if len(arguments) > 2 else "flat")
     output.save(target)

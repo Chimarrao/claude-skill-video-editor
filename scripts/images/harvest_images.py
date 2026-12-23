@@ -20,16 +20,25 @@ Educado com os servidores: 1 requisição por vez, pausas e retentativa com espe
 
 import argparse, hashlib, html, io, json, os, re, sys, time, urllib.parse, urllib.request
 
+# Pasta deste script
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Raiz da skill
 ROOT = os.path.dirname(os.path.dirname(HERE))
+# Imagens originais colhidas
 LIB = os.path.join(ROOT, "images", "private", "originals")
+# Catálogo das imagens colhidas
 CATALOG = os.path.join(ROOT, "database", "image_catalog.json")
+# Identificação enviada aos servidores
 UA = "animacao-narracao-skill/1.0 (https://github.com/Chimarrao/claude-skill-video-editor; catalogo de imagens para video educativo) python-urllib"
 sys.path.insert(0, HERE)
 
+# Palavras do nome do arquivo que indicam uma logo
 LOGO_WORDS = ("logo", "wordmark", "icon", "emblem", "symbol", "badge", "mascot", "brand")
+# Palavras do nome do arquivo que indicam uma tela
 SCREEN_WORDS = ("screenshot", "desktop", "screen", "interface", "gui", "boot", "login", "installer", "setup", "session", "shell", "terminal")
+# Palavras do nome do arquivo que indicam um objeto
 OBJECT_WORDS = ("box", "packaging", "retail", "floppy", "disk", "disc", "cd-rom", "cdrom", "chip", "motherboard", "keyboard", "mouse", "monitor", "crt", "computer", "laptop", "tablet", "phone", "device", "hardware", "board", "cartridge")
+# Palavras do nome do arquivo que o descartam
 SKIP_WORDS = (
     "commons-logo", "wikiquote", "wiktionary", "wikibooks", "wikisource", "wikiversity", "wikinews", "wikidata", "wikimedia", "wikipedia",
     "flag_of", "flag of", "map_of", "map of", "ambox", "edit-", "ooui", "oojs", "padlock", "question_book", "symbol_", "stub", "increase", "decrease",
@@ -37,11 +46,21 @@ SKIP_WORDS = (
     "text-x-", "gnome-", "emblem-", "dialog-", "document-", "office-book", "unbalanced", "merge-", "split-", "info_circle", "ambox", "check_mark",
     "lock-", "semi-protection", "pp-", "star_full", "star_empty", "bluelink", "redirect", "transparent_square", "p_vip", "loudspeaker",
 )
+# Menor lado aceito de cada tipo, em pixels
 MIN_SIDE = dict(logo=120, tela=480, foto=360, obj=300)
 
 
 def http(url, tries=4, binary=False):
-    """GET com User-Agent identificável e retentativa: respeita o `Retry-After` do servidor em 429/5xx (espera crescente)."""
+    """GET com User-Agent identificável e retentativa: respeita o `Retry-After` do servidor em 429/5xx (espera crescente).
+
+    Args:
+        url (str): Endereço.
+        tries (int): Tentativas.
+        binary (bool): Devolve bytes em vez de texto.
+
+    Returns:
+        Union[str, bytes, None]: O conteúdo, ou None.
+    """
     wait_seconds = 4.0
     for k in range(tries):
         try:
@@ -67,7 +86,15 @@ def http(url, tries=4, binary=False):
 
 
 def api(host, **params):
-    """Chama a API MediaWiki e devolve o JSON (ou {})."""
+    """Chama a API MediaWiki e devolve o JSON (ou {}).
+
+    Args:
+        host (str): Servidor, como commons.wikimedia.org.
+        **params (Any): Parâmetros da consulta.
+
+    Returns:
+        dict: A resposta.
+    """
     params.update(format="json", formatversion="2")
     txt = http(f"https://{host}/w/api.php?" + urllib.parse.urlencode(params))
     time.sleep(0.5)
@@ -78,12 +105,29 @@ def api(host, **params):
 
 
 def plain(s):
-    """Texto simples a partir de um trecho HTML dos metadados."""
+    """Texto simples a partir de um trecho HTML dos metadados.
+
+    Args:
+        s (str): Trecho de HTML.
+
+    Returns:
+        str: O texto.
+    """
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", str(s if s is not None else "")))).strip()
 
 
 def classify(title, mime, w, h):
-    """Tipo da imagem pelo nome do arquivo: logo, tela, obj, foto ou None (descartar)."""
+    """Tipo da imagem pelo nome do arquivo: logo, tela, obj, foto ou None (descartar).
+
+    Args:
+        title (str): Título.
+        mime (str): Tipo do arquivo.
+        w (int): Largura, em pixels.
+        h (int): Altura, em pixels.
+
+    Returns:
+        Optional[str]: O tipo, ou None.
+    """
     t = title.lower().replace("file:", "").replace("arquivo:", "")
     t = re.sub(r"[_\-.]+", " ", t)
     if any(x.replace("_", " ") in t for x in SKIP_WORDS):
@@ -100,7 +144,15 @@ def classify(title, mime, w, h):
 
 
 def info_to_item(page, host):
-    """Converte uma página 'File:' da API em um dicionário com url, tamanho, licença e autor (ou None)."""
+    """Converte uma página 'File:' da API em um dicionário com url, tamanho, licença e autor (ou None).
+
+    Args:
+        page (dict): Página de arquivo.
+        host (str): Servidor, como commons.wikimedia.org.
+
+    Returns:
+        Optional[dict]: Os dados, ou None.
+    """
     ii = (page.get("imageinfo") or [None])[0]
     if not ii:
         return None
@@ -127,7 +179,15 @@ def info_to_item(page, host):
 
 
 def article_images(host, title):
-    """Imagens de um artigo (com url, tamanho e licença)."""
+    """Imagens de um artigo (com url, tamanho e licença).
+
+    Args:
+        host (str): Servidor, como commons.wikimedia.org.
+        title (str): Título.
+
+    Returns:
+        list: Dados de cada imagem.
+    """
     out, cont = [], {}
     for _ in range(3):
         d = api(host, action="query", generator="images", titles=title, gimlimit=80, prop="imageinfo",
@@ -143,7 +203,15 @@ def article_images(host, title):
 
 
 def commons_search(query, limit=25):
-    """Busca arquivos de imagem no Commons."""
+    """Busca arquivos de imagem no Commons.
+
+    Args:
+        query (str): Texto procurado.
+        limit (int): Máximo de resultados.
+
+    Returns:
+        list: Dados de cada imagem.
+    """
     d = api("commons.wikimedia.org", action="query", generator="search", gsrsearch=query + " filetype:bitmap|drawing",
             gsrnamespace=6, gsrlimit=limit, prop="imageinfo", iiprop="url|size|mime|extmetadata", iiurlwidth=1280)
     out = []
@@ -155,17 +223,38 @@ def commons_search(query, limit=25):
 
 
 def norm_tokens(s):
-    """Palavras de um texto, em minúsculas e só com letras sem acento e números."""
+    """Palavras de um texto, em minúsculas e só com letras sem acento e números.
+
+    Args:
+        s (str): O texto.
+
+    Returns:
+        list: As palavras.
+    """
     return [t for t in re.split(r"[^a-z0-9]+", s.lower()) if t]
 
 
 def shard_path(shard):
-    """Arquivo do catálogo de um worker (colheita em paralelo: cada worker grava o seu e `--merge` junta tudo)."""
+    """Arquivo do catálogo de um worker (colheita em paralelo: cada worker grava o seu e `--merge` junta tudo).
+
+    Args:
+        shard (Optional[str]): Identificador do processo, na colheita em paralelo.
+
+    Returns:
+        str: O caminho.
+    """
     return CATALOG if not shard else CATALOG.replace(".json", f".{shard}.json")
 
 
 def load_catalog(shard=None):
-    """Catálogo principal; com `shard`, soma o arquivo do worker (para saber o que já foi colhido e evitar duplicatas)."""
+    """Catálogo principal; com `shard`, soma o arquivo do worker (para saber o que já foi colhido e evitar duplicatas).
+
+    Args:
+        shard (Optional[str]): Identificador do processo, na colheita em paralelo.
+
+    Returns:
+        dict: O catálogo.
+    """
     cat = json.load(open(CATALOG, encoding="utf8")) if os.path.exists(CATALOG) else {"images": {}, "subjects": {}}
     if shard and os.path.exists(shard_path(shard)):
         extra = json.load(open(shard_path(shard), encoding="utf8"))
@@ -176,7 +265,13 @@ def load_catalog(shard=None):
 
 def save_catalog(cat, shard=None, base=None):
     """Grava o catálogo. Com `shard`, grava SÓ o que este worker acrescentou em relação ao principal (`base`): nunca copia o principal
-    para o arquivo do worker (isso fez o merge apagar imagens boas)."""
+    para o arquivo do worker (isso fez o merge apagar imagens boas).
+
+    Args:
+        cat (dict): Catálogo de imagens.
+        shard (Optional[str]): Identificador do processo, na colheita em paralelo.
+        base (Optional[dict]): Catálogo principal, para gravar só a diferença.
+    """
     os.makedirs(os.path.dirname(CATALOG), exist_ok=True)
     path = shard_path(shard)
     if shard and base is not None:
@@ -215,7 +310,12 @@ def merge_shards():
 
 
 def repair(shard_k=0, shard_n=1):
-    """Rebaixa os arquivos que estão no catálogo mas não existem em `images/private/originals/` (por título do arquivo, em lotes de 40), conferindo o SHA-1."""
+    """Rebaixa os arquivos que estão no catálogo mas não existem em `images/private/originals/` (por título do arquivo, em lotes de 40), conferindo o SHA-1.
+
+    Args:
+        shard_k (int): Número deste processo.
+        shard_n (int): Total de processos.
+    """
     cat = load_catalog()
     files = set(os.listdir(LIB)) if os.path.isdir(LIB) else set()
     missing_items = sorted(k for k, v in cat["images"].items() if v["file"] not in files)
@@ -258,7 +358,15 @@ def repair(shard_k=0, shard_n=1):
 
 
 def aspect_class(w, h):
-    """Classe de proporção para escolher a imagem certa em cada layout: tall, square, wide (até 2,2:1) ou ultrawide."""
+    """Classe de proporção para escolher a imagem certa em cada layout: tall, square, wide (até 2,2:1) ou ultrawide.
+
+    Args:
+        w (int): Largura, em pixels.
+        h (int): Altura, em pixels.
+
+    Returns:
+        str: A classe.
+    """
     r = w / h if h else 1
     if r < 0.85:
         return "tall"
@@ -268,7 +376,14 @@ def aspect_class(w, h):
 
 
 def download(it):
-    """Baixa o arquivo (original se for raster pequeno, miniatura de 1280 px para SVG/grandes) e devolve (bytes, ext)."""
+    """Baixa o arquivo (original se for raster pequeno, miniatura de 1280 px para SVG/grandes) e devolve (bytes, ext).
+
+    Args:
+        it (dict): Dados da imagem.
+
+    Returns:
+        tuple: Bytes e extensão, ou (None, None).
+    """
     svg = it["mime"] == "image/svg+xml"
     big = max(it["width"], it["height"]) > 2600
     url = (it["thumb"] if (svg or big) and it["thumb"] else it["url"]).split("?")[0]
@@ -283,7 +398,16 @@ def download(it):
 
 
 def harvest(subject, cat, quotas):
-    """Colhe um assunto e atualiza o catálogo; devolve quantas imagens novas gravou."""
+    """Colhe um assunto e atualiza o catálogo; devolve quantas imagens novas gravou.
+
+    Args:
+        subject (tuple): Identificador, título e palavras-chave.
+        cat (dict): Catálogo de imagens.
+        quotas (dict): Máximo por tipo.
+
+    Returns:
+        int: Quantidade de imagens novas.
+    """
     slug = subject["slug"]
     tokens = norm_tokens(subject.get("match") or slug.replace("_", " "))
     cands = []

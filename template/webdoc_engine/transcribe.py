@@ -34,13 +34,22 @@ VOLUME_STEP = 0.1
 CHUNKS_DIR = project.ANIMATION_DIR / "chunks"
 # Narração final do vídeo e a versão mono 16 kHz que o modelo usa
 NARRATION = project.VIDEO_DIR / "pronto.wav"
+# Versão mono em 16 kHz, a que o modelo ouve
 MONO_AUDIO = project.ANIMATION_DIR / "a16.wav"
 # Nomes que o modelo costuma errar, comuns a todos os vídeos
 BASE_VOCABULARY = "Linux, Ubuntu, Debian, Fedora, Arch, Mint, kernel, systemd, apt, snap, Flatpak, SSH, Docker, Windows, GitHub"
 
 
 def audio_signature(path, model):
-    """Identifica o par áudio + modelo; mudou, a transcrição antiga não vale mais."""
+    """Identifica o par áudio + modelo; mudou, a transcrição antiga não vale mais.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        model (str): Modelo de transcrição.
+
+    Returns:
+        str: A identificação.
+    """
     return hashlib.sha1(Path(path).read_bytes()).hexdigest() + model
 
 
@@ -83,13 +92,28 @@ def plan_chunks(volumes, duration):
 
 
 def longest_silences(words, count=3):
-    """Os maiores silêncios entre palavras, como (duração, início, fim): candidatos à propaganda."""
+    """Os maiores silêncios entre palavras, como (duração, início, fim): candidatos à propaganda.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        count (int): Quantidade.
+
+    Returns:
+        list: Os silêncios.
+    """
     gaps = [(round(after["s"] - before["e"], 1), round(before["e"], 1), round(after["s"], 1)) for before, after in zip(words, words[1:])]
     return sorted(gaps, reverse=True)[:count]
 
 
 def prepare(model):
-    """Converte o áudio e descarta pedaços de uma narração anterior. Devolve a duração em segundos."""
+    """Converte o áudio e descarta pedaços de uma narração anterior. Devolve a duração em segundos.
+
+    Args:
+        model (str): Modelo de transcrição.
+
+    Returns:
+        float: Segundos.
+    """
     if not NARRATION.exists():
         raise project.ProjectError(f"falta o áudio: {NARRATION}")
     CHUNKS_DIR.mkdir(exist_ok=True)

@@ -17,13 +17,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.media import duration_of  # noqa: E402
 
+# Folga padrão em volta da janela, em segundos
 DEFAULT_EXTEND = 0.3
 # Pedaço menor que isto não vira clipe
 MIN_CLIP = 0.2
 
 
 def window_span(name, windows, extend):
-    """Início e fim da janela já estendidos. Entre duas janelas de B-roll vizinhas, o vão é dividido ao meio."""
+    """Início e fim da janela já estendidos. Entre duas janelas de B-roll vizinhas, o vão é dividido ao meio.
+
+    Args:
+        name (str): Nome da janela.
+        windows (dict): Janelas de B-roll.
+        extend (float): Folga, em segundos.
+
+    Returns:
+        tuple: Início e fim.
+    """
     start, end, _ = windows[name]
     others = [(first, last) for other, (first, last, kind) in windows.items() if other != name and kind == "broll"]
     limit = 2 * extend + 0.05
@@ -33,7 +43,18 @@ def window_span(name, windows, extend):
 
 
 def fit_window(name, clips, files, span, length_of):
-    """Clipes de uma janela. `length_of` devolve a duração de um arquivo. Devolve (clipes, avisos)."""
+    """Clipes de uma janela. `length_of` devolve a duração de um arquivo. Devolve (clipes, avisos).
+
+    Args:
+        name (str): Nome.
+        clips (list): Clipes do plano.
+        files (dict): Arquivos por nome.
+        span (tuple): Início e fim da janela.
+        length_of (Callable): Devolve a duração de um arquivo.
+
+    Returns:
+        tuple: Clipes e avisos.
+    """
     cursor, end = span
     fitted, warnings = [], []
     for index, (key, source_in, *source_out) in enumerate(clips):

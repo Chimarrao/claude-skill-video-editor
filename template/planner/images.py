@@ -11,16 +11,23 @@ from PIL import Image
 
 from planner.state import settings
 
+# Imagens do projeto
 IMAGES = Path("src/images")
+# Ícones já baixados
 ICON_CACHE = Path("icons_base")
+# Endereço dos ícones Tabler
 ICON_URL = "https://raw.githubusercontent.com/tabler/tabler-icons/main/icons/outline/{name}.svg"
+# Pasta da skill, a partir da raiz do canal
 SKILL = Path(".claude") / "skills" / "animacao-narracao"
+# Pastas onde o usuário põe os arquivos do vídeo
 USER_FOLDERS = ("../Assets", "../assets", "Assets", "assets")
+# Cores dos ícones, por nome
 COLORS = {
     None: "#ffffff", "red": "#ff5a5f", "amber": "#ffb020", "green": "#3ddc97", "dark": "#222222", "gray": "#75715e", "blue": "#66d9ef", "yellow": "#e6db74",
 }
 # Imagem da biblioteca acima destes limites é reduzida ao entrar no projeto
 MAX_BYTES, MAX_LIBRARY_SIDE = 600_000, 1600
+# Maior lado das imagens copiadas do usuário, em pixels
 MAX_USER_SIDE = 1800
 # Luminância média e fração de pixels escuros a partir das quais uma logo some no fundo escuro
 MIN_LUMINANCE, DARK_LEVEL, MAX_DARK_RATIO = 90, 60, 0.10
@@ -28,7 +35,15 @@ MIN_LUMINANCE, DARK_LEVEL, MAX_DARK_RATIO = 90, 60, 0.10
 
 # ---------- ícones ----------
 def ensure_icon(name, color):
-    """Ícone de linha Tabler (licença MIT) na cor pedida, baixado uma vez. Devolve o nome em src/images."""
+    """Ícone de linha Tabler (licença MIT) na cor pedida, baixado uma vez. Devolve o nome em src/images.
+
+    Args:
+        name (str): Nome do ícone no Tabler.
+        color (str): Cor.
+
+    Returns:
+        str: O nome da imagem.
+    """
     source = ICON_CACHE / f"{name}.svg"
     if not source.exists():
         ICON_CACHE.mkdir(exist_ok=True)
@@ -44,7 +59,15 @@ def ensure_icon(name, color):
 
 
 def resolve_icon(reference, default_color=None):
-    """Troca "ic:nome[:cor]" pelo nome do arquivo; outros nomes passam direto."""
+    """Troca "ic:nome[:cor]" pelo nome do arquivo; outros nomes passam direto.
+
+    Args:
+        reference (str): Nome ou referência da imagem.
+        default_color (str): Cor usada quando a referência não traz uma.
+
+    Returns:
+        str: O nome da imagem.
+    """
     if not reference.startswith("ic:"):
         return reference
     name, *color = reference[3:].split(":")
@@ -52,7 +75,14 @@ def resolve_icon(reference, default_color=None):
 
 
 def ensure_mono(name):
-    """Versão de uma logo SVG em cinza-escuro, para grupos de logos com cores que não combinam."""
+    """Versão de uma logo SVG em cinza-escuro, para grupos de logos com cores que não combinam.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        str: O nome da imagem.
+    """
     source = IMAGES / f"{name}.svg"
     if not source.exists():
         raise SystemExit(f"mono: {name}.svg nao existe (use logo SVG do Simple Icons)")
@@ -63,13 +93,25 @@ def ensure_mono(name):
 
 # ---------- biblioteca ----------
 def skill_root():
-    """Pasta da skill, procurada da pasta atual para cima; None se não existir."""
+    """Pasta da skill, procurada da pasta atual para cima; None se não existir.
+
+    Returns:
+        Optional[Path]: A pasta, ou None.
+    """
     here = Path.cwd()
     return next((folder / SKILL for folder in (here, *here.parents) if (folder / SKILL).is_dir()), None)
 
 
 def public_image(root, name):
-    """Imagem do catálogo público (por apelido, pasta ou caminho completo), ou None."""
+    """Imagem do catálogo público (por apelido, pasta ou caminho completo), ou None.
+
+    Args:
+        root (Path): Pasta da skill.
+        name (str): Nome.
+
+    Returns:
+        Optional[Path]: O arquivo, ou None.
+    """
     folder = str(root / "scripts" / "images")
     if folder not in sys.path:
         sys.path.insert(0, folder)
@@ -82,7 +124,14 @@ def public_image(root, name):
 
 
 def pull_asset(name):
-    """Copia uma imagem da biblioteca da skill para o projeto: primeiro as aprovadas, depois as colhidas. Diz se achou."""
+    """Copia uma imagem da biblioteca da skill para o projeto: primeiro as aprovadas, depois as colhidas. Diz se achou.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        bool: True se achou.
+    """
     root = skill_root()
     if root is None:
         return False
@@ -105,28 +154,62 @@ def pull_asset(name):
 
 
 def project_image(name, extensions=("png", "jpg", "webp", "svg")):
-    """Arquivo da imagem no projeto, com a primeira extensão que existir; None se não há."""
+    """Arquivo da imagem no projeto, com a primeira extensão que existir; None se não há.
+
+    Args:
+        name (str): Nome.
+        extensions (tuple): Extensões aceitas, em ordem de preferência.
+
+    Returns:
+        Optional[Path]: O arquivo, ou None.
+    """
     return next((path for path in (IMAGES / f"{name}.{extension}" for extension in extensions) if path.exists()), None)
 
 
 def require_image(name):
-    """Garante a imagem no projeto, buscando na biblioteca se faltar."""
+    """Garante a imagem no projeto, buscando na biblioteca se faltar.
+
+    Args:
+        name (str): Nome.
+    """
     if project_image(name) is None:
         pull_asset(name)
 
 
 def user_file(name, folders=USER_FOLDERS):
-    """Arquivo da pasta Assets do usuário, ou None."""
+    """Arquivo da pasta Assets do usuário, ou None.
+
+    Args:
+        name (str): Nome.
+        folders (list): Pastas onde procurar.
+
+    Returns:
+        Optional[Path]: O arquivo, ou None.
+    """
     return next((path for path in (Path(folder) / name for folder in folders) if path.exists()), None)
 
 
 def slug_of(name):
-    """Nome de arquivo em forma de identificador."""
+    """Nome de arquivo em forma de identificador.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        str: O identificador.
+    """
     return re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:40]
 
 
 def bring_asset(reference):
-    """Copia "asset:arquivo" da pasta Assets para o projeto, reduzido, e devolve o nome. Outros nomes passam direto."""
+    """Copia "asset:arquivo" da pasta Assets para o projeto, reduzido, e devolve o nome. Outros nomes passam direto.
+
+    Args:
+        reference (str): Nome ou referência da imagem.
+
+    Returns:
+        str: O nome da imagem.
+    """
     if not (isinstance(reference, str) and reference.startswith("asset:")):
         return reference
     file_name = reference[6:]
@@ -144,7 +227,14 @@ def bring_asset(reference):
 
 
 def bring_page(reference):
-    """Copia uma captura de página inteira, sem reduzir (estragaria o texto). Devolve (nome, largura, altura, dados da captura)."""
+    """Copia uma captura de página inteira, sem reduzir (estragaria o texto). Devolve (nome, largura, altura, dados da captura).
+
+    Args:
+        reference (str): Nome ou referência da imagem.
+
+    Returns:
+        tuple: Nome, largura, altura e dados da captura.
+    """
     file_name = reference[6:]
     source = user_file(file_name, (*USER_FOLDERS, "../Assets/paginas"))
     if source is None:
@@ -162,7 +252,14 @@ def bring_page(reference):
 
 # ---------- medidas ----------
 def aspect(name):
-    """Proporção largura/altura da imagem."""
+    """Proporção largura/altura da imagem.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        float: A proporção.
+    """
     require_image(name)
     raster = project_image(name, ("png", "jpg", "webp"))
     if raster:
@@ -176,12 +273,26 @@ def aspect(name):
 
 
 def rounded_aspect(name):
-    """Proporção com 3 casas; 1 quando não há imagem."""
+    """Proporção com 3 casas; 1 quando não há imagem.
+
+    Args:
+        name (Optional[str]): Nome da imagem.
+
+    Returns:
+        float: A proporção.
+    """
     return round(aspect(name), 3) if name else 1
 
 
 def has_alpha(name):
-    """A imagem tem transparência de verdade? SVG conta como transparente."""
+    """A imagem tem transparência de verdade? SVG conta como transparente.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        bool: True se há transparência.
+    """
     require_image(name)
     if project_image(name, ("svg",)):
         return True
@@ -195,7 +306,14 @@ def has_alpha(name):
 
 
 def needs_plate(name):
-    """A logo precisa de cartão branco? Sim quando é opaca ou escura demais para o fundo."""
+    """A logo precisa de cartão branco? Sim quando é opaca ou escura demais para o fundo.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        bool: True se precisa do cartão.
+    """
     if not has_alpha(name) or name in settings.logos_with_plate:
         return True
     path = project_image(name, ("png", "webp"))
@@ -210,7 +328,11 @@ def needs_plate(name):
 
 
 def pull_mentioned(source_code):
-    """Busca na biblioteca as imagens que o plan_data.py cita entre aspas e o projeto ainda não tem."""
+    """Busca na biblioteca as imagens que o plan_data.py cita entre aspas e o projeto ainda não tem.
+
+    Args:
+        source_code (str): Código do plan_data.py.
+    """
     for name in set(re.findall(r'"((?:logo|foto|tela|ic)_[a-z0-9_]+|microsoft|windows11|logo_exemplo|ram_modulo)"', source_code)):
         if project_image(name) is None:
             pull_asset(name)

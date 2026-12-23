@@ -9,15 +9,27 @@ Jogo fora da Steam (ex.: Alan Wake 2, só Epic): recorte um quadro do gameplay d
 
 import hashlib, json, os, sys, time, urllib.parse, urllib.request
 
+# Raiz da skill
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Imagens originais colhidas
 LIB = os.path.join(ROOT, "images", "private", "originals")
+# Catálogo das imagens colhidas
 CAT = os.path.join(ROOT, "database", "image_catalog.json")
+# Identificação enviada aos servidores
 UA = {"User-Agent": "animacao-narracao-skill/1.0 (ilustracao editorial)"}
+# Endereço das artes da loja
 CDN = "https://cdn.akamai.steamstatic.com/steam/apps/{id}/{k}.jpg"
 
 
 def get(url):
-    """Baixa uma URL; None se falhar."""
+    """Baixa uma URL; None se falhar.
+
+    Args:
+        url (str): Endereço.
+
+    Returns:
+        Optional[bytes]: O conteúdo, ou None.
+    """
     try:
         return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read()
     except Exception:
@@ -25,14 +37,29 @@ def get(url):
 
 
 def search(term):
-    """Até 5 jogos da loja para um termo: (código, nome)."""
+    """Até 5 jogos da loja para um termo: (código, nome).
+
+    Args:
+        term (str): Texto procurado.
+
+    Returns:
+        list: Pares (código, nome).
+    """
     u = "https://store.steampowered.com/api/storesearch/?" + urllib.parse.urlencode(dict(term=term, cc="us", l="en"))
     d = json.loads(get(u) or b"{}")
     return [(i["id"], i["name"]) for i in d.get("items", [])[:5]]
 
 
 def register(cat, name, kind, slug, src):
-    """Registra no catálogo uma arte já baixada."""
+    """Registra no catálogo uma arte já baixada.
+
+    Args:
+        cat (dict): Catálogo de imagens.
+        name (str): Nome.
+        kind (str): Tipo.
+        slug (str): Identificador do assunto.
+        src (str): Endereço de origem.
+    """
     from PIL import Image
 
     f = os.path.join(LIB, name)
@@ -46,7 +73,11 @@ def register(cat, name, kind, slug, src):
 
 
 def main(args):
-    """Busca o código de um jogo (--search) ou baixa a arte dos jogos pedidos."""
+    """Busca o código de um jogo (--search) ou baixa a arte dos jogos pedidos.
+
+    Args:
+        args (list): Argumentos da linha de comando.
+    """
     if args and args[0] == "--search":
         print(search(" ".join(args[1:])))
         return

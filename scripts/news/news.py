@@ -8,15 +8,26 @@ Se `prepare` sair com código 3 (mais de um vídeo/áudio candidato), PERGUNTE a
 
 import argparse, glob, json, os, subprocess, sys
 
+# Pasta deste script
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Raiz da skill
 SK = os.path.abspath(os.path.join(HERE, "..", ".."))
+# Pasta dos episódios
 ROOT = os.environ.get("NEWS_ROOT") or os.path.abspath(os.path.join(SK, "..", "..", "..", "News"))
+# Python que roda os outros scripts
 PY = sys.executable
 sys.path.insert(0, HERE)
 
 
 def find_episode(nn):
-    """Pasta `NN - <tema>` do episódio."""
+    """Pasta `NN - <tema>` do episódio.
+
+    Args:
+        nn (str): Número do episódio.
+
+    Returns:
+        str: A pasta.
+    """
     c = sorted(glob.glob(os.path.join(ROOT, f"{int(nn):02d} - *")))
     if len(c) != 1:
         sys.exit(f"esperava 1 pasta '{int(nn):02d} - …' em {ROOT}, achei {len(c)}")
@@ -24,7 +35,12 @@ def find_episode(nn):
 
 
 def run(cmd, **kw):
-    """Executa mostrando o comando; propaga o código de saída."""
+    """Executa mostrando o comando; propaga o código de saída.
+
+    Args:
+        cmd (list): Comando e argumentos.
+        **kw (Any): Opções extras do subprocess.run.
+    """
     print("$", " ".join(str(x) for x in cmd), flush=True)
     r = subprocess.run(cmd, **kw)
     if r.returncode:
@@ -32,7 +48,14 @@ def run(cmd, **kw):
 
 
 def merged_file(episode_dir):
-    """Arquivo `-limpo.mov` gerado pelo passo 1 (relatório fuse_report.json)."""
+    """Arquivo `-limpo.mov` gerado pelo passo 1 (relatório fuse_report.json).
+
+    Args:
+        episode_dir (Path): Pasta do episódio.
+
+    Returns:
+        str: O caminho.
+    """
     return json.load(open(os.path.join(episode_dir, "work", "fuse_report.json")))["out"]
 
 

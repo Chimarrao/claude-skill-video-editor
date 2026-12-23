@@ -13,7 +13,11 @@ LINE = re.compile(r'^\s*\("([a-z0-9_]+)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\
 
 
 def _parse_source() -> list:
-    """Lê o arquivo linha a linha (slug, título da Wikipédia, tags) e associa cada linha ao último comentário de grupo."""
+    """Lê o arquivo linha a linha (slug, título da Wikipédia, tags) e associa cada linha ao último comentário de grupo.
+
+    Returns:
+        list: Dados de cada assunto, com o grupo.
+    """
     rows, group = [], "—"
     for i, line in enumerate(config.SUBJECTS_PY.read_text(encoding="utf8").splitlines()):
         s = line.strip()
@@ -29,7 +33,16 @@ def _parse_source() -> list:
 
 @router.get("")
 def list_subjects(q: str = "", status: str = "", user=Depends(auth.current_user)):
-    """Assuntos de coleta, com a quantidade de imagens de cada um."""
+    """Assuntos de coleta, com a quantidade de imagens de cada um.
+
+    Args:
+        q (str): Texto procurado.
+        status (str): Filtro pela situação da colheita.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Assuntos e totais.
+    """
     cat = catalog.load()
     counts: dict = {}
     for e in cat["images"].values():
@@ -55,13 +68,28 @@ def _backup():
 
 
 def _clean(s: str) -> str:
-    """Texto seguro para entrar entre aspas no código."""
+    """Texto seguro para entrar entre aspas no código.
+
+    Args:
+        s (Any): Texto recebido.
+
+    Returns:
+        str: O texto limpo.
+    """
     return str(s).replace("\\", "").replace('"', "'").strip()
 
 
 @router.post("")
 def add(body: dict = Body(...), user=Depends(auth.editor)):
-    """Inclui um assunto."""
+    """Inclui um assunto.
+
+    Args:
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Identificador criado.
+    """
     slug = re.sub(r"[^a-z0-9_]", "_", str(body.get("slug", "")).lower()).strip("_")
     wiki, tags = _clean(body.get("wiki", "")), _clean(body.get("tags", ""))
     if not slug or not wiki:
@@ -81,7 +109,16 @@ def add(body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.put("/{slug}")
 def edit(slug: str, body: dict = Body(...), user=Depends(auth.editor)):
-    """Altera um assunto."""
+    """Altera um assunto.
+
+    Args:
+        slug (str): Identificador do assunto.
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     rows = [r for r in _parse_source() if r["slug"] == slug]
     if not rows:
         raise HTTPException(404)
@@ -96,7 +133,15 @@ def edit(slug: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.delete("/{slug}")
 def remove(slug: str, user=Depends(auth.editor)):
-    """Exclui um assunto."""
+    """Exclui um assunto.
+
+    Args:
+        slug (str): Identificador do assunto.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação e aviso.
+    """
     rows = [r for r in _parse_source() if r["slug"] == slug]
     if not rows:
         raise HTTPException(404)
@@ -110,7 +155,15 @@ def remove(slug: str, user=Depends(auth.editor)):
 
 @router.get("/steam-search")
 def steam_search(term: str, user=Depends(auth.current_user)):
-    """Busca jogos na loja da Steam (API pública) para achar o appid usado pelo steam_art.py."""
+    """Busca jogos na loja da Steam (API pública) para achar o appid usado pelo steam_art.py.
+
+    Args:
+        term (str): Texto procurado.
+        user (dict): Usuário conectado.
+
+    Returns:
+        list: Pares (código, nome).
+    """
     import json
     import urllib.parse
     import urllib.request

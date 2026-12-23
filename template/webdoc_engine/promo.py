@@ -15,6 +15,7 @@ TAIL = 0.7
 LEAD = 0.28
 # Limites do gate: silêncio máximo antes e depois da propaganda
 MAX_TAIL = 0.8
+# Maior silêncio antes da fala que retoma, em segundos
 MAX_LEAD = 0.35
 # Instante "infinito" usado quando o vídeo não tem propaganda: nada vem depois dele
 NEVER = 1e6
@@ -32,16 +33,31 @@ class PromoCut:
 
     @property
     def exists(self):
-        """True se o vídeo tem propaganda."""
+        """True se o vídeo tem propaganda.
+
+        Returns:
+            bool: True se tem.
+        """
         return self.stop < NEVER
 
     @property
     def shift(self):
-        """Quanto tudo que vem depois do corte anda para a frente."""
+        """Quanto tudo que vem depois do corte anda para a frente.
+
+        Returns:
+            float: Segundos.
+        """
         return self.duration - (self.resume - self.stop) if self.exists else 0.0
 
     def to_final(self, time):
-        """Converte um instante do áudio original para o tempo do vídeo final."""
+        """Converte um instante do áudio original para o tempo do vídeo final.
+
+        Args:
+            time (float): Instante, em segundos.
+
+        Returns:
+            float: O instante no vídeo final.
+        """
         return time if time <= self.stop else time + self.shift
 
 
@@ -50,7 +66,15 @@ NO_PROMO = PromoCut(NEVER, NEVER, NEVER, NEVER)
 
 
 def phrase_end(words, phrase):
-    """Instante em que termina a primeira ocorrência de `phrase` na lista de palavras."""
+    """Instante em que termina a primeira ocorrência de `phrase` na lista de palavras.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        phrase (str): Frase falada.
+
+    Returns:
+        float: O instante.
+    """
     position = anchors.find_phrase([anchors.normalize(word["w"]) for word in words], phrase)
     if position is None:
         raise project.ProjectError(f"frase promo_apos não achada na transcrição: {phrase}")
@@ -58,7 +82,16 @@ def phrase_end(words, phrase):
 
 
 def compute_cut(words, phrase, duration=0.0):
-    """Calcula o corte a partir das palavras da transcrição e da frase falada antes da propaganda."""
+    """Calcula o corte a partir das palavras da transcrição e da frase falada antes da propaganda.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        phrase (str): Frase falada.
+        duration (float): Duração, em segundos.
+
+    Returns:
+        PromoCut: O corte.
+    """
     split = phrase_end(words, phrase)
     before = [word for word in words if word["e"] <= split + 0.02]
     after = [word for word in words if word["s"] >= split - 0.001]
@@ -73,7 +106,14 @@ def compute_cut(words, phrase, duration=0.0):
 
 
 def cut_problems(cut):
-    """Gate do silêncio em volta da propaganda: lista de problemas (vazia = certo)."""
+    """Gate do silêncio em volta da propaganda: lista de problemas (vazia = certo).
+
+    Args:
+        cut (PromoCut): Corte da propaganda.
+
+    Returns:
+        list: Os problemas.
+    """
     if not cut.exists:
         return []
     problems = []
@@ -85,7 +125,11 @@ def cut_problems(cut):
 
 
 def project_cut():
-    """Corte do projeto atual, com a duração real da peça do patrocinador."""
+    """Corte do projeto atual, com a duração real da peça do patrocinador.
+
+    Returns:
+        PromoCut: O corte.
+    """
     config = project.load_config()
     piece = config.get("promo")
     if not piece:
@@ -97,7 +141,11 @@ def project_cut():
 
 
 def main():
-    """Mostra o corte calculado e o resultado do gate."""
+    """Mostra o corte calculado e o resultado do gate.
+
+    Returns:
+        int: 1 se houver problema.
+    """
     cut = project_cut()
     if not cut.exists:
         print("vídeo sem propaganda")

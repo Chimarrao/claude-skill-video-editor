@@ -11,7 +11,15 @@ router = APIRouter(prefix="/api/git", tags=["git"])
 
 
 def git(*args, timeout=40) -> str:
-    """Roda um comando git na pasta da skill e devolve a saída."""
+    """Roda um comando git na pasta da skill e devolve a saída.
+
+    Args:
+        *args (str): Argumentos do git.
+        timeout (float): Limite de espera, em segundos.
+
+    Returns:
+        str: O que o comando mostrou.
+    """
     r = subprocess.run(["git", *args], cwd=str(config.SKILL_ROOT), capture_output=True, text=True, timeout=timeout)
     if r.returncode != 0 and not args[0] in ("rev-list", "diff"):
         raise HTTPException(500, (r.stderr or r.stdout).strip()[:400])
@@ -20,7 +28,11 @@ def git(*args, timeout=40) -> str:
 
 @router.get("/status")
 def status(user=Depends(auth.current_user)):
-    """Branch, arquivos alterados e tamanho do repositório."""
+    """Branch, arquivos alterados e tamanho do repositório.
+
+    Returns:
+        dict: Branch, arquivos e situação em relação ao servidor.
+    """
     porcelain = git("status", "--porcelain=v1", "-b").splitlines()
     branch = porcelain[0][3:] if porcelain else ""
     files = [dict(code=l[:2], path=l[3:]) for l in porcelain[1:]]
@@ -37,7 +49,15 @@ def status(user=Depends(auth.current_user)):
 
 @router.get("/log")
 def log(n: int = 60, user=Depends(auth.current_user)):
-    """Últimos commits."""
+    """Últimos commits.
+
+    Args:
+        n (int): Quantidade.
+        user (dict): Usuário conectado.
+
+    Returns:
+        list: Dados de cada commit.
+    """
     out = []
     for line in git("log", f"-{min(n, 300)}", "--format=%h\x1f%s\x1f%an\x1f%ad\x1f%b\x1e", "--date=format:%Y-%m-%d %H:%M", "--shortstat").split("\x1e"):
         line = line.strip("\n")
@@ -53,7 +73,15 @@ def log(n: int = 60, user=Depends(auth.current_user)):
 
 @router.get("/commit/{h}")
 def commit(h: str, user=Depends(auth.current_user)):
-    """Resumo de um commit."""
+    """Resumo de um commit.
+
+    Args:
+        h (str): Código do commit.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Resumo e alterações.
+    """
     if not h.replace("~", "").isalnum():
         raise HTTPException(400)
     return dict(stat=git("show", "--stat", "--format=%h %s%n%an · %ad%n%n%b", "--date=format:%Y-%m-%d %H:%M", h)[:20000])
@@ -61,14 +89,26 @@ def commit(h: str, user=Depends(auth.current_user)):
 
 @router.get("/diff")
 def diff(path: str = "", user=Depends(auth.current_user)):
-    """Alterações ainda não gravadas, de um arquivo ou de todos."""
+    """Alterações ainda não gravadas, de um arquivo ou de todos.
+
+    Args:
+        path (str): Arquivo; vazio mostra todos.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: O texto das alterações.
+    """
     args = ["diff", "--stat"] if not path else ["diff", "--", path]
     return dict(text=git(*args)[:60000])
 
 
 @router.get("/size")
 def size(user=Depends(auth.current_user)):
-    """Tamanho do repositório (limite do GitHub: 100 MB por arquivo; ~1 GB recomendado no total) e os maiores arquivos versionados."""
+    """Tamanho do repositório (limite do GitHub: 100 MB por arquivo; ~1 GB recomendado no total) e os maiores arquivos versionados.
+
+    Returns:
+        dict: Tamanhos e maiores arquivos.
+    """
     gitdir = config.SKILL_ROOT / ".git"
     total = 0
     for d, _, fs in os.walk(gitdir):

@@ -13,7 +13,14 @@ _dash = dict(t=0, data=None)
 
 @router.post("/auth/login")
 def login(body: dict = Body(...)):
-    """Confere a senha e devolve um token."""
+    """Confere a senha e devolve um token.
+
+    Args:
+        body (dict): Dados enviados pelo navegador.
+
+    Returns:
+        dict: Token e dados do usuário.
+    """
     users = auth.load_users()
     u = str(body.get("username", "")).strip()
     rec = users.get(u)
@@ -27,13 +34,25 @@ def login(body: dict = Body(...)):
 
 @router.get("/auth/me")
 def me(user=Depends(auth.current_user)):
-    """Usuário atual."""
+    """Usuário atual.
+
+    Returns:
+        dict: Dados do usuário.
+    """
     return user
 
 
 @router.post("/auth/password")
 def change_password(body: dict = Body(...), user=Depends(auth.current_user)):
-    """Troca a senha do usuário atual."""
+    """Troca a senha do usuário atual.
+
+    Args:
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     users = auth.load_users()
     rec = users[user["username"]]
     if not auth.verify_password(str(body.get("current", "")), rec["password"]):
@@ -50,13 +69,25 @@ def change_password(body: dict = Body(...), user=Depends(auth.current_user)):
 
 @router.get("/users")
 def list_users(user=Depends(auth.admin_only)):
-    """Usuários cadastrados, sem as senhas."""
+    """Usuários cadastrados, sem as senhas.
+
+    Returns:
+        list: Dados de cada usuário.
+    """
     return [dict(username=k, role=v.get("role"), name=v.get("name"), created=v.get("created"), default_password=bool(v.get("default_password"))) for k, v in auth.load_users().items()]
 
 
 @router.post("/users")
 def create_user(body: dict = Body(...), user=Depends(auth.admin_only)):
-    """Cria um usuário."""
+    """Cria um usuário.
+
+    Args:
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     users = auth.load_users()
     u = str(body.get("username", "")).strip().lower()
     if not u or not u.replace("_", "").replace(".", "").isalnum():
@@ -75,7 +106,16 @@ def create_user(body: dict = Body(...), user=Depends(auth.admin_only)):
 
 @router.put("/users/{u}")
 def update_user(u: str, body: dict = Body(...), user=Depends(auth.admin_only)):
-    """Altera papel, nome ou senha de um usuário."""
+    """Altera papel, nome ou senha de um usuário.
+
+    Args:
+        u (str): Nome do usuário.
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     users = auth.load_users()
     if u not in users:
         raise HTTPException(404)
@@ -99,7 +139,15 @@ def update_user(u: str, body: dict = Body(...), user=Depends(auth.admin_only)):
 
 @router.delete("/users/{u}")
 def delete_user(u: str, user=Depends(auth.admin_only)):
-    """Exclui um usuário, menos o próprio."""
+    """Exclui um usuário, menos o próprio.
+
+    Args:
+        u (str): Nome do usuário.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     users = auth.load_users()
     if u == user["username"]:
         raise HTTPException(400, "Você não pode excluir a si mesmo")
@@ -113,13 +161,25 @@ def delete_user(u: str, user=Depends(auth.admin_only)):
 
 @router.get("/settings")
 def get_settings(user=Depends(auth.current_user)):
-    """Configurações atuais."""
+    """Configurações atuais.
+
+    Returns:
+        dict: As configurações.
+    """
     return config.settings()
 
 
 @router.put("/settings")
 def put_settings(body: dict = Body(...), user=Depends(auth.admin_only)):
-    """Grava as configurações."""
+    """Grava as configurações.
+
+    Args:
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: As configurações gravadas.
+    """
     s = config.save_settings(body)
     audit.log(user["username"], "config.salvar", "", str(list(body)))
     return s
@@ -127,12 +187,29 @@ def put_settings(body: dict = Body(...), user=Depends(auth.admin_only)):
 
 @router.get("/audit")
 def get_audit(q: str = "", n: int = 300, user=Depends(auth.admin_only)):
-    """Registro de auditoria."""
+    """Registro de auditoria.
+
+    Args:
+        q (str): Texto procurado.
+        n (int): Quantidade.
+        user (dict): Usuário conectado.
+
+    Returns:
+        list: Linhas do registro.
+    """
     return audit.tail(min(n, 2000), q)
 
 
 def _du(path, limit_files=200000):
-    """Tamanho e quantidade de arquivos de uma pasta."""
+    """Tamanho e quantidade de arquivos de uma pasta.
+
+    Args:
+        path (Path): A pasta.
+        limit_files (int): Para de contar depois deste número.
+
+    Returns:
+        tuple: Bytes e quantidade de arquivos.
+    """
     total = n = 0
     if not path.exists():
         return 0, 0
@@ -152,7 +229,14 @@ _store = dict(t=0, data=None, lock=None)
 
 
 def storage(force: bool = False) -> dict:
-    """Tamanhos das pastas pesadas (varrer 5.500 arquivos de 2 GB leva ~2 s): cache de 5 min, aquecido em segundo plano ao iniciar."""
+    """Tamanhos das pastas pesadas (varrer 5.500 arquivos de 2 GB leva ~2 s): cache de 5 min, aquecido em segundo plano ao iniciar.
+
+    Args:
+        force (bool): Ignora o resultado guardado.
+
+    Returns:
+        dict: Bytes de cada pasta.
+    """
     import threading as _t
 
     if _store["lock"] is None:
@@ -168,7 +252,11 @@ def storage(force: bool = False) -> dict:
 
 @router.get("/dashboard")
 def dashboard(user=Depends(auth.current_user)):
-    """Números gerais, com cache de 20 segundos."""
+    """Números gerais, com cache de 20 segundos.
+
+    Returns:
+        dict: Os números.
+    """
     if _dash["data"] and time.time() - _dash["t"] < 20:
         return _dash["data"]
     imgs = catalog.images()

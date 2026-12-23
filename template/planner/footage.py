@@ -37,22 +37,46 @@ class Footage:
 
     @property
     def clips(self):
-        """Todos os clipes, em ordem de entrada."""
+        """Todos os clipes, em ordem de entrada.
+
+        Returns:
+            list: Os clipes.
+        """
         return sorted((clip for clips in self.by_scene.values() for clip in clips), key=lambda clip: clip["t_start"])
 
     def seconds(self, scene_id=None):
-        """Tempo de tela dos clipes de uma cena, ou de todas."""
+        """Tempo de tela dos clipes de uma cena, ou de todas.
+
+        Args:
+            scene_id (Optional[str]): Cena; None soma todas.
+
+        Returns:
+            float: Segundos.
+        """
         return sum(clip["t_end"] - clip["t_start"] for clip in (self.by_scene.get(scene_id, []) if scene_id else self.clips))
 
 
 def require(condition, message):
-    """Interrompe o plano quando um clipe quebra uma regra."""
+    """Interrompe o plano quando um clipe quebra uma regra.
+
+    Args:
+        condition (bool): Condição que precisa ser verdadeira.
+        message (str): Texto mostrado ao usuário.
+    """
     if not condition:
         raise SystemExit(f"BROLL: {message}")
 
 
 def scene_windows(scenes, starts):
-    """Janela de cada cena."""
+    """Janela de cada cena.
+
+    Args:
+        scenes (list): Cenas do plano.
+        starts (dict): Entrada de cada cena, em segundos.
+
+    Returns:
+        dict: Janela por cena.
+    """
     return {
         scene["id"]: Window(start, end - EXIT_TIME, scene["kind"], any(piece["kind"] == "section" for piece in scene.get("pieces") or []))
         for scene, start, end in zip(scenes, starts, [*starts[1:], DURATION])
@@ -66,7 +90,17 @@ def register_clip_windows():
 
 
 def allowed_window(scene_id, start, end, windows):
-    """Trecho em que o clipe pode rodar, conforme o tipo do vídeo. Recusa a cena que não aceita clipe."""
+    """Trecho em que o clipe pode rodar, conforme o tipo do vídeo. Recusa a cena que não aceita clipe.
+
+    Args:
+        scene_id (str): Identificador da cena.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+        windows (dict): Janela de cada cena.
+
+    Returns:
+        tuple: Início e fim.
+    """
     window = windows.get(scene_id)
     if settings.webdoc and scene_id in state.pause_windows:
         pauses = state.pause_windows[scene_id]
@@ -81,7 +115,14 @@ def allowed_window(scene_id, start, end, windows):
 
 
 def place_clips(windows):
-    """Confere os clipes do plan_data.py e os põe na linha do tempo."""
+    """Confere os clipes do plan_data.py e os põe na linha do tempo.
+
+    Args:
+        windows (dict): Janela de cada cena.
+
+    Returns:
+        Footage: Os clipes posicionados.
+    """
     footage, previous_end = Footage(windows), 0.0
     # no webdoc o clipe pode cobrir a saída da cena anterior
     tolerance = 0.35 if settings.webdoc else 0.05
@@ -103,7 +144,11 @@ def place_clips(windows):
 
 
 def check_list(footage):
-    """Lista com B-roll: nada só com fundo e fala, e mais vídeo do que animação."""
+    """Lista com B-roll: nada só com fundo e fala, e mais vídeo do que animação.
+
+    Args:
+        footage (Footage): Clipes posicionados.
+    """
     for scene_id, window in footage.windows.items():
         if window.kind in ("item", "section", "empty") and scene_id not in settings.allowed_empties:
             warn_empty_stretches(scene_id, window, footage)
@@ -121,7 +166,13 @@ def check_list(footage):
 
 
 def warn_empty_stretches(scene_id, window, footage):
-    """Avisa sobre trechos da cena sem clipe nem animação. O menu, a cartela e a propaganda contam como conteúdo."""
+    """Avisa sobre trechos da cena sem clipe nem animação. O menu, a cartela e a propaganda contam como conteúdo.
+
+    Args:
+        scene_id (str): Identificador da cena.
+        window (Window): Janela da cena.
+        footage (Footage): Clipes posicionados.
+    """
     pieces = state.piece_life.get(scene_id, [])
     busy = [(clip["t_start"], clip["t_end"]) for clip in footage.by_scene.get(scene_id, [])] + list(pieces)
     if window.kind == "section" and not pieces:
@@ -136,10 +187,21 @@ def warn_empty_stretches(scene_id, window, footage):
 
 
 def print_webdoc_summary(footage):
-    """Quanto do webdoc é vídeo, animação, lista, título ou fundo vazio."""
+    """Quanto do webdoc é vídeo, animação, lista, título ou fundo vazio.
+
+    Args:
+        footage (Footage): Clipes posicionados.
+    """
 
     def total(*kinds):
-        """Duração somada das cenas destes tipos."""
+        """Duração somada das cenas destes tipos.
+
+        Args:
+            *kinds (str): Tipos de cena.
+
+        Returns:
+            float: Segundos.
+        """
         return sum(window.end - window.start for window in footage.windows.values() if window.kind in kinds)
 
     video, animation, lists, titles = footage.seconds(), total("graph", "section", "timeline"), total("shortlist"), total("impact")
@@ -149,7 +211,14 @@ def print_webdoc_summary(footage):
 
 
 def build_footage(windows):
-    """Clipes conferidos e posicionados, com os avisos do tipo de vídeo."""
+    """Clipes conferidos e posicionados, com os avisos do tipo de vídeo.
+
+    Args:
+        windows (dict): Janela de cada cena.
+
+    Returns:
+        Footage: Os clipes posicionados.
+    """
     footage = place_clips(windows)
     if settings.webdoc:
         print_webdoc_summary(footage)

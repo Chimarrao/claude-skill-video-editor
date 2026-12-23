@@ -17,7 +17,15 @@ DEFAULT_TOLERANCE = 14
 
 
 def background_mask(pixels, tolerance):
-    """Matriz com True no fundo: pixels da cor dos cantos que tocam alguma borda."""
+    """Matriz com True no fundo: pixels da cor dos cantos que tocam alguma borda.
+
+    Args:
+        pixels (numpy.ndarray): Pixels da imagem.
+        tolerance (float): Diferença de cor aceita.
+
+    Returns:
+        numpy.ndarray: A matriz.
+    """
     corners = (pixels[:CORNER, :CORNER], pixels[:CORNER, -CORNER:], pixels[-CORNER:, :CORNER], pixels[-CORNER:, -CORNER:])
     color = np.median(np.concatenate([corner.reshape(-1, 3) for corner in corners]), axis=0)
     similar = np.sqrt(((pixels - color) ** 2).sum(2)) <= tolerance
@@ -29,7 +37,15 @@ def background_mask(pixels, tolerance):
 
 
 def crop_background(image, tolerance=DEFAULT_TOLERANCE):
-    """Devolve a imagem RGBA sem o fundo das bordas, recortada no conteúdo."""
+    """Devolve a imagem RGBA sem o fundo das bordas, recortada no conteúdo.
+
+    Args:
+        image (Image): A imagem.
+        tolerance (float): Diferença de cor aceita.
+
+    Returns:
+        Image: A imagem.
+    """
     image = image.convert("RGB")
     solid = ~background_mask(np.asarray(image).astype(float), tolerance)
     mask = Image.fromarray((solid * 255).astype("uint8")).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
@@ -39,7 +55,11 @@ def crop_background(image, tolerance=DEFAULT_TOLERANCE):
 
 
 def main(arguments):
-    """Processa um arquivo."""
+    """Processa um arquivo.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     output = crop_background(Image.open(arguments[0]), float(arguments[2]) if len(arguments) > 2 else DEFAULT_TOLERANCE)
     output.save(arguments[1])
     print(output.size)

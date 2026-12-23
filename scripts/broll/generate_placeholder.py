@@ -11,7 +11,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+# Tamanho e quadros por segundo do vídeo
 WIDTH, HEIGHT, FPS = 1920, 1080, 30
+# Cor do fundo e do destaque
 BACKGROUND, ACCENT = (46, 20, 20), (249, 38, 114)
 # Fontes do macOS e do Linux, na ordem de preferência
 FONTS = (
@@ -23,13 +25,28 @@ FONTS = (
 
 
 def load_font(size):
-    """Primeira fonte do sistema que existir, para o texto ficar legível."""
+    """Primeira fonte do sistema que existir, para o texto ficar legível.
+
+    Args:
+        size (int): Tamanho, em pixels.
+
+    Returns:
+        ImageFont: A fonte.
+    """
     path = next((font for font in FONTS if Path(font).exists()), None)
     return ImageFont.truetype(path, size) if path else ImageFont.load_default(size)
 
 
 def placeholder_image(subject, detail=""):
-    """Desenha o aviso."""
+    """Desenha o aviso.
+
+    Args:
+        subject (str): Assunto.
+        detail (str): Detalhe.
+
+    Returns:
+        Image: A imagem.
+    """
     image = Image.new("RGB", (WIDTH, HEIGHT), BACKGROUND)
     draw = ImageDraw.Draw(image)
     draw.rectangle((60, 60, WIDTH - 60, HEIGHT - 60), outline=ACCENT, width=8)
@@ -42,7 +59,11 @@ def placeholder_image(subject, detail=""):
 
 
 def main(arguments=None):
-    """Grava o vídeo."""
+    """Grava o vídeo.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Vídeo de aviso para trecho sem B-roll")
     parser.add_argument("subject")
     parser.add_argument("--output", required=True, type=Path)

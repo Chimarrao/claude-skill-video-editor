@@ -26,30 +26,68 @@ SUBTITLE_REFERENCE_HEIGHT = 288
 
 
 def set_property(parent, name, value):
-    """Acrescenta <property name="...">valor</property>."""
+    """Acrescenta <property name="...">valor</property>.
+
+    Args:
+        parent (xml.etree.ElementTree.Element): Elemento que recebe o novo.
+        name (str): Nome.
+        value (Any): Valor.
+
+    Returns:
+        xml.etree.ElementTree.Element: O elemento criado.
+    """
     element = ElementTree.SubElement(parent, "property", name=name)
     element.text = str(value)
     return element
 
 
 def declare_alpha(producer, path):
-    """Avisa ao MLT que o vídeo tem transparência; sem isso o ProRes 4444 apaga todas as trilhas de baixo."""
+    """Avisa ao MLT que o vídeo tem transparência; sem isso o ProRes 4444 apaga todas as trilhas de baixo.
+
+    Args:
+        producer (xml.etree.ElementTree.Element): Fonte do vídeo.
+        path (Path): Caminho do arquivo.
+    """
     if Path(path).suffix.lower() in ALPHA_SUFFIXES:
         set_property(producer, "set.format", MLT_RGBA)
 
 
 def to_frames(microseconds, fps):
-    """Converte microssegundos em quadros, arredondando para o mais próximo."""
+    """Converte microssegundos em quadros, arredondando para o mais próximo.
+
+    Args:
+        microseconds (int): Tempo, em microssegundos.
+        fps (float): Quadros por segundo.
+
+    Returns:
+        int: Quadros.
+    """
     return round(microseconds * fps / MICROSECONDS)
 
 
 def decibels(volume):
-    """Volume linear (1 = original) em dB."""
+    """Volume linear (1 = original) em dB.
+
+    Args:
+        volume (float): Volume linear; 1 é o original.
+
+    Returns:
+        float: Decibéis.
+    """
     return 20 * math.log10(max(volume, SILENT))
 
 
 def placement(clip, width, height):
-    """Retângulo `x y largura altura opacidade` do efeito de transformação; None se o clipe ocupa o quadro inteiro."""
+    """Retângulo `x y largura altura opacidade` do efeito de transformação; None se o clipe ocupa o quadro inteiro.
+
+    Args:
+        clip (Clip): O clipe.
+        width (int): Largura, em pixels.
+        height (int): Altura, em pixels.
+
+    Returns:
+        Optional[str]: O retângulo, ou None.
+    """
     if clip.scale == 1 and clip.offset_x == 0 and clip.offset_y == 0 and clip.opacity == 1:
         return None
     clip_width, clip_height = width * clip.scale, height * clip.scale
@@ -60,7 +98,14 @@ def placement(clip, width, height):
 
 
 def srt_time(microseconds):
-    """Instante no formato do .srt: 00:01:02,345."""
+    """Instante no formato do .srt: 00:01:02,345.
+
+    Args:
+        microseconds (int): Tempo, em microssegundos.
+
+    Returns:
+        str: O instante.
+    """
     milliseconds = round(microseconds / 1000)
     hours, rest = divmod(milliseconds, 3_600_000)
     minutes, rest = divmod(rest, 60_000)
@@ -69,13 +114,27 @@ def srt_time(microseconds):
 
 
 def srt_text(captions):
-    """Conteúdo do arquivo de legendas."""
+    """Conteúdo do arquivo de legendas.
+
+    Args:
+        captions (list): Legendas.
+
+    Returns:
+        str: O texto.
+    """
     blocks = [f"{index}\n{srt_time(caption.start)} --> {srt_time(caption.start + caption.duration)}\n{caption.text}\n" for index, caption in enumerate(captions, start=1)]
     return "\n".join(blocks)
 
 
 def subtitle_style(style):
-    """Estilo das legendas no formato do libass, aproximando tamanho e altura do CapCut."""
+    """Estilo das legendas no formato do libass, aproximando tamanho e altura do CapCut.
+
+    Args:
+        style (dict): Fonte, tamanho e altura na tela.
+
+    Returns:
+        str: O estilo.
+    """
     # ESTIMATIVA, não medida: tamanho 7 do CapCut num quadro de 1080 linhas vira letra de uns 53 px
     size = style.get("size", 7) * 7.6 * SUBTITLE_REFERENCE_HEIGHT / 1080
     # offset_y -1 é a borda de baixo; o texto fica centralizado nesse ponto
@@ -90,7 +149,12 @@ class ProjectWriter:
     """Monta o documento do Kdenlive peça por peça."""
 
     def __init__(self, timeline, name):
-        """`timeline` é a linha do tempo neutra; `name` é o nome da sequência."""
+        """`timeline` é a linha do tempo neutra; `name` é o nome da sequência.
+
+        Args:
+            timeline (Timeline): Linha do tempo lida do rascunho.
+            name (str): Nome da sequência.
+        """
         self.timeline = timeline
         self.name = name
         self.fps = timeline.fps
@@ -115,11 +179,27 @@ class ProjectWriter:
         )
 
     def bin_id(self, path):
-        """Número do arquivo no projeto; o mesmo arquivo usado várias vezes é um clipe só."""
+        """Número do arquivo no projeto; o mesmo arquivo usado várias vezes é um clipe só.
+
+        Args:
+            path (Path): Caminho do arquivo.
+
+        Returns:
+            int: O número.
+        """
         return self.bin_ids.setdefault(path, len(self.bin_ids) + 4)
 
     def add_producer(self, clip, audio_only=False, video_only=False):
-        """Cria a fonte de um clipe (com a velocidade embutida) e devolve o id."""
+        """Cria a fonte de um clipe (com a velocidade embutida) e devolve o id.
+
+        Args:
+            clip (Clip): O clipe.
+            audio_only (bool): Usa só o som.
+            video_only (bool): Usa só a imagem.
+
+        Returns:
+            str: O identificador.
+        """
         self.producer_count += 1
         identifier = f"producer{self.producer_count}"
         last = max(1, to_frames(clip.source_start / clip.speed + clip.duration, self.fps) + 1)
@@ -154,7 +234,15 @@ class ProjectWriter:
         return identifier
 
     def add_effects(self, entry, clip, first, last, is_audio):
-        """Efeitos do clipe: volume e fades no áudio, posição e opacidade no vídeo."""
+        """Efeitos do clipe: volume e fades no áudio, posição e opacidade no vídeo.
+
+        Args:
+            entry (xml.etree.ElementTree.Element): Entrada do clipe na trilha.
+            clip (Clip): O clipe.
+            first (int): Primeiro quadro.
+            last (int): Último quadro.
+            is_audio (bool): O clipe é de som.
+        """
         if is_audio:
             if abs(clip.volume - 1) > 0.001:
                 self.add_filter(entry, "volume", first, last, window=75, max_gain="20dB", level=f"{decibels(clip.volume):.3f}", kdenlive_id="volume")
@@ -169,14 +257,31 @@ class ProjectWriter:
 
     @staticmethod
     def add_filter(parent, service, first, last, **properties):
-        """Acrescenta um filtro MLT com as propriedades dadas."""
+        """Acrescenta um filtro MLT com as propriedades dadas.
+
+        Args:
+            parent (xml.etree.ElementTree.Element): Elemento que recebe o novo.
+            service (str): Nome do filtro no MLT.
+            first (int): Primeiro quadro.
+            last (int): Último quadro.
+            **properties (Any): Propriedades do filtro.
+        """
         element = ElementTree.SubElement(parent, "filter", **{"in": str(first), "out": str(last)})
         set_property(element, "mlt_service", service)
         for name, value in properties.items():
             set_property(element, name, value)
 
     def add_track(self, name, clips, is_audio):
-        """Cria uma trilha (duas playlists num tractor, como o Kdenlive exige) e devolve o id dela."""
+        """Cria uma trilha (duas playlists num tractor, como o Kdenlive exige) e devolve o id dela.
+
+        Args:
+            name (str): Nome.
+            clips (list): Clipes da trilha.
+            is_audio (bool): O clipe é de som.
+
+        Returns:
+            str: O identificador.
+        """
         track_number = self.producer_count = self.producer_count + 1
         # As fontes precisam vir antes da playlist no arquivo
         sources = [(clip, self.add_producer(clip, audio_only=is_audio, video_only=not is_audio)) for clip in sorted(clips, key=lambda item: item.start)]
@@ -212,7 +317,11 @@ class ProjectWriter:
         return tractor.get("id")
 
     def split_tracks(self):
-        """Separa o que é imagem e o que é som. Devolve (trilhas de áudio, trilhas de vídeo), de baixo para cima."""
+        """Separa o que é imagem e o que é som. Devolve (trilhas de áudio, trilhas de vídeo), de baixo para cima.
+
+        Returns:
+            tuple: Trilhas de som e trilhas de imagem.
+        """
         audio, video = [], []
         for track in self.timeline.tracks:
             if track.kind == "audio":
@@ -231,7 +340,13 @@ class ProjectWriter:
             set_property(producer, name, value)
 
     def add_sequence(self, audio_ids, video_ids, subtitle_path):
-        """Junta as trilhas na sequência principal, com as misturas de som e as composições de imagem."""
+        """Junta as trilhas na sequência principal, com as misturas de som e as composições de imagem.
+
+        Args:
+            audio_ids (list): Trilhas de som.
+            video_ids (list): Trilhas de imagem.
+            subtitle_path (Optional[Path]): Arquivo de legendas.
+        """
         sequence = ElementTree.SubElement(self.root, "tractor", id=self.sequence_id, **{"in": "0", "out": str(self.length - 1)})
         for name, value in (
             ("kdenlive:uuid", self.sequence_id), ("kdenlive:clipname", self.name), ("kdenlive:sequenceproperties.hasAudio", 1), ("kdenlive:sequenceproperties.hasVideo", 1),
@@ -251,7 +366,14 @@ class ProjectWriter:
 
     @staticmethod
     def add_transition(parent, service, track, **properties):
-        """Mistura permanente de uma trilha com o fundo."""
+        """Mistura permanente de uma trilha com o fundo.
+
+        Args:
+            parent (xml.etree.ElementTree.Element): Elemento que recebe o novo.
+            service (str): Nome do filtro no MLT.
+            track (int): Número da trilha.
+            **properties (Any): Propriedades do filtro.
+        """
         element = ElementTree.SubElement(parent, "transition")
         for name, value in (("a_track", 0), ("b_track", track), ("mlt_service", service), ("internal_added", 237), ("always_active", 1), *properties.items()):
             set_property(element, name, value)
@@ -282,7 +404,14 @@ class ProjectWriter:
             ElementTree.SubElement(project_bin, "entry", producer=identifier)
 
     def build(self, subtitle_path=None):
-        """Gera o documento completo e devolve a raiz do XML."""
+        """Gera o documento completo e devolve a raiz do XML.
+
+        Args:
+            subtitle_path (Optional[Path]): Arquivo de legendas.
+
+        Returns:
+            xml.etree.ElementTree.Element: A raiz do documento.
+        """
         self.add_profile()
         self.add_black()
         audio, video = self.split_tracks()
@@ -300,6 +429,15 @@ def write_project(timeline, name, output, translate_path=str):
     """Grava o projeto e, ao lado, as legendas com o nome que o Kdenlive espera. Devolve os arquivos criados.
 
     `translate_path` converte o caminho das legendas para o do computador onde o projeto vai abrir.
+
+    Args:
+        timeline (Timeline): Linha do tempo lida do rascunho.
+        name (str): Nome da sequência.
+        output (Path): Onde gravar.
+        translate_path (Callable): Converte um caminho para o do computador de destino.
+
+    Returns:
+        list: Os arquivos criados.
     """
     output = Path(output)
     created = [output]

@@ -13,11 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 
 from web import HttpError, request_json  # noqa: E402
 
+# Endereço do pedido de acesso
 AUTHORIZE_URL = "https://api.backblazeb2.com/b2api/v3/b2_authorize_account"
 # Informação guardada em cada arquivo: a data de modificação, em milissegundos
 MODIFIED = "src_last_modified_millis"
 # Arquivos por página da listagem
 PAGE = 1000
+# Tentativas de cada pedido
 MAX_ATTEMPTS = 6
 # Segundos de espera antes da segunda tentativa; dobra a cada uma
 FIRST_WAIT = 1

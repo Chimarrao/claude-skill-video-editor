@@ -11,7 +11,16 @@ W, H, FPS = 96, 54, 10
 
 
 def energy_levels(path, sr=16000, hop=160):
-    """dB (RMS) por janela de `hop` amostras (10 ms em 16 kHz)."""
+    """dB (RMS) por janela de `hop` amostras (10 ms em 16 kHz).
+
+    Args:
+        path (Path): Caminho do arquivo.
+        sr (int): Amostras por segundo.
+        hop (int): Amostras por janela.
+
+    Returns:
+        numpy.ndarray: Energia de cada janela, em dB.
+    """
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-map", "a:0", "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"], capture_output=True, check=True).stdout
     a = np.frombuffer(raw, dtype=np.float32)
     n = len(a) // hop
@@ -20,7 +29,14 @@ def energy_levels(path, sr=16000, hop=160):
 
 
 def gray_frames(path):
-    """Quadros em cinza WxH a FPS quadros/s: array (N, H, W) uint8."""
+    """Quadros em cinza WxH a FPS quadros/s: array (N, H, W) uint8.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        numpy.ndarray: Os quadros.
+    """
     p = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-i", path, "-map", "v:0", "-vf", f"fps={FPS},scale={W}:{H}:flags=area,format=gray", "-f", "rawvideo", "-"], stdout=subprocess.PIPE
     )

@@ -10,7 +10,11 @@ RULES_TEST = HERE / "test_webdoc_broll_rules.py"
 
 
 def setup():
-    """Copia para uma pasta temporária os arquivos que o teste de regras lê."""
+    """Copia para uma pasta temporária os arquivos que o teste de regras lê.
+
+    Returns:
+        Path: A pasta.
+    """
     tmp_dir = Path(tempfile.mkdtemp(prefix="mutw_"))
     (tmp_dir / "src/scenes").mkdir(parents=True)
     (tmp_dir / "src").joinpath("images").symlink_to(cwd / "src/images")
@@ -21,12 +25,25 @@ def setup():
 
 
 def run(tmp_dir):
-    """Roda o teste de regras na cópia mutada."""
+    """Roda o teste de regras na cópia mutada.
+
+    Args:
+        tmp_dir (Path): Cópia temporária do projeto.
+
+    Returns:
+        subprocess.CompletedProcess: O resultado.
+    """
     return subprocess.run([sys.executable, str(RULES_TEST)], cwd=tmp_dir, capture_output=True, text=True)
 
 
 def mutate_json(tmp_dir, file, fn):
-    """Aplica a mutação `fn` a um JSON da cópia temporária."""
+    """Aplica a mutação `fn` a um JSON da cópia temporária.
+
+    Args:
+        tmp_dir (Path): Cópia temporária do projeto.
+        file (str): Caminho do JSON, a partir da pasta.
+        fn (Callable): Função aplicada.
+    """
     p = tmp_dir / file
     doc = json.load(open(p))
     fn(doc)
@@ -34,7 +51,14 @@ def mutate_json(tmp_dir, file, fn):
 
 
 def shift_event(doc, name, delta=None, absolute=None):
-    """Desloca (ou fixa) o tempo do evento `name` no `.meta`."""
+    """Desloca (ou fixa) o tempo do evento `name` no `.meta`.
+
+    Args:
+        doc (Any): Conteúdo do JSON, alterado no lugar.
+        name (str): Nome.
+        delta (float): Segundos a somar.
+        absolute (bool): Fixa o tempo em vez de somar.
+    """
     for e in doc["timeEvents"]:
         if e["name"] == name:
             e["targetTime"] = absolute if absolute is not None else e["targetTime"] + delta
@@ -43,14 +67,29 @@ def shift_event(doc, name, delta=None, absolute=None):
 
 
 def event_time(scene_idx, k):
-    """Tempo do evento `<cena>-i<k>` (k-ésimo item) lido do `.meta` do projeto."""
+    """Tempo do evento `<cena>-i<k>` (k-ésimo item) lido do `.meta` do projeto.
+
+    Args:
+        scene_idx (str): Identificador da cena.
+        k (int): Posição do item.
+
+    Returns:
+        float: Segundos.
+    """
     return [
         e for e in json.load(open(cwd / "src/scenes/scene1.meta"))["timeEvents"] if e["name"] == f"{scene_idx}-i{k}"
     ][0]["targetTime"]
 
 
 def find_short_list(doc):
-    """Primeira cena de lista curta do `scenes.json`."""
+    """Primeira cena de lista curta do `scenes.json`.
+
+    Args:
+        doc (Any): Conteúdo do JSON, alterado no lugar.
+
+    Returns:
+        dict: A cena.
+    """
     return next(c for c in doc if c["kind"] == "shortlist")
 
 

@@ -7,6 +7,7 @@ import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
+# Identificação enviada aos servidores; o Wikimedia recusa quem não informa um contato
 USER_AGENT = "claude-skill-video-editor/1.0 (https://github.com/Chimarrao/claude-skill-video-editor)"
 # Certificados do sistema: o Python instalado pelo site oficial não os encontra sozinho no macOS
 SYSTEM_CERTIFICATES = Path("/etc/ssl/cert.pem")

@@ -17,7 +17,14 @@ CONTENT_FILES = ("draft_content.json", "draft_info.json")
 
 
 def content_file(path):
-    """Arquivo principal do rascunho; aceita a pasta ou o próprio arquivo."""
+    """Arquivo principal do rascunho; aceita a pasta ou o próprio arquivo.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        Path: O arquivo.
+    """
     path = Path(path)
     if not path.is_dir():
         return path
@@ -28,13 +35,28 @@ def content_file(path):
 
 
 def display_name(material):
-    """Nome legível de um material."""
+    """Nome legível de um material.
+
+    Args:
+        material (dict): Material do rascunho.
+
+    Returns:
+        str: O nome.
+    """
     file_name = os.path.basename((material.get("path") or "").replace("\\", "/"))
     return file_name or material.get("material_name") or material.get("name") or material.get("type") or "?"
 
 
 def describe_segment(segment, materials):
-    """Uma linha com tempo, origem, velocidade, volume, escala, posição e nome do material."""
+    """Uma linha com tempo, origem, velocidade, volume, escala, posição e nome do material.
+
+    Args:
+        segment (dict): Segmento do rascunho.
+        materials (dict): Tipo e material por identificador.
+
+    Returns:
+        str: A linha.
+    """
     kind, material = materials.get(segment["material_id"], ("?", {}))
     target, source = segment["target_timerange"], segment.get("source_timerange") or {}
     geometry = segment.get("clip") or {}
@@ -48,7 +70,14 @@ def describe_segment(segment, materials):
 
 
 def draft_lines(draft):
-    """Descrição do rascunho inteiro, linha a linha."""
+    """Descrição do rascunho inteiro, linha a linha.
+
+    Args:
+        draft (dict): JSON do rascunho.
+
+    Yields:
+        str: A próxima linha.
+    """
     materials = {item["id"]: (kind, item) for kind in MATERIAL_KINDS for item in draft["materials"].get(kind, [])}
     canvas = draft.get("canvas_config", {})
     yield f"{draft.get('name')} · {draft['duration'] / 1e6:.1f}s · canvas {canvas.get('width')}x{canvas.get('height')}"
@@ -58,7 +87,14 @@ def draft_lines(draft):
 
 
 def material_lines(draft):
-    """Composições, volumes normalizados e áudios."""
+    """Composições, volumes normalizados e áudios.
+
+    Args:
+        draft (dict): JSON do rascunho.
+
+    Yields:
+        str: A próxima linha.
+    """
     materials = draft["materials"]
     yield "\n--- composições ---"
     yield from (f"{item.get('id')} {item.get('name')} {item.get('duration', 0) / 1e6:.1f}" for item in materials.get("drafts", []))
@@ -69,7 +105,11 @@ def material_lines(draft):
 
 
 def main(arguments):
-    """Imprime o rascunho pedido."""
+    """Imprime o rascunho pedido.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     options = {argument for argument in arguments if argument.startswith("--")}
     paths = [argument for argument in arguments if argument not in options]
     draft = json.loads(content_file(paths[0]).read_text(encoding="utf8"))

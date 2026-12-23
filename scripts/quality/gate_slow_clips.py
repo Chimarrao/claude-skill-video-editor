@@ -21,7 +21,15 @@ MAX_MEASURED = 40
 
 
 def mean_motion(raw, frame_size=SAMPLE_WIDTH * SAMPLE_HEIGHT):
-    """Diferença média entre quadros vizinhos (0-255), a partir de quadros cinza crus."""
+    """Diferença média entre quadros vizinhos (0-255), a partir de quadros cinza crus.
+
+    Args:
+        raw (bytes): Quadros em cinza, um depois do outro.
+        frame_size (int): Bytes por quadro.
+
+    Returns:
+        float: A diferença média.
+    """
     frames = [raw[index : index + frame_size] for index in range(0, len(raw) - frame_size + 1, frame_size)]
     if len(frames) < 2:
         return UNKNOWN_MOTION
@@ -30,14 +38,30 @@ def mean_motion(raw, frame_size=SAMPLE_WIDTH * SAMPLE_HEIGHT):
 
 
 def measure(path, start, duration):
-    """Movimento médio de um trecho de vídeo."""
+    """Movimento médio de um trecho de vídeo.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        start (float): Início, em segundos.
+        duration (float): Duração, em segundos.
+
+    Returns:
+        float: O movimento médio.
+    """
     command = ["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-t", f"{duration:.2f}", "-i", path]
     command += ["-vf", f"fps=2,scale={SAMPLE_WIDTH}:{SAMPLE_HEIGHT},format=gray", "-f", "rawvideo", "-"]
     return mean_motion(subprocess.run(command, capture_output=True).stdout)
 
 
 def main(arguments=None):
-    """Mede os clipes a 1x e avisa dos parados. Devolve o código de saída."""
+    """Mede os clipes a 1x e avisa dos parados. Devolve o código de saída.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+
+    Returns:
+        int: 1 se algum clipe reprovar.
+    """
     parser = argparse.ArgumentParser(description="Avisa de clipes de B-roll parados")
     parser.add_argument("spec", nargs="?", default="capcut_spec.json")
     parser.add_argument("--thr", type=float, default=1.6, help="movimento abaixo do qual o trecho é parado")

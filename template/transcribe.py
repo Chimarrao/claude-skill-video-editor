@@ -18,8 +18,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Áudio usado quando nenhum é dado
 DEFAULT_AUDIO = "src/audio/pronto.wav"
+# Pasta da skill, a partir da raiz do canal
 SKILL = Path(".claude") / "skills" / "animacao-narracao"
+# Transcrição final, a original e a versão para ler
 RESULT, RAW_RESULT, TEXT_RESULT = Path("transcription.json"), Path("transcription_raw.json"), Path("transcription.txt")
 # Nome guardado no banco para as transcrições do Groq
 ONLINE_MODEL = "whisper-large-v3 (groq)"

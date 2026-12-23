@@ -13,7 +13,11 @@ failures = []
 
 
 def plan_copy():
-    """Cópia temporária com o que o gate lê."""
+    """Cópia temporária com o que o gate lê.
+
+    Returns:
+        Path: A cópia.
+    """
     tmp = Path(tempfile.mkdtemp(prefix="gp_"))
     (tmp / "src/scenes").mkdir(parents=True)
     for f in ("scenes.json", "menu.json", "broll.json", "scene1.meta"):
@@ -25,13 +29,26 @@ def plan_copy():
 
 
 def run_editor(tmp):
-    """Executa o gate na cópia e devolve a saída."""
+    """Executa o gate na cópia e devolve a saída.
+
+    Args:
+        tmp (Path): A cópia.
+
+    Returns:
+        str: A saída.
+    """
     r = subprocess.run([sys.executable, str(GATE)], cwd=tmp, capture_output=True, text=True)
     return r.stdout + r.stderr
 
 
 def expect_result(project_name, ok, detail_text=""):
-    """Mostra e anota o resultado de uma verificação."""
+    """Mostra e anota o resultado de uma verificação.
+
+    Args:
+        project_name (str): Nome da verificação.
+        ok (bool): Resultado da verificação.
+        detail_text (str): Detalhe mostrado quando falha.
+    """
     print(("ok    " if ok else "FALHA ") + project_name + (f"  {detail_text}" if detail_text and not ok else ""))
     if not ok:
         failures.append(project_name)

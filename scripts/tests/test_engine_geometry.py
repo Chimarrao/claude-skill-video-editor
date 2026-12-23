@@ -33,19 +33,44 @@ ok, failures = [], []
 
 
 def check(project_name, cond, msg=""):
-    """Anota o resultado de uma verificação."""
+    """Anota o resultado de uma verificação.
+
+    Args:
+        project_name (str): Nome da verificação.
+        cond (bool): Condição que precisa ser verdadeira.
+        msg (str): Explicação mostrada quando falha.
+    """
     (ok if cond else failures).append(f"{project_name}: {msg}" if not cond else project_name)
 
 
 def item(label, id=None, parent=None, **kw):
-    """Item de grafo sem arquivo de imagem (disco/foto redonda), para testar só a geometria."""
+    """Item de grafo sem arquivo de imagem (disco/foto redonda), para testar só a geometria.
+
+    Args:
+        label (str): Rótulo mostrado na tela.
+        id (str): Identificador da cena ou do item.
+        parent (Optional[str]): Item de onde sai a seta.
+        **kw (Any): Outros campos do item.
+
+    Returns:
+        dict: O item.
+    """
     d = plan.Item("foto_x", label=label, id=id, parent=parent, h=130, circular=True, **kw)
     d["bezel"] = False
     return d
 
 
 def pos_out(items, dir_, links=()):
-    """Posições calculadas pelo motor para uma lista de itens, e o fator de escala."""
+    """Posições calculadas pelo motor para uma lista de itens, e o fator de escala.
+
+    Args:
+        items (list): Itens do grafo.
+        dir_ (str): LR ou TB.
+        links (list): Ligações extras entre itens, como pares de identificadores.
+
+    Returns:
+        tuple: Posições e escala.
+    """
     return engine_layout.layout(items, dir_, links=links)
 
 
@@ -78,7 +103,14 @@ check("E3 leque de 3 em cotovelo", engine_layout.edge_style(par, 0, 1, 120) == "
 
 # E4/E6: a seta não corta o rótulo; com o desenho antigo (sem LABEL_DROP) a geometria TEM que acusar
 def scene_id(drop):
-    """Grafo de dois itens ligados, medido com a altura de rótulo `drop`."""
+    """Grafo de dois itens ligados, medido com a altura de rótulo `drop`.
+
+    Args:
+        drop (float): Altura do rótulo abaixo do item.
+
+    Returns:
+        list: Os problemas.
+    """
     pai = dict(img="x", x=0, y=0, h=130, plate=False, bezel=True, circular=False, label="Sistema operacional", iw=130, ih=130, pw=None, ph=None)
     child_item = dict(img="y", x=0, y=300, h=130, plate=False, bezel=True, circular=False, label="Hardware", iw=130, ih=130, pw=None, ph=None)
     edges = [dict(src=0, dst=1, sides=["bottom", "top"], style="straight", bus=None)]
@@ -139,7 +171,16 @@ check("E11 cartela do item ajusta a fonte ao tamanho do nome", "Math.floor(780 /
 
 # E12: rótulo de 2 linhas colado na borda de baixo (Steve Jobs (NeXT) saía do quadro) e rótulo dentro da zona do avatar (Sistemas tão ruins)
 def it12(y, x=0, label="Steve Jobs\n(NeXT)"):
-    """Item circular de teste na posição dada."""
+    """Item circular de teste na posição dada.
+
+    Args:
+        y (float): Posição vertical.
+        x (float): Posição horizontal.
+        label (str): Rótulo mostrado na tela.
+
+    Returns:
+        dict: O item.
+    """
     return dict(img="f", x=x, y=y, h=90, plate=False, bezel=False, circular=True, label=label, iw=90, ih=90, pw=None, ph=None)
 
 

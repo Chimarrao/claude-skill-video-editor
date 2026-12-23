@@ -35,6 +35,7 @@ import image_catalog  # noqa: E402
 import image_quality  # noqa: E402
 from web import USER_AGENT, HttpError, request_json, ssl_context  # noqa: E402
 
+# Endereço da API do Wikimedia Commons
 API = "https://commons.wikimedia.org/w/api.php"
 # Pessoa: (pasta, nome no Commons). Um nome com parênteses é o da categoria de lá
 PEOPLE = (
@@ -66,8 +67,11 @@ SKIPPED_WORDS = (
     "signature", "statue", "grave", "tomb", "book", "plaque", "house", "logo", "drawing", "caricature", "cartoon", "stamp", "mural", "painting", "graffiti", "sculpture",
     "bust", "street", "building", "slide", "badge", "letter", "wax", "costume", "cosplay", "poster", "banner", "wikiquote", "ai-generated", "ai generated", "bronze", "memorial",
 )
+# Começo do nome das licenças livres
 FREE_LICENSE = re.compile(r"^(cc0|cc[ -]by|public domain|pd|attribution|godl|kogl|ogl|no restrictions)", re.I)
+# Marcas de licença que proíbe uso comercial ou mudanças
 RESTRICTED = re.compile(r"-nc|-nd|fair use|non-free", re.I)
+# Um ano entre 1800 e 2039
 YEAR = re.compile(r"\b(1[89]\d\d|20[0-3]\d)\b")
 # Tamanho gravado (uma das larguras prontas do Wikimedia; as outras são recusadas), qualidade do JPEG e menor lado maior aceito no original
 MAX_SIDE, JPEG_QUALITY, MIN_SOURCE_SIDE = 1280, 88, 600

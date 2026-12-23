@@ -15,7 +15,14 @@ SEPARATORS = ("·", "•", "|", "–", "—", "-", "/")  # token isolado entre e
 
 def wrap_label(label):
     """Quebra o rótulo em 2 linhas no espaço mais próximo do meio quando passa de WRAP caracteres (o plan.py envia o texto já quebrado com \\n).
-    Separador isolado ("·", "-"...) vira a própria quebra e não sobra pendurado no fim/início de uma linha."""
+    Separador isolado ("·", "-"...) vira a própria quebra e não sobra pendurado no fim/início de uma linha.
+
+    Args:
+        label (str): Rótulo mostrado na tela.
+
+    Returns:
+        str: O rótulo.
+    """
     if not label or "\n" in label or len(label) <= WRAP or " " not in label:
         return label
     center_value = len(label) / 2
@@ -28,12 +35,26 @@ def wrap_label(label):
 
 
 def n_lines(label):
-    """Quantas linhas o rótulo ocupa."""
+    """Quantas linhas o rótulo ocupa.
+
+    Args:
+        label (str): Rótulo mostrado na tela.
+
+    Returns:
+        int: As linhas.
+    """
     return (label or "").count("\n") + 1 if label else 0
 
 
 def text_width(label):
-    """Largura aproximada do texto do rótulo (maior linha), em px."""
+    """Largura aproximada do texto do rótulo (maior linha), em px.
+
+    Args:
+        label (str): Rótulo mostrado na tela.
+
+    Returns:
+        float: A largura.
+    """
     return max(40.0, max(len(l) for l in (label or " ").split("\n")) * SIZE_LABEL * 0.56)
 LINE_H = 45  # altura de cada linha do rótulo (px), medida no render
 FRAME_HALF = (960, 540)  # meio quadro 1920x1080, em coords do centro
@@ -44,7 +65,14 @@ LABEL_DROP = 80  # seta que sai por baixo de um disco/foto redonda com rótulo c
 
 
 def _core(o):
-    """(largura, altura) do miolo desenhado do item (placa ou imagem), em px."""
+    """(largura, altura) do miolo desenhado do item (placa ou imagem), em px.
+
+    Args:
+        o (dict): Item já posicionado.
+
+    Returns:
+        tuple: Largura e altura.
+    """
     h = o["h"]
     if o.get("plate") and o.get("ph"):
         return o["pw"] or h, o["ph"]
@@ -52,7 +80,14 @@ def _core(o):
 
 
 def label_rect(o):
-    """Retângulo do texto do rótulo (aproximado: fonte de 36 px) ou None. Disco/foto redonda: texto 46 px abaixo da borda; logo/imagem em coluna: na reserva de baixo."""
+    """Retângulo do texto do rótulo (aproximado: fonte de 36 px) ou None. Disco/foto redonda: texto 46 px abaixo da borda; logo/imagem em coluna: na reserva de baixo.
+
+    Args:
+        o (dict): Item já posicionado.
+
+    Returns:
+        Optional[tuple]: O retângulo, ou None.
+    """
     if not o.get("label"):
         return None
     cw, ch = _core(o)
@@ -65,18 +100,43 @@ def label_rect(o):
 
 
 def image_rect(o):
-    """Retângulo do miolo (placa/imagem/disco)."""
+    """Retângulo do miolo (placa/imagem/disco).
+
+    Args:
+        o (dict): Item já posicionado.
+
+    Returns:
+        tuple: O retângulo.
+    """
     cw, ch = _core(o)
     return (o["x"] - cw / 2, o["y"] - ch / 2, o["x"] + cw / 2, o["y"] + ch / 2)
 
 
 def edge_points(a, b, e):
-    """Pontos do caminho da seta a→b exatamente como o arrowBetween.tsx desenha (reta ou cotovelo com barramento)."""
+    """Pontos do caminho da seta a→b exatamente como o arrowBetween.tsx desenha (reta ou cotovelo com barramento).
+
+    Args:
+        a (dict): Item de onde a seta sai.
+        b (dict): Item aonde ela chega.
+        e (dict): A seta.
+
+    Returns:
+        list: Os pontos.
+    """
     ca, cb = _core(a), _core(b)
     sa, sb = e["sides"]
 
     def anchor_point(o, side, drop):
-        """Ponto onde a seta encosta no lado `side` do objeto."""
+        """Ponto onde a seta encosta no lado `side` do objeto.
+
+        Args:
+            o (dict): Item já posicionado.
+            side (str): Lado.
+            drop (float): Altura do rótulo abaixo do item.
+
+        Returns:
+            tuple: O ponto.
+        """
         cw, ch = _core(o)
         is_free = o.get("bezel") or o.get("circular")
         n = n_lines(o.get("label"))
@@ -102,7 +162,17 @@ def edge_points(a, b, e):
 
 
 def _seg_hits_rect(p, q, r, tol=3.0):
-    """O segmento p→q atravessa o retângulo r (encolhido em `tol` px)? (Liang–Barsky)"""
+    """O segmento p→q atravessa o retângulo r (encolhido em `tol` px)? (Liang–Barsky)
+
+    Args:
+        p (tuple): Começo do segmento.
+        q (tuple): Fim do segmento.
+        r (tuple): O retângulo.
+        tol (float): Tolerância.
+
+    Returns:
+        bool: True se atravessa.
+    """
     x0, y0, x1, y1 = r[0] + tol, r[1] + tol, r[2] - tol, r[3] - tol
     if x0 >= x1 or y0 >= y1:
         return False
@@ -126,14 +196,30 @@ def _seg_hits_rect(p, q, r, tol=3.0):
 
 
 def _dist_rect(p, r):
-    """Distância do ponto p ao retângulo r (0 se estiver dentro)."""
+    """Distância do ponto p ao retângulo r (0 se estiver dentro).
+
+    Args:
+        p (tuple): O ponto.
+        r (tuple): O retângulo.
+
+    Returns:
+        float: A distância.
+    """
     dx = max(r[0] - p[0], 0, p[0] - r[2])
     dy = max(r[1] - p[1], 0, p[1] - r[3])
     return (dx * dx + dy * dy) ** 0.5
 
 
 def problems(items, edges):
-    """Lista de problemas geométricos: seta cortando rótulo/ícone de qualquer item, ou rótulos/ícones sobrepostos."""
+    """Lista de problemas geométricos: seta cortando rótulo/ícone de qualquer item, ou rótulos/ícones sobrepostos.
+
+    Args:
+        items (list): Itens do grafo.
+        edges (list): Setas entre os itens.
+
+    Returns:
+        list: Descrição de cada problema.
+    """
     errors_found = []
     for e in edges:
         a, b = items[e["src"]], items[e["dst"]]
@@ -161,7 +247,14 @@ def problems(items, edges):
 
 
 def visible_rects(items):
-    """Retângulos VISÍVEIS de cada item (ícone/placa e texto do rótulo), sem os espaçadores invisíveis das colunas: (k, nome, rect)."""
+    """Retângulos VISÍVEIS de cada item (ícone/placa e texto do rótulo), sem os espaçadores invisíveis das colunas: (k, nome, rect).
+
+    Args:
+        items (list): Itens do grafo.
+
+    Yields:
+        tuple: Posição do item, nome da parte e retângulo.
+    """
     for k, o in enumerate(items):
         if not o.get("img"):
             continue
@@ -172,13 +265,31 @@ def visible_rects(items):
 
 
 def visible_bbox(items):
-    """Caixa que envolve só o que aparece na tela (ícones + rótulos): (x0, y0, x1, y1). Centralizar/ampliar por ela evita grafo torto no quadro."""
+    """Caixa que envolve só o que aparece na tela (ícones + rótulos): (x0, y0, x1, y1). Centralizar/ampliar por ela evita grafo torto no quadro.
+
+    Args:
+        items (list): Itens do grafo.
+
+    Returns:
+        tuple: A caixa.
+    """
     rs = [r for _, _, r in visible_rects(items)]
     return (min(r[0] for r in rs), min(r[1] for r in rs), max(r[2] for r in rs), max(r[3] for r in rs))
 
 
 def frame_problems(items, zoom=1.0, dx=0.0, dy=0.0, margin=SAFE):
-    """Itens/rótulos fora da área segura do quadro (margem de `margin` px) ou dentro da zona do avatar, depois de ampliar por `zoom` e deslocar (dx, dy)."""
+    """Itens/rótulos fora da área segura do quadro (margem de `margin` px) ou dentro da zona do avatar, depois de ampliar por `zoom` e deslocar (dx, dy).
+
+    Args:
+        items (list): Itens do grafo.
+        zoom (float): Ampliação.
+        dx (float): Deslocamento horizontal, em pixels.
+        dy (float): Deslocamento vertical, em pixels.
+        margin (float): Folga.
+
+    Returns:
+        list: Descrição de cada problema.
+    """
     errors_found = []
     for k, project_name, r in visible_rects(items):
         x0, y0, x1, y1 = r[0] * zoom + dx, r[1] * zoom + dy, r[2] * zoom + dx, r[3] * zoom + dy
@@ -191,7 +302,19 @@ def frame_problems(items, zoom=1.0, dx=0.0, dy=0.0, margin=SAFE):
 
 
 def fit_shift(items, zoom=1.0, dx=0.0, dy=0.0, step_s=20, max_chars=200):
-    """Menor deslocamento extra (ddx, ddy) que tira tudo da borda/zona do avatar; None se não houver. (0, 0) se já está tudo certo."""
+    """Menor deslocamento extra (ddx, ddy) que tira tudo da borda/zona do avatar; None se não houver. (0, 0) se já está tudo certo.
+
+    Args:
+        items (list): Itens do grafo.
+        zoom (float): Ampliação.
+        dx (float): Deslocamento horizontal, em pixels.
+        dy (float): Deslocamento vertical, em pixels.
+        step_s (float): Passo da busca, em pixels.
+        max_chars (float): Maior deslocamento tentado, em pixels.
+
+    Returns:
+        Optional[tuple]: O deslocamento, ou None.
+    """
     cands = sorted(((a, b) for a in range(-max_chars, max_chars + 1, step_s) for b in range(-max_chars, max_chars + 1, step_s)), key=lambda t: (t[0] ** 2 + t[1] ** 2, t))
     for a, b in cands:
         if not frame_problems(items, zoom, dx + a, dy + b):

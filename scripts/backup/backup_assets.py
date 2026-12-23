@@ -30,18 +30,25 @@ from b2_client import B2Client, modified_millis  # noqa: E402
 from settings import get_setting  # noqa: E402
 from web import HttpError  # noqa: E402
 
+# Raiz da skill
 ROOT = Path(__file__).resolve().parents[2]
 # O que vai para o backup, do mais ao menos importante: se faltar espaço, o fim da lista fica de fora
 FOLDERS = ("private", "images/private/bank", "images/private/variations", "images/private/originals")
+# Catálogo das imagens, o primeiro a subir
 CATALOG = "database/image_catalog.json"
+# Banco privado
 DATABASE = "database/assets.db"
+# Arquivos que o sistema cria sozinho
 IGNORED_NAMES = (".DS_Store", "Thumbs.db")
+# Pastas que não entram
 IGNORED_FOLDERS = ("__pycache__",)
+# Bytes de um gigabyte, como o Backblaze conta
 GIGABYTE = 10**9
 # Fração do limite usada de fato, para sobrar uma folga
 USABLE = 0.98
 # Acima destes dois números juntos, apagar em massa precisa de confirmação
 MAX_DELETES, MAX_DELETE_RATIO = 50, 0.10
+# Envios ao mesmo tempo
 THREADS = 16
 
 

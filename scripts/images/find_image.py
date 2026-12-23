@@ -16,25 +16,55 @@ import subprocess
 import sys
 from pathlib import Path
 
+# Raiz da skill
 ROOT = Path(__file__).resolve().parents[2]
+# Catálogo das imagens colhidas
 CATALOG = ROOT / "database" / "image_catalog.json"
 # Máximo de imagens na folha de contato
 SHEET_LIMIT = 60
 
 
 def quality_of(entry):
-    """Qualidade registrada; sem registro, vale "ok"."""
+    """Qualidade registrada; sem registro, vale "ok".
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+
+    Returns:
+        str: A qualidade.
+    """
     return entry.get("quality", "ok")
 
 
 def searchable_text(name, entry):
-    """Texto onde as palavras são procuradas."""
+    """Texto onde as palavras são procuradas.
+
+    Args:
+        name (str): Nome.
+        entry (dict): Registro da imagem no catálogo.
+
+    Returns:
+        str: O texto, em minúsculas.
+    """
     parts = [entry["subject"].replace("_", " "), name.replace("_", " "), *entry.get("tags", []), entry.get("description", "")]
     return " ".join(parts).lower()
 
 
 def search(images, words, kind=None, aspect=None, min_width=0, strict=False, include_low=False):
-    """Imagens que têm todas as palavras e passam nos filtros, por assunto, tipo e nome."""
+    """Imagens que têm todas as palavras e passam nos filtros, por assunto, tipo e nome.
+
+    Args:
+        images (dict): Imagens do catálogo, por nome.
+        words (list): Palavras procuradas.
+        kind (str): Tipo.
+        aspect (Optional[str]): Classe de proporção.
+        min_width (int): Largura mínima.
+        strict (bool): Só qualidade ok.
+        include_low (bool): Inclui as de baixa qualidade.
+
+    Returns:
+        list: As imagens.
+    """
     found = []
     for name, entry in images.items():
         quality = quality_of(entry)
@@ -46,18 +76,37 @@ def search(images, words, kind=None, aspect=None, min_width=0, strict=False, inc
 
 
 def subject_counts(images, include_low=False):
-    """Quantidade de imagens por assunto."""
+    """Quantidade de imagens por assunto.
+
+    Args:
+        images (dict): Imagens do catálogo, por nome.
+        include_low (bool): Inclui as de baixa qualidade.
+
+    Returns:
+        collections.Counter: Quantidade por assunto.
+    """
     return collections.Counter(entry["subject"] for entry in images.values() if include_low or not quality_of(entry).startswith("low"))
 
 
 def describe(entry):
-    """Linha do resultado."""
+    """Linha do resultado.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+
+    Returns:
+        str: A linha.
+    """
     flags = ("CONFIRA " if quality_of(entry).startswith("check") else "") + ("USO-JUSTO " if entry["nonfree"] else "")
     return f"{entry['name']:38} {entry['width']:>5}x{entry['height']:<5} {entry['kind']:5} {entry['aspect_class']:9} {flags}{entry['license'][:28]}"
 
 
 def main(arguments=None):
-    """Busca e mostra o resultado."""
+    """Busca e mostra o resultado.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Busca no catálogo do banco de imagens")
     parser.add_argument("words", nargs="*")
     parser.add_argument("--kind")

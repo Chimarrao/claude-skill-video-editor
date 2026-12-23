@@ -32,7 +32,16 @@ class FootageRules:
 
 
 def merge_intervals(intervals, end, min_gap):
-    """Une os intervalos de animação separados por menos de `min_gap`, limitados a [0, end]."""
+    """Une os intervalos de animação separados por menos de `min_gap`, limitados a [0, end].
+
+    Args:
+        intervals (list): Intervalos de animação, como pares (início, fim).
+        end (float): Fim, em segundos.
+        min_gap (float): Menor vão que separa dois intervalos, em segundos.
+
+    Returns:
+        list: Os intervalos.
+    """
     merged = []
     for start, stop in sorted((max(0, a), min(end, b)) for a, b in intervals):
         if merged and start - merged[-1][1] < min_gap:
@@ -43,7 +52,15 @@ def merge_intervals(intervals, end, min_gap):
 
 
 def subtract_blocks(interval, blocks):
-    """Retira de `interval` os trechos ocupados por `blocks` (prints nunca são cobertos por animação)."""
+    """Retira de `interval` os trechos ocupados por `blocks` (prints nunca são cobertos por animação).
+
+    Args:
+        interval (tuple): Intervalo de animação.
+        blocks (list): Blocos do vídeo, com tipo, início e fim.
+
+    Returns:
+        list: Os pedaços que sobram.
+    """
     pieces = [list(interval)]
     for block in blocks:
         remaining = []
@@ -60,7 +77,17 @@ def subtract_blocks(interval, blocks):
 
 
 def animation_blocks(intervals, pages, end, min_gap):
-    """Blocos A (animação) + P (prints), em ordem de tempo."""
+    """Blocos A (animação) + P (prints), em ordem de tempo.
+
+    Args:
+        intervals (list): Intervalos de animação, como pares (início, fim).
+        pages (list): Blocos dos prints.
+        end (float): Fim, em segundos.
+        min_gap (float): Menor vão que separa dois intervalos, em segundos.
+
+    Returns:
+        list: Os blocos.
+    """
     blocks = [
         {"k": "A", "s": round(start, 2), "e": round(stop, 2)}
         for interval in merge_intervals(intervals, end, min_gap)
@@ -71,7 +98,15 @@ def animation_blocks(intervals, pages, end, min_gap):
 
 
 def gaps_between(blocks, end):
-    """Vãos sem animação entre o início e `end`."""
+    """Vãos sem animação entre o início e `end`.
+
+    Args:
+        blocks (list): Blocos do vídeo, com tipo, início e fim.
+        end (float): Fim, em segundos.
+
+    Returns:
+        list: Os vãos.
+    """
     gaps, cursor = [], 0.0
     for block in [*blocks, {"s": end, "e": end}]:
         if block["s"] - cursor > 0.05:
@@ -81,7 +116,16 @@ def gaps_between(blocks, end):
 
 
 def split_gaps(gaps, cuts, min_length):
-    """Divide os vãos nos pontos de troca de assunto, sem criar pedaço menor que `min_length`."""
+    """Divide os vãos nos pontos de troca de assunto, sem criar pedaço menor que `min_length`.
+
+    Args:
+        gaps (list): Vãos sem animação, como pares (início, fim).
+        cuts (list): Instantes da troca de assunto.
+        min_length (float): Menor duração aceita, em segundos.
+
+    Returns:
+        list: Os pedaços.
+    """
     pieces = []
     for start, stop in gaps:
         inside = [cut for cut in sorted(cuts) if start + min_length <= cut <= stop - min_length]
@@ -91,7 +135,16 @@ def split_gaps(gaps, cuts, min_length):
 
 
 def footage_blocks(gaps, min_length, max_length):
-    """Transforma vãos em blocos F (divididos se longos) ou G (curtos demais para um clipe)."""
+    """Transforma vãos em blocos F (divididos se longos) ou G (curtos demais para um clipe).
+
+    Args:
+        gaps (list): Vãos sem animação, como pares (início, fim).
+        min_length (float): Menor duração aceita, em segundos.
+        max_length (float): Maior duração de um clipe, em segundos.
+
+    Returns:
+        list: Os blocos.
+    """
     blocks = []
     for start, stop in gaps:
         length = stop - start
@@ -109,13 +162,27 @@ class FootageAllocator:
     """Entrega trechos das fontes sem repetir e sem passar pelos trechos proibidos."""
 
     def __init__(self, durations, forbidden):
-        """`durations`: letra -> segundos da fonte; `forbidden`: letra -> [(início, fim)] que não podem ser usados."""
+        """`durations`: letra -> segundos da fonte; `forbidden`: letra -> [(início, fim)] que não podem ser usados.
+
+        Args:
+            durations (dict): Duração de cada arquivo, em segundos.
+            forbidden (dict): Trechos proibidos de cada fonte.
+        """
         self.durations = durations
         # Trechos ocupados (proibidos + já usados) por fonte
         self.busy = {letter: [tuple(piece) for piece in forbidden.get(letter, [])] for letter in durations}
 
     def _next_free(self, letter, start, length):
-        """Primeiro início livre a partir de `start`, pulando os trechos ocupados."""
+        """Primeiro início livre a partir de `start`, pulando os trechos ocupados.
+
+        Args:
+            letter (str): Letra da fonte de vídeo.
+            start (float): Início, em segundos.
+            length (float): Duração, em segundos.
+
+        Returns:
+            float: O início.
+        """
         while True:
             clashes = [piece for piece in self.busy[letter] if start < piece[1] + SOURCE_GAP and start + length > piece[0] - SOURCE_GAP]
             if not clashes:
@@ -123,7 +190,16 @@ class FootageAllocator:
             start = max(piece[1] for piece in clashes) + SOURCE_GAP
 
     def take(self, letter, preferred, length):
-        """Reserva `length` segundos da fonte, o mais perto possível depois de `preferred`; recomeça do zero se acabar."""
+        """Reserva `length` segundos da fonte, o mais perto possível depois de `preferred`; recomeça do zero se acabar.
+
+        Args:
+            letter (str): Letra da fonte de vídeo.
+            preferred (float): Início desejado na fonte, em segundos.
+            length (float): Duração, em segundos.
+
+        Returns:
+            float: O início do trecho.
+        """
         start = self._next_free(letter, preferred, length)
         if start + length > self.durations[letter] - 1:
             start = self._next_free(letter, 0, length)
@@ -134,7 +210,16 @@ class FootageAllocator:
 
 
 def allocate_clips(blocks, rules, allocator):
-    """Escolhe fonte e trecho de cada bloco F. Devolve (clipes, avisos) e anota a escolha no próprio bloco."""
+    """Escolhe fonte e trecho de cada bloco F. Devolve (clipes, avisos) e anota a escolha no próprio bloco.
+
+    Args:
+        blocks (list): Blocos do vídeo, com tipo, início e fim.
+        rules (FootageRules): Regras do projeto.
+        allocator (FootageAllocator): Controle dos trechos já usados.
+
+    Returns:
+        tuple: Clipes e avisos.
+    """
     clips, warnings = [], []
     for block in blocks:
         if block["k"] != "F":
@@ -159,7 +244,19 @@ def allocate_clips(blocks, rules, allocator):
 
 
 def _take_with_fallback(allocator, letter, preferred, length, fallback, warnings):
-    """Tenta a fonte indicada e depois as reservas; anota um aviso quando troca."""
+    """Tenta a fonte indicada e depois as reservas; anota um aviso quando troca.
+
+    Args:
+        allocator (FootageAllocator): Controle dos trechos já usados.
+        letter (str): Letra da fonte de vídeo.
+        preferred (float): Início desejado na fonte, em segundos.
+        length (float): Duração, em segundos.
+        fallback (list): Fontes de reserva.
+        warnings (list): Avisos, alterada no lugar.
+
+    Returns:
+        tuple: Fonte usada e início.
+    """
     try:
         return letter, allocator.take(letter, preferred, length)
     except NoFreeFootage:
@@ -176,7 +273,15 @@ def _take_with_fallback(allocator, letter, preferred, length, fallback, warnings
 
 
 def overlay_windows(blocks, max_window=MAX_WINDOW):
-    """Janelas do overlay: cada bloco A ou P vira uma ou mais janelas de no máximo `max_window` segundos."""
+    """Janelas do overlay: cada bloco A ou P vira uma ou mais janelas de no máximo `max_window` segundos.
+
+    Args:
+        blocks (list): Blocos do vídeo, com tipo, início e fim.
+        max_window (float): Maior janela, em segundos.
+
+    Returns:
+        list: As janelas.
+    """
     windows = []
     for block in blocks:
         if block["k"] not in "AP":
@@ -189,14 +294,29 @@ def overlay_windows(blocks, max_window=MAX_WINDOW):
 
 
 def overlaps(blocks):
-    """Pares (B-roll, animação) que aparecem ao mesmo tempo; tem que ser sempre vazio."""
+    """Pares (B-roll, animação) que aparecem ao mesmo tempo; tem que ser sempre vazio.
+
+    Args:
+        blocks (list): Blocos do vídeo, com tipo, início e fim.
+
+    Returns:
+        list: Os pares.
+    """
     footage = [block for block in blocks if block["k"] == "F"]
     drawn = [block for block in blocks if block["k"] in "AP"]
     return [(f, d) for f in footage for d in drawn if d["s"] < f["e"] - 0.01 and d["e"] > f["s"] + 0.01]
 
 
 def cut_clip(clip, cut):
-    """Ajusta um clipe ao corte da propaganda; None se ele cai todo dentro do trecho removido."""
+    """Ajusta um clipe ao corte da propaganda; None se ele cai todo dentro do trecho removido.
+
+    Args:
+        clip (dict): Clipe do plano.
+        cut (PromoCut): Corte da propaganda.
+
+    Returns:
+        Optional[dict]: O clipe ajustado, ou None.
+    """
     end = clip["t"] + clip["dur"]
     if not cut.exists or end <= cut.stop + 1e-6 or clip["t"] >= cut.resume - 1e-6:
         return clip
@@ -208,5 +328,13 @@ def cut_clip(clip, cut):
 
 
 def crosses_cut(window, cut):
-    """True se uma janela da animação atravessa o corte da propaganda (proibido: apareceria partida)."""
+    """True se uma janela da animação atravessa o corte da propaganda (proibido: apareceria partida).
+
+    Args:
+        window (dict): Janela da animação.
+        cut (PromoCut): Corte da propaganda.
+
+    Returns:
+        bool: True se atravessa.
+    """
     return cut.exists and window["s"] < cut.resume - 1e-6 and window["e"] > cut.stop + 1e-6

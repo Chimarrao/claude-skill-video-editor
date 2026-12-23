@@ -25,7 +25,14 @@ MICRO = 1_000_000
 
 # ---------- legendas ----------
 def texts_of(result):
-    """Textos das legendas geradas."""
+    """Textos das legendas geradas.
+
+    Args:
+        result (dict): Resultado da análise.
+
+    Returns:
+        list: Os textos.
+    """
     return [json.loads(material["content"])["text"] for material in result["materials"]["texts"]]
 
 
@@ -93,7 +100,14 @@ def test_brand_pack_options():
 # ---------- rascunho completo ----------
 @pytest.fixture(scope="module")
 def draft(tmp_path_factory):
-    """Rascunho do CapCut montado de verdade pelo build_draft.py com mídia sintética, sem pacote de marca."""
+    """Rascunho do CapCut montado de verdade pelo build_draft.py com mídia sintética, sem pacote de marca.
+
+    Args:
+        tmp_path_factory (pytest.TempPathFactory): Criador de pastas do pytest.
+
+    Returns:
+        Path: A pasta do rascunho.
+    """
     folder = tmp_path_factory.mktemp("draft")
     overlay = folder / "overlay.mov"
     # Metade esquerda vermelha e opaca, metade direita transparente
@@ -157,9 +171,21 @@ def test_read_draft(draft):
 
 
 def compound_draft():
-    """Rascunho com uma composição (vídeo + imagem reduzida) usada a partir do segundo 1."""
+    """Rascunho com uma composição (vídeo + imagem reduzida) usada a partir do segundo 1.
+
+    Returns:
+        dict: O rascunho.
+    """
     def span(start, duration):
-        """Intervalo do CapCut, em segundos."""
+        """Intervalo do CapCut, em segundos.
+
+        Args:
+            start (float): Início, em segundos.
+            duration (float): Duração, em segundos.
+
+        Returns:
+            dict: O intervalo.
+        """
         return {"start": start * MICRO, "duration": duration * MICRO}
 
     inner = {
@@ -206,7 +232,14 @@ def test_kdenlive_geometry_and_text():
 
 
 def sample_timeline(folder):
-    """Linha do tempo com dois clipes separados por um vão, no segundo 1."""
+    """Linha do tempo com dois clipes separados por um vão, no segundo 1.
+
+    Args:
+        folder (Path): Pasta.
+
+    Returns:
+        Timeline: A linha do tempo.
+    """
     clips = [draft_reader.Clip(str(folder / "a.mp4"), MICRO, MICRO, 2 * MICRO, speed=2, volume=0), draft_reader.Clip(str(folder / "a.mp4"), 3 * MICRO, MICRO, 0, volume=0.5)]
     return draft_reader.Timeline(1920, 1080, 30, 5 * MICRO, [draft_reader.Track("clips", "video", clips)], [draft_reader.Caption("oi", 0, MICRO)], {})
 
@@ -266,7 +299,15 @@ def test_kdenlive_render_matches_the_draft(draft, tmp_path):
     media = load("scripts/common/media.py")
 
     def color(seconds, x):
-        """Componente mais forte de um ponto da tela."""
+        """Componente mais forte de um ponto da tela.
+
+        Args:
+            seconds (float): Tempo, em segundos.
+            x (int): Coluna do ponto.
+
+        Returns:
+            str: R, G ou B.
+        """
         return "RGB"[int(np.argmax(media.grab_frame(tmp_path / "v.mp4", seconds, 192, 108).getpixel((x, 50))))]
 
     assert (color(0.5, 40), color(0.5, 150)) == ("B", "B")
@@ -278,7 +319,11 @@ def test_kdenlive_render_matches_the_draft(draft, tmp_path):
 # ---------- catálogo e bancos ----------
 @pytest.fixture
 def library(tmp_path):
-    """Biblioteca pública pequena, com o catálogo em ordem."""
+    """Biblioteca pública pequena, com o catálogo em ordem.
+
+    Returns:
+        Path: A pasta.
+    """
     names = ["logos/ms/windows/10/icon_blue", "logos/ms/windows/10/icon_wordmark_right_blue", "logos/ms/windows/10/icon_black", "logos/ms/windows/icon_blue", "logos/linux_mint/icon_green"]
     images = []
     for name in names:
@@ -413,7 +458,11 @@ def test_public_database(tmp_path):
 
 @pytest.fixture
 def assets(tmp_path, monkeypatch):
-    """assets_db.py apontando para uma skill vazia e temporária."""
+    """assets_db.py apontando para uma skill vazia e temporária.
+
+    Returns:
+        SimpleNamespace: As funções do banco.
+    """
     from asset_store import images, store, transcripts
 
     monkeypatch.setattr(store, "ROOT", tmp_path)

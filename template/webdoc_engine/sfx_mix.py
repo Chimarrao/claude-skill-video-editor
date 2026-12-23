@@ -20,7 +20,15 @@ SOUNDS_DIR = project.ANIMATION_DIR / "engine" / "assets" / "sfx"
 
 
 def placed_events(events, cut):
-    """Eventos (tempo final, som), sem os que caem no silêncio removido pelo corte."""
+    """Eventos (tempo final, som), sem os que caem no silêncio removido pelo corte.
+
+    Args:
+        events (list): Efeitos, como pares (segundo, som).
+        cut (PromoCut): Corte da propaganda.
+
+    Returns:
+        list: Os efeitos.
+    """
     return [(cut.to_final(time), sound) for time, sound in events if time <= cut.stop or time >= cut.resume]
 
 
@@ -28,6 +36,14 @@ def filter_graph(events, total, promo_start=None):
     """Monta o filtro do ffmpeg: atrasa cada som para o seu instante e soma tudo.
 
     `promo_start` é o instante do áudio de efeitos da propaganda, que é a última entrada (None = não há).
+
+    Args:
+        events (list): Efeitos, como pares (segundo, som).
+        total (float): Duração do vídeo, em segundos.
+        promo_start (Optional[float]): Início dos efeitos da propaganda.
+
+    Returns:
+        str: O filtro.
     """
     steps, labels = [], []
     layout = "aformat=sample_rates=48000:channel_layouts=stereo"
@@ -44,7 +60,11 @@ def filter_graph(events, total, promo_start=None):
 
 
 def main():
-    """Gera <slug>_sfx_trilha_separada.wav."""
+    """Gera <slug>_sfx_trilha_separada.wav.
+
+    Returns:
+        int: 0.
+    """
     config = project.load_config()
     cut = promo.project_cut()
     scene = project.read_json(project.ANIMATION_DIR / "ev.json")

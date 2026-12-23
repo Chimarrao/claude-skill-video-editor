@@ -21,24 +21,54 @@ rows = []
 
 
 def words(text):
-    """Palavras significativas (>= 6 letras) do texto, sem acento e em minúsculas."""
+    """Palavras significativas (>= 6 letras) do texto, sem acento e em minúsculas.
+
+    Args:
+        text (str): Texto.
+
+    Returns:
+        list: As palavras.
+    """
     return [normalize(x) for x in re.findall(r"[A-Za-zÀ-ú0-9]{6,}", text)]
 
 
 def speech(t0, t1):
-    """Fala (palavras normalizadas) entre os instantes t0 e t1."""
+    """Fala (palavras normalizadas) entre os instantes t0 e t1.
+
+    Args:
+        t0 (float): Início, em segundos.
+        t1 (float): Fim, em segundos.
+
+    Returns:
+        str: As palavras faladas.
+    """
     return " ".join(w for w, t in words_index if t0 <= t <= t1)
 
 
 def sentence(t0, t1):
-    """Texto falado entre t0 e t1, como está na transcrição."""
+    """Texto falado entre t0 e t1, como está na transcrição.
+
+    Args:
+        t0 (float): Início, em segundos.
+        t1 (float): Fim, em segundos.
+
+    Returns:
+        str: O texto.
+    """
     return " ".join(
         w["word"].strip() for s in transcript["segments"] for w in s.get("words", []) if t0 <= w["start"] <= t1
     )
 
 
 def check(scene_id, label, t, where):
-    """Confere se alguma palavra do rótulo aparece na fala em [t−4, t+12 s] e avisa se não aparece."""
+    """Confere se alguma palavra do rótulo aparece na fala em [t−4, t+12 s] e avisa se não aparece.
+
+    Args:
+        scene_id (str): Identificador da cena.
+        label (str): Rótulo mostrado na tela.
+        t (float): Instante, em segundos.
+        where (str): Lugar mencionado no aviso.
+    """
     if t is None:
         return
     label_words = [p for p in words(label)]

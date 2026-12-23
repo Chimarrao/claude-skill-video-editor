@@ -15,9 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "capcut"))
 import draft_project  # noqa: E402
 from draft_format import CANVAS_HEIGHT, CANVAS_WIDTH, MICROSECONDS, DraftFactory, copy_media, cover_scale, frames_to_us, new_id, probe_video, span  # noqa: E402
 
+# Quadros por segundo
 FPS = 60
 # Redução de ruído que o usuário aplica à mão
 DEFAULT_DENOISE = 0.85
+# Código de saída quando o projeto já existe
 PROJECT_EXISTS = 4
 # Campos que o CapCut grava ao ligar "Reduzir ruído" num clipe
 DENOISE_FIELDS = {
@@ -27,7 +29,17 @@ DENOISE_FIELDS = {
 
 
 def kept_segments(factory, media, kept, denoise):
-    """Um segmento por trecho mantido, encostados um no outro. Devolve (segmentos, total de quadros)."""
+    """Um segmento por trecho mantido, encostados um no outro. Devolve (segmentos, total de quadros).
+
+    Args:
+        factory (DraftFactory): Fábrica de segmentos e materiais.
+        media (Path): Pasta media/ do rascunho.
+        kept (list): Trechos mantidos, como pares (início, fim).
+        denoise (bool): Liga a redução de ruído.
+
+    Returns:
+        tuple: Segmentos e total de quadros.
+    """
     seconds, width, height = probe_video(media)
     segments, position = [], 0
     for start, end in kept:

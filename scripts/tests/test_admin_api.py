@@ -51,12 +51,29 @@ ok, fails = [], []
 
 
 def t(name, cond, detail=""):
-    """Anota o resultado de uma verificação."""
+    """Anota o resultado de uma verificação.
+
+    Args:
+        name (str): Nome.
+        cond (bool): Condição que precisa ser verdadeira.
+        detail (str): Detalhe.
+    """
     (ok if cond else fails).append(name + (f" ({detail})" if detail and not cond else ""))
 
 
 def call(path, method="GET", body=None, token=None, form=None):
-    """Chama a API e devolve (código, resposta)."""
+    """Chama a API e devolve (código, resposta).
+
+    Args:
+        path (str): Caminho da API.
+        method (str): Método HTTP.
+        body (Optional[dict]): Corpo em JSON.
+        token (Optional[str]): Token do usuário.
+        form (Optional[dict]): Campos de formulário.
+
+    Returns:
+        tuple: Código e resposta.
+    """
     h = {}
     if token:
         h["Authorization"] = "Bearer " + token

@@ -57,16 +57,28 @@ class Settings:
 
     @property
     def rounds(self):
-        """Comparativo em rounds?"""
+        """Comparativo em rounds?
+
+        Returns:
+            bool: True se é.
+        """
         return self.video_kind == "webdoc_rounds"
 
     @property
     def webdoc(self):
-        """Webdoc com B-roll (rounds é um deles)?"""
+        """Webdoc com B-roll (rounds é um deles)?
+
+        Returns:
+            bool: True se é.
+        """
         return self.video_kind in WEBDOC_KINDS
 
     def load(self, module):
-        """Lê as opções de um módulo plan_data, no próprio objeto."""
+        """Lê as opções de um módulo plan_data, no próprio objeto.
+
+        Args:
+            module (module): Módulo plan_data.
+        """
         values = {name: getattr(module, name.upper()) for name in self.__dataclass_fields__ if hasattr(module, name.upper())}
         self.__init__(**values)
 
@@ -88,7 +100,12 @@ class PlanState:
     promo: tuple = (None, None)  # (a fala para, a fala retoma)
 
     def warn(self, scene, message):
-        """Anota um problema de uma cena."""
+        """Anota um problema de uma cena.
+
+        Args:
+            scene (str): Identificador da cena.
+            message (str): Texto mostrado ao usuário.
+        """
         self.warnings.append(f"[{scene}] {message}")
 
 
@@ -97,5 +114,9 @@ state = PlanState()
 
 
 def strict():
-    """Problemas reprovam o plano? (STRICT=0 desliga)"""
+    """Problemas reprovam o plano? (STRICT=0 desliga)
+
+    Returns:
+        bool: True se reprovam.
+    """
     return os.environ.get("STRICT", "1") == "1"

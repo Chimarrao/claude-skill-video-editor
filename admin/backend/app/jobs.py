@@ -15,6 +15,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from . import audit, auth, config
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
+# Python que roda os outros scripts
 PY = sys.executable
 S = config.SKILL_ROOT
 JOBS: dict = {}
@@ -23,12 +24,20 @@ _lock = threading.Lock()
 
 
 def _tests() -> list:
-    """Nomes dos testes disponíveis."""
+    """Nomes dos testes disponíveis.
+
+    Returns:
+        list: Nomes dos arquivos.
+    """
     return sorted(p.name for p in (S / "scripts" / "tests").glob("test_*.py"))
 
 
 def presets() -> dict:
-    """Catálogo de tarefas: nome → título, descrição, parâmetros e o que é perigoso (exige confirmação no painel)."""
+    """Catálogo de tarefas: nome → título, descrição, parâmetros e o que é perigoso (exige confirmação no painel).
+
+    Returns:
+        dict: Dados de cada tarefa, por nome.
+    """
     return {
         "harvest": dict(title="Colher imagens (Wikipédia/Commons)", desc="Baixa imagens dos assuntos de subjects.py que ainda não foram colhidos (ou só os informados).", params=[dict(name="only", label="Assuntos (slugs separados por vírgula; vazio = todos os pendentes)", required=False)]),
         "steam_art": dict(title="Arte oficial de jogos (Steam)", desc="Baixa capa, hero e banner pela CDN da Steam. Formato: slug:appid slug:appid", params=[dict(name="items", label="slug:appid …", required=True)]),
@@ -47,7 +56,15 @@ def presets() -> dict:
 
 
 def _cmd(preset: str, p: dict):
-    """Comando e pasta de uma tarefa predefinida."""
+    """Comando e pasta de uma tarefa predefinida.
+
+    Args:
+        preset (str): Nome da tarefa.
+        p (dict): Parâmetros preenchidos.
+
+    Returns:
+        tuple: O comando e a pasta onde ele roda.
+    """
     if preset == "harvest":
         a = [PY, str(S / "scripts/images/harvest_images.py")]
         if p.get("only"):
@@ -92,7 +109,13 @@ def _cmd(preset: str, p: dict):
 
 
 def _run(job: dict, cmd: list, cwd: Path):
-    """Executa a tarefa e grava o log e o resultado."""
+    """Executa a tarefa e grava o log e o resultado.
+
+    Args:
+        job (dict): Dados da tarefa.
+        cmd (list): Comando e argumentos.
+        cwd (Path): Pasta onde o comando roda.
+    """
     log = Path(job["log"])
     env = dict(os.environ, PYTHONUNBUFFERED="1")
     with log.open("wb") as lf:
@@ -111,12 +134,25 @@ def _run(job: dict, cmd: list, cwd: Path):
 
 
 def _persist(job: dict):
-    """Grava o estado da tarefa em disco."""
+    """Grava o estado da tarefa em disco.
+
+    Args:
+        job (dict): Dados da tarefa.
+    """
     (config.JOBS_DIR / f"{job['id']}.json").write_text(json.dumps({k: v for k, v in job.items() if k != "pid"}, ensure_ascii=False), encoding="utf8")
 
 
 def start(preset: str, params: dict, user: str) -> dict:
-    """Cria a tarefa e a põe para rodar em segundo plano."""
+    """Cria a tarefa e a põe para rodar em segundo plano.
+
+    Args:
+        preset (str): Nome da tarefa.
+        params (dict): Parâmetros preenchidos.
+        user (str): Quem pediu.
+
+    Returns:
+        dict: Dados da tarefa.
+    """
     cmd, cwd = _cmd(preset, params)
     jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
     job = dict(id=jid, preset=preset, title=presets()[preset]["title"], params=params, user=user, status="running", started=time.time(), ended=None, code=None, log=str(config.JOBS_DIR / f"{jid}.log"), cmd=" ".join(map(str, cmd))[:300])
@@ -146,19 +182,35 @@ _load_old()
 
 @router.get("/presets")
 def get_presets(user=Depends(auth.current_user)):
-    """Tarefas disponíveis."""
+    """Tarefas disponíveis.
+
+    Returns:
+        dict: Dados de cada tarefa, por nome.
+    """
     return presets()
 
 
 @router.get("")
 def list_jobs(user=Depends(auth.current_user)):
-    """Últimas 100 tarefas."""
+    """Últimas 100 tarefas.
+
+    Returns:
+        list: Tarefas, da mais nova para a mais antiga.
+    """
     return sorted(JOBS.values(), key=lambda j: j["started"], reverse=True)[:100]
 
 
 @router.post("/run")
 def run(body: dict = Body(...), user=Depends(auth.editor)):
-    """Inicia uma tarefa; as que publicam exigem administrador."""
+    """Inicia uma tarefa; as que publicam exigem administrador.
+
+    Args:
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Dados da tarefa criada.
+    """
     preset = body.get("preset")
     if preset in ("publish", "git_commit", "externalize", "videos_send") and user["role"] != "admin":
         raise HTTPException(403, "Somente admin")
@@ -169,7 +221,16 @@ def run(body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.get("/{jid}")
 def get_job(jid: str, offset: int = 0, user=Depends(auth.current_user)):
-    """Estado e log da tarefa, a partir de `offset`."""
+    """Estado e log da tarefa, a partir de `offset`.
+
+    Args:
+        jid (str): Número da tarefa.
+        offset (int): Bytes do log já lidos.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Tarefa, texto novo e posição atual.
+    """
     j = JOBS.get(jid)
     if not j:
         raise HTTPException(404)
@@ -185,7 +246,15 @@ def get_job(jid: str, offset: int = 0, user=Depends(auth.current_user)):
 
 @router.post("/{jid}/cancel")
 def cancel(jid: str, user=Depends(auth.editor)):
-    """Interrompe uma tarefa."""
+    """Interrompe uma tarefa.
+
+    Args:
+        jid (str): Número da tarefa.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     j, p = JOBS.get(jid), PROCS.get(jid)
     if not j or not p:
         raise HTTPException(404, "Tarefa não está rodando")
@@ -200,7 +269,15 @@ def cancel(jid: str, user=Depends(auth.editor)):
 
 @router.delete("/{jid}")
 def delete_job(jid: str, user=Depends(auth.editor)):
-    """Apaga uma tarefa terminada."""
+    """Apaga uma tarefa terminada.
+
+    Args:
+        jid (str): Número da tarefa.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     j = JOBS.get(jid)
     if not j or j["status"] == "running":
         raise HTTPException(400, "Não existe ou está rodando")

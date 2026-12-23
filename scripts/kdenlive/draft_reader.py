@@ -70,22 +70,55 @@ class Timeline:
 
 
 def index_materials(draft):
-    """Mapa id -> (tipo, material)."""
+    """Mapa id -> (tipo, material).
+
+    Args:
+        draft (dict): JSON do rascunho.
+
+    Returns:
+        dict: Tipo e material por identificador.
+    """
     return {item["id"]: (kind, item) for kind, items in draft["materials"].items() if isinstance(items, list) for item in items if isinstance(item, dict) and "id" in item}
 
 
 def resolve_path(path, draft_dir):
-    """Troca o marcador do CapCut pela pasta real do rascunho."""
+    """Troca o marcador do CapCut pela pasta real do rascunho.
+
+    Args:
+        path (Optional[str]): Caminho gravado no rascunho.
+        draft_dir (Path): Pasta do rascunho.
+
+    Returns:
+        str: O caminho.
+    """
     return PLACEHOLDER.sub(lambda _: str(draft_dir), path or "")
 
 
 def segment_extras(segment, materials):
-    """Materiais auxiliares do segmento, por tipo (velocidade, composição, fade...)."""
+    """Materiais auxiliares do segmento, por tipo (velocidade, composição, fade...).
+
+    Args:
+        segment (dict): Segmento do rascunho.
+        materials (dict): Tipo e material por identificador.
+
+    Returns:
+        dict: Material por tipo.
+    """
     return {materials[reference][0]: materials[reference][1] for reference in segment.get("extra_material_refs", []) if reference in materials}
 
 
 def segment_clip(segment, material, extras, draft_dir):
-    """Converte um segmento simples num Clip."""
+    """Converte um segmento simples num Clip.
+
+    Args:
+        segment (dict): Segmento do rascunho.
+        material (dict): Material do rascunho.
+        extras (dict): Materiais auxiliares, por tipo.
+        draft_dir (Path): Pasta do rascunho.
+
+    Returns:
+        Clip: O clipe.
+    """
     target = segment["target_timerange"]
     source = segment.get("source_timerange") or {"start": 0}
     geometry = segment.get("clip") or {}
@@ -110,7 +143,16 @@ def segment_clip(segment, material, extras, draft_dir):
 
 
 def flatten_compound(segment, inner_draft, draft_dir):
-    """Peças de uma composição, recortadas e deslocadas para a posição do segmento. Devolve uma lista de trilhas."""
+    """Peças de uma composição, recortadas e deslocadas para a posição do segmento. Devolve uma lista de trilhas.
+
+    Args:
+        segment (dict): Segmento do rascunho.
+        inner_draft (dict): Rascunho da composição.
+        draft_dir (Path): Pasta do rascunho.
+
+    Returns:
+        list: Trilhas com as peças.
+    """
     if (segment.get("speed") or 1.0) != 1.0:
         raise DraftError("composição com velocidade alterada ainda não é exportada")
     window_start = (segment.get("source_timerange") or {"start": 0})["start"]
@@ -134,7 +176,15 @@ def flatten_compound(segment, inner_draft, draft_dir):
 
 
 def read_tracks(draft, draft_dir):
-    """Trilhas de vídeo e áudio de um rascunho, com as composições já achatadas."""
+    """Trilhas de vídeo e áudio de um rascunho, com as composições já achatadas.
+
+    Args:
+        draft (dict): JSON do rascunho.
+        draft_dir (Path): Pasta do rascunho.
+
+    Returns:
+        list: As trilhas.
+    """
     materials = index_materials(draft)
     tracks = []
     for raw in draft["tracks"]:
@@ -157,7 +207,14 @@ def read_tracks(draft, draft_dir):
 
 
 def read_captions(draft):
-    """Legendas nativas e o estilo da primeira delas (fonte, tamanho, altura na tela)."""
+    """Legendas nativas e o estilo da primeira delas (fonte, tamanho, altura na tela).
+
+    Args:
+        draft (dict): JSON do rascunho.
+
+    Returns:
+        tuple: Legendas e estilo.
+    """
     materials = index_materials(draft)
     captions, style = [], {}
     for raw in draft["tracks"]:
@@ -180,7 +237,14 @@ def read_captions(draft):
 
 
 def read_draft(draft_dir):
-    """Lê a pasta de um rascunho do CapCut e devolve a Timeline."""
+    """Lê a pasta de um rascunho do CapCut e devolve a Timeline.
+
+    Args:
+        draft_dir (Path): Pasta do rascunho.
+
+    Returns:
+        Timeline: A linha do tempo.
+    """
     draft_dir = Path(draft_dir)
     content = draft_dir / "draft_content.json"
     if not content.exists():
@@ -192,5 +256,12 @@ def read_draft(draft_dir):
 
 
 def missing_files(timeline):
-    """Arquivos de mídia citados que não existem neste computador."""
+    """Arquivos de mídia citados que não existem neste computador.
+
+    Args:
+        timeline (Timeline): Linha do tempo lida do rascunho.
+
+    Returns:
+        list: Os caminhos.
+    """
     return sorted({clip.path for track in timeline.tracks for clip in track.clips if not Path(clip.path).exists()})

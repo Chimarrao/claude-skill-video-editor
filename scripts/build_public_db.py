@@ -15,13 +15,22 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Banco privado (origem) e público (destino)
 PRIVATE_DB = os.path.join(ROOT, "database", "assets.db")
+# Banco que vai para o GitHub
 PUBLIC_DB = os.path.join(ROOT, "database", "assets.publico.db")
 # Tabelas que nunca vão para o repositório
 PRIVATE_TABLES = ("transcripts", "videos")
 
 
 def build(private_db=PRIVATE_DB, public_db=PUBLIC_DB):
-    """Copia o banco privado, remove o que é privado e grava o público. Devolve quantas imagens ficaram."""
+    """Copia o banco privado, remove o que é privado e grava o público. Devolve quantas imagens ficaram.
+
+    Args:
+        private_db (Path): Banco privado.
+        public_db (Path): Banco público a gravar.
+
+    Returns:
+        int: Quantidade de imagens.
+    """
     with tempfile.TemporaryDirectory() as folder:
         # Trabalha numa cópia temporária: o banco privado nunca é alterado
         work_db = os.path.join(folder, "public.db")
@@ -39,7 +48,11 @@ def build(private_db=PRIVATE_DB, public_db=PUBLIC_DB):
 
 
 def main():
-    """Linha de comando; sem banco privado não há o que fazer (clone novo do repositório)."""
+    """Linha de comando; sem banco privado não há o que fazer (clone novo do repositório).
+
+    Returns:
+        int: Código de saída.
+    """
     if not os.path.exists(PRIVATE_DB):
         print("build_public_db: sem database/assets.db (nada a fazer)")
         return 0

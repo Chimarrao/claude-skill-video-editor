@@ -14,7 +14,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 import groq_speech  # noqa: E402
 from speech_model import LOCAL_MODEL  # noqa: E402
 
+# Extensões de vídeo
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
+# Extensões de imagem
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 # Volume, em dB, de um vídeo sem som, e a partir do qual vale procurar fala
 SILENCE, MIN_SPEECH_VOLUME = -91.0, -42
@@ -25,12 +27,27 @@ SLOW_MOTION = 0.012
 
 
 def run(cmd, **kw):
-    """Executa um comando capturando saída como texto."""
+    """Executa um comando capturando saída como texto.
+
+    Args:
+        cmd (list): Comando e argumentos.
+        **kw (Any): Opções extras do subprocess.run.
+
+    Returns:
+        subprocess.CompletedProcess: O resultado.
+    """
     return subprocess.run(cmd, capture_output=True, text=True, **kw)
 
 
 def ffprobe(path):
-    """Duração, resolução, fps, codec e se tem áudio do arquivo (via ffprobe)."""
+    """Duração, resolução, fps, codec e se tem áudio do arquivo (via ffprobe).
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        dict: Os dados.
+    """
     r = run(
         [
             "ffprobe",
@@ -57,7 +74,15 @@ def ffprobe(path):
 
 
 def single_pass(path, threshold=0.3):
-    """UMA única decodificação (360 px, 5 fps): cortes (scene>threshold), pretos, congelados e movimento médio. ~4x mais rápido que 4 passadas."""
+    """UMA única decodificação (360 px, 5 fps): cortes (scene>threshold), pretos, congelados e movimento médio. ~4x mais rápido que 4 passadas.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        threshold (float): Diferença que conta como corte de cena.
+
+    Returns:
+        tuple: Cortes, trechos pretos, trechos congelados e movimento médio.
+    """
     r = run(
         [
             "ffmpeg",
@@ -80,7 +105,14 @@ def single_pass(path, threshold=0.3):
     motion_scores = [float(sc) for t, sc in pairs if float(sc) <= threshold]
 
     def get_intervals(key):
-        """Extrai os intervalos [início, fim] de um detector do ffmpeg (blackdetect/freezedetect)."""
+        """Extrai os intervalos [início, fim] de um detector do ffmpeg (blackdetect/freezedetect).
+
+        Args:
+            key (str): black ou freeze.
+
+        Returns:
+            list: Os intervalos.
+        """
         starts = [float(x) for x in re.findall(key + r"_start: ([\d.]+)", txt)]
         ends = [float(x) for x in re.findall(key + r"_end: ([\d.]+)", txt)]
         return [[round(x, 2), round(y, 2)] for x, y in zip(starts, ends)] + (
@@ -91,20 +123,38 @@ def single_pass(path, threshold=0.3):
 
 
 def mean_volume(path):
-    """Volume médio em dB (volumedetect); −91 se não houver áudio."""
+    """Volume médio em dB (volumedetect); −91 se não houver áudio.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        float: Volume, em dB.
+    """
     r = run(["ffmpeg", "-nostats", "-i", str(path), "-af", "volumedetect", "-vn", "-f", "null", "-"])
     m = re.search(r"mean_volume: (-?[\d.]+) dB", r.stderr)
     return float(m.group(1)) if m else SILENCE
 
 
 def _db():
-    """Caminho do `assets_db.py` da skill (cache de transcrições)."""
+    """Caminho do `assets_db.py` da skill (cache de transcrições).
+
+    Returns:
+        Path: O caminho.
+    """
     return Path(__file__).resolve().parent.parent / "assets_db.py"
 
 
 def transcribe(path):
     # cache no banco (SHA-1 do arquivo + modelo)
-    """Transcreve o áudio do clipe reaproveitando o cache do banco (SHA-1 + modelo); salva o resultado novo no banco."""
+    """Transcreve o áudio do clipe reaproveitando o cache do banco (SHA-1 + modelo); salva o resultado novo no banco.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        Optional[dict]: Idioma e segmentos; None se não houver como transcrever.
+    """
     model = LOCAL_MODEL
     cache = Path(tempfile.mktemp(suffix=".json"))
     if (
@@ -172,7 +222,21 @@ def _transcribe(path):
 
 
 def contact_sheet(path, duration, cuts, dest, name, step=2.0, per_sheet=24, max_frames=150):
-    """Gera folhas de contato do vídeo (1 quadro a cada ~2 s + 1 por corte, carimbados com o tempo) para o Claude olhar."""
+    """Gera folhas de contato do vídeo (1 quadro a cada ~2 s + 1 por corte, carimbados com o tempo) para o Claude olhar.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        duration (float): Duração, em segundos.
+        cuts (list): Instantes dos cortes de cena.
+        dest (Path): Pasta das folhas.
+        name (str): Começo do nome das folhas.
+        step (float): Intervalo entre as amostras, em segundos.
+        per_sheet (int): Quadros por folha.
+        max_frames (int): Máximo de quadros.
+
+    Returns:
+        list: Folhas gravadas.
+    """
     from PIL import Image, ImageDraw
 
     step = max(
@@ -228,7 +292,18 @@ def contact_sheet(path, duration, cuts, dest, name, step=2.0, per_sheet=24, max_
 
 
 def build_segments(duration, cuts, blacks, frozen, motion):
-    """Divide o vídeo nos cortes de cena, une trechos < 3 s e marca avisos automáticos (tela preta, congelado, sem movimento)."""
+    """Divide o vídeo nos cortes de cena, une trechos < 3 s e marca avisos automáticos (tela preta, congelado, sem movimento).
+
+    Args:
+        duration (float): Duração, em segundos.
+        cuts (list): Instantes dos cortes de cena.
+        blacks (list): Trechos pretos.
+        frozen (list): Trechos congelados.
+        motion (float): Movimento médio.
+
+    Returns:
+        list: Trechos, com os avisos de cada um.
+    """
     bounds = [0.0] + [c for c in cuts if 0 < c < duration] + [duration]
     segments = [[a, b] for a, b in zip(bounds, bounds[1:])]
     merged = []  # une trechos < 3 s ao vizinho
@@ -244,7 +319,14 @@ def build_segments(duration, cuts, blacks, frozen, motion):
     for a, b in merged:
 
         def covers(items_list):
-            """Fração do trecho [a, b] coberta pelos intervalos detectados."""
+            """Fração do trecho [a, b] coberta pelos intervalos detectados.
+
+            Args:
+                items_list (list): Intervalos detectados.
+
+            Returns:
+                float: A fração, de 0 a 1.
+            """
             return sum(max(0, min(b, y if y is not None else duration) - max(a, x)) for x, y in items_list) / max(
                 b - a, 0.01
             )
@@ -259,14 +341,31 @@ def build_segments(duration, cuts, blacks, frozen, motion):
 
 
 def suggested_speed(motion, has_speech):
-    """Velocidade sugerida no CapCut: 1x se há fala, 2x se quase não há movimento, senão 1,5x."""
+    """Velocidade sugerida no CapCut: 1x se há fala, 2x se quase não há movimento, senão 1,5x.
+
+    Args:
+        motion (float): Movimento médio.
+        has_speech (bool): O clipe tem fala.
+
+    Returns:
+        float: A velocidade.
+    """
     if has_speech:
         return 1.0
     return 2.0 if motion < SLOW_MOTION else 1.5
 
 
 def analyze_video(file, sheets_folder, with_speech):
-    """Análise completa de um vídeo, com as folhas de contato."""
+    """Análise completa de um vídeo, com as folhas de contato.
+
+    Args:
+        file (Path): O vídeo.
+        sheets_folder (Path): Pasta das folhas.
+        with_speech (bool): Transcreve a fala.
+
+    Returns:
+        dict: Ficha do vídeo.
+    """
     info = ffprobe(file)
     cuts, blacks, frozen, motion = single_pass(file)
     volume = mean_volume(file) if info["has_audio"] else SILENCE
@@ -283,7 +382,11 @@ def analyze_video(file, sheets_folder, with_speech):
 
 
 def main(arguments=None):
-    """Analisa todos os vídeos e imagens da pasta."""
+    """Analisa todos os vídeos e imagens da pasta.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", help="pasta com os vídeos")
     parser.add_argument("--output", default="broll_analysis.json")

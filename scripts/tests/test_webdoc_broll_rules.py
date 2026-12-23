@@ -19,7 +19,13 @@ errors, passed, warnings = [], [], []
 
 
 def rule(rule_id, condition, msg):
-    """Registra o resultado de uma regra (passou ou falhou) com a mensagem."""
+    """Registra o resultado de uma regra (passou ou falhou) com a mensagem.
+
+    Args:
+        rule_id (str): Código da regra.
+        condition (bool): Condição que precisa ser verdadeira.
+        msg (str): Explicação mostrada quando falha.
+    """
     (passed if condition else errors).append(f"{rule_id}: {msg}")
 
 

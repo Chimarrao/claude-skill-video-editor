@@ -21,7 +21,15 @@ kept = json.load(open(args.cuts))["kept"]
 
 
 def cut_filter(kept, audio_only=False):
-    """filter_complex com trim/atrim de cada trecho + concat (vídeo escalado para 1920x1080 a 60 fps)."""
+    """filter_complex com trim/atrim de cada trecho + concat (vídeo escalado para 1920x1080 a 60 fps).
+
+    Args:
+        kept (list): Trechos mantidos, como pares (início, fim).
+        audio_only (bool): Usa só o som.
+
+    Returns:
+        str: O filtro.
+    """
     filter_parts, ins = [], ""
     for k, (a, b) in enumerate(kept):
         if not audio_only:

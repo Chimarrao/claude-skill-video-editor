@@ -26,7 +26,15 @@ pct = 100 * st["kept_s"] / st["dur_s"]
 
 
 def offset_after(t, n=14):
-    """Texto das n palavras que FICAM logo depois do corte (a versão mantida)."""
+    """Texto das n palavras que FICAM logo depois do corte (a versão mantida).
+
+    Args:
+        t (float): Instante, em segundos.
+        n (int): Quantidade.
+
+    Returns:
+        tuple: Texto e confiança média.
+    """
     ws = [w for w in words if w[0] >= t - 0.02][:n]
     return " ".join(w[2] for w in ws), (sum(w[3] for w in ws) / len(ws) if ws else 1.0)
 

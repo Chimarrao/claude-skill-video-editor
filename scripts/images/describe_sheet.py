@@ -16,19 +16,39 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.media import grid_sheet, on_background  # noqa: E402
 
+# Raiz da skill
 ROOT = Path(__file__).resolve().parents[2]
 # Fundo das logos (claro) e das demais imagens
 LOGO_BACKGROUND, PHOTO_BACKGROUND = (200, 200, 200), (90, 90, 90)
 
 
 def pick_names(images, kind, include_reviewed, start, count):
-    """Nomes, em ordem alfabética, das imagens que faltam descrever."""
+    """Nomes, em ordem alfabética, das imagens que faltam descrever.
+
+    Args:
+        images (dict): Imagens do catálogo, por nome.
+        kind (str): Tipo.
+        include_reviewed (bool): Inclui as já descritas.
+        start (int): Posição da primeira.
+        count (int): Quantidade.
+
+    Returns:
+        list: Os nomes.
+    """
     names = sorted(name for name, entry in images.items() if (not kind or entry["kind"] == kind) and (include_reviewed or entry.get("description_by") == "auto"))
     return names[start : start + count]
 
 
 def thumbnail(entry, size):
-    """Miniatura quadrada da imagem; None se o arquivo não abrir."""
+    """Miniatura quadrada da imagem; None se o arquivo não abrir.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+        size (int): Tamanho, em pixels.
+
+    Returns:
+        Optional[Image]: A miniatura, ou None.
+    """
     background = LOGO_BACKGROUND if entry["kind"] == "logo" else PHOTO_BACKGROUND
     try:
         return on_background(Image.open(ROOT / "images" / "private" / "originals" / entry["file"]), size, background)
@@ -37,7 +57,11 @@ def thumbnail(entry, size):
 
 
 def main(arguments=None):
-    """Gera a folha, o mapa e lista a descrição atual de cada número."""
+    """Gera a folha, o mapa e lista a descrição atual de cada número.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Folha numerada para descrição visual")
     parser.add_argument("--kind", default="")
     parser.add_argument("--start", type=int, default=0)

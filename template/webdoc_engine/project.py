@@ -31,7 +31,14 @@ class ProjectError(Exception):
 
 
 def load_config(animation_dir=ANIMATION_DIR):
-    """Lê e valida o `projeto.json` da pasta."""
+    """Lê e valida o `projeto.json` da pasta.
+
+    Args:
+        animation_dir (Path): Pasta animacao/.
+
+    Returns:
+        dict: As opções.
+    """
     # Arquivo de configuração criado pelo new_project.sh
     config_path = Path(animation_dir) / "projeto.json"
     if not config_path.exists():
@@ -44,7 +51,14 @@ def load_config(animation_dir=ANIMATION_DIR):
 
 
 def skill_root(start=ANIMATION_DIR):
-    """Pasta da skill: variável SKILL_ROOT ou a primeira encontrada subindo a partir de `start`."""
+    """Pasta da skill: variável SKILL_ROOT ou a primeira encontrada subindo a partir de `start`.
+
+    Args:
+        start (Path): Pasta de partida.
+
+    Returns:
+        Path: A pasta.
+    """
     if os.environ.get("SKILL_ROOT"):
         return Path(os.environ["SKILL_ROOT"])
     for folder in (Path(start), *Path(start).parents):
@@ -57,7 +71,11 @@ def skill_root(start=ANIMATION_DIR):
 
 
 def capcut_drafts_dir():
-    """Pasta dos rascunhos do CapCut: variável CAPCUT_DRAFTS_DIR, pasta montada na VM ou a pasta padrão do macOS."""
+    """Pasta dos rascunhos do CapCut: variável CAPCUT_DRAFTS_DIR, pasta montada na VM ou a pasta padrão do macOS.
+
+    Returns:
+        Path: A pasta.
+    """
     if os.environ.get("CAPCUT_DRAFTS_DIR"):
         return Path(os.environ["CAPCUT_DRAFTS_DIR"])
     # Na máquina virtual a pasta do Mac aparece montada em ~/mnt
@@ -70,7 +88,15 @@ def capcut_drafts_dir():
 
 
 def promo_files(piece, root=None):
-    """Arquivos prontos da propaganda (vídeo mudo, áudio, efeitos e eventos). Dicionário vazio se não há propaganda."""
+    """Arquivos prontos da propaganda (vídeo mudo, áudio, efeitos e eventos). Dicionário vazio se não há propaganda.
+
+    Args:
+        piece (Optional[str]): Peça do patrocinador.
+        root (Path): Pasta da skill.
+
+    Returns:
+        dict: Arquivo por papel.
+    """
     if not piece:
         return {}
     # Pasta do patrocinador fica ao lado das pastas dos vídeos
@@ -87,19 +113,41 @@ def promo_files(piece, root=None):
 
 
 def media_duration(path):
-    """Duração em segundos de um arquivo de áudio ou vídeo (ffprobe)."""
+    """Duração em segundos de um arquivo de áudio ou vídeo (ffprobe).
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        float: Segundos.
+    """
     command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]
     return float(subprocess.check_output(command))
 
 
 def video_height(path):
-    """Altura em pixels da primeira trilha de vídeo (ffprobe)."""
+    """Altura em pixels da primeira trilha de vídeo (ffprobe).
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        int: Pixels.
+    """
     command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=height", "-of", "csv=p=0", str(path)]
     return int(subprocess.check_output(command).split()[0])
 
 
 def find_source(video_id, videos_dir=VIDEO_DIR / "Assets" / "videos"):
-    """Arquivo de B-roll cujo nome começa com o ID do YouTube. Erro claro se não existir."""
+    """Arquivo de B-roll cujo nome começa com o ID do YouTube. Erro claro se não existir.
+
+    Args:
+        video_id (str): Identificador do vídeo no YouTube.
+        videos_dir (Path): Pasta dos vídeos.
+
+    Returns:
+        Path: O arquivo.
+    """
     for path in sorted(Path(videos_dir).glob("*")):
         if path.name.startswith(video_id) and path.suffix.lower() in VIDEO_EXTENSIONS:
             return path
@@ -107,13 +155,27 @@ def find_source(video_id, videos_dir=VIDEO_DIR / "Assets" / "videos"):
 
 
 def read_json(path, default=None):
-    """Lê um JSON; devolve `default` se o arquivo não existe."""
+    """Lê um JSON; devolve `default` se o arquivo não existe.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        default (Any): Valor usado quando nada é encontrado.
+
+    Returns:
+        Any: O conteúdo.
+    """
     path = Path(path)
     return json.loads(path.read_text(encoding="utf8")) if path.exists() else default
 
 
 def write_json(path, data, indent=None):
-    """Grava um JSON em UTF-8, por arquivo temporário, para nunca deixar um arquivo pela metade."""
+    """Grava um JSON em UTF-8, por arquivo temporário, para nunca deixar um arquivo pela metade.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        data (Any): Conteúdo a gravar.
+        indent (Optional[int]): Recuo do JSON.
+    """
     path = Path(path)
     temporary = path.with_name(path.name + ".part")
     temporary.write_text(json.dumps(data, ensure_ascii=False, indent=indent), encoding="utf8")
@@ -121,7 +183,11 @@ def write_json(path, data, indent=None):
 
 
 def run_cli(main):
-    """Executa `main` e transforma ProjectError em mensagem curta com código de saída 1."""
+    """Executa `main` e transforma ProjectError em mensagem curta com código de saída 1.
+
+    Args:
+        main (Callable): Função principal do script.
+    """
     try:
         sys.exit(main())
     except ProjectError as error:

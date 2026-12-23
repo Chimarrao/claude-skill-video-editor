@@ -12,23 +12,40 @@ import sys
 import urllib.parse
 from pathlib import Path
 
+# Raiz da skill
 ROOT = Path(__file__).resolve().parents[2]
 # Catálogo do banco privado, banco de dados e lista de assuntos
 CATALOG = ROOT / "database" / "image_catalog.json"
+# Banco privado
 DATABASE = ROOT / "database" / "assets.db"
+# Código com os assuntos e os títulos
 SUBJECTS = ROOT / "scripts" / "images" / "subjects.py"
 # Quem escreveu descrições que não podem ser trocadas
 PROTECTED_AUTHORS = ("visual", "manual")
 
 
 def wiki_titles(source=None):
-    """Mapa assunto -> título legível, lido do código de subjects.py."""
+    """Mapa assunto -> título legível, lido do código de subjects.py.
+
+    Args:
+        source (str): Código de subjects.py.
+
+    Returns:
+        dict: Título por assunto.
+    """
     text = source if source is not None else SUBJECTS.read_text(encoding="utf8")
     return dict(re.findall(r'^\s*\("([a-z0-9_]+)",\s*"((?:[^"\\]|\\.)*)",', text, re.M))
 
 
 def clean_title(source_key):
-    """'commons.wikimedia.org:File:Foo_Bar baz.png' → 'Foo Bar baz'."""
+    """'commons.wikimedia.org:File:Foo_Bar baz.png' → 'Foo Bar baz'.
+
+    Args:
+        source_key (str): Origem registrada no catálogo.
+
+    Returns:
+        str: O título.
+    """
     if not source_key or "File:" not in source_key:
         return ""
     title = urllib.parse.unquote(source_key.split("File:", 1)[1])
@@ -37,7 +54,15 @@ def clean_title(source_key):
 
 
 def describe(entry, titles):
-    """Descrição em português de uma imagem do catálogo."""
+    """Descrição em português de uma imagem do catálogo.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+        titles (dict): Título por assunto.
+
+    Returns:
+        str: A descrição.
+    """
     subject, source = entry.get("subject") or "", entry.get("source_key") or ""
     subject_name = titles.get(subject) or subject.replace("_", " ")
     if source.startswith("simpleicons.org:"):
@@ -56,14 +81,27 @@ def describe(entry, titles):
 
 
 def needs_description(entry, force):
-    """A imagem precisa (ou pode) receber descrição automática?"""
+    """A imagem precisa (ou pode) receber descrição automática?
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+        force (bool): Refaz também as automáticas.
+
+    Returns:
+        bool: True se deve ser descrita.
+    """
     if not entry.get("description"):
         return True
     return entry.get("description_by") not in PROTECTED_AUTHORS and (force or entry.get("description_by") != "auto")
 
 
 def sync_db(catalog, database=None):
-    """Copia as descrições do catálogo para o banco, criando as colunas se faltarem."""
+    """Copia as descrições do catálogo para o banco, criando as colunas se faltarem.
+
+    Args:
+        catalog (dict): Catálogo completo.
+        database (Path): Banco privado.
+    """
     database = Path(database or DATABASE)
     if not database.exists():
         return
@@ -80,7 +118,11 @@ def sync_db(catalog, database=None):
 
 
 def main(force=False):
-    """Descreve o que falta, grava o catálogo e sincroniza o banco."""
+    """Descreve o que falta, grava o catálogo e sincroniza o banco.
+
+    Args:
+        force (bool): Refaz também as automáticas.
+    """
     catalog = json.loads(CATALOG.read_text(encoding="utf8"))
     titles, written = wiki_titles(), 0
     for entry in catalog["images"].values():

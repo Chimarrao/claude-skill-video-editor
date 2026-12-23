@@ -11,18 +11,33 @@ import argparse, json, os, re, sys, unicodedata
 
 import numpy as np
 
+# Pasta deste script
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 
 def norm(w):
-    """Palavra sem acento/pontuação, minúscula."""
+    """Palavra sem acento/pontuação, minúscula.
+
+    Args:
+        w (str): A palavra.
+
+    Returns:
+        str: A palavra normalizada.
+    """
     w = unicodedata.normalize("NFKD", w.lower())
     return re.sub(r"[^a-z0-9]", "", "".join(c for c in w if not unicodedata.combining(c)))
 
 
 def load_words(tr):
-    """Lista plana de palavras {w, n, s, e, p} (texto, normalizada, início, fim, probabilidade)."""
+    """Lista plana de palavras {w, n, s, e, p} (texto, normalizada, início, fim, probabilidade).
+
+    Args:
+        tr (dict): Transcrição.
+
+    Returns:
+        list: As palavras.
+    """
     out = []
     for seg in tr["segments"]:
         for w in seg["words"]:
@@ -41,7 +56,16 @@ def load_words(tr):
 
 def tighten_words(words, feats, P):
     """O alinhamento forçado ESTICA uma palavra sobre o silêncio vizinho ("ela" com 7,8 s no ep. 05): palavra longa (> word_max_s) é encurtada para o trecho
-    onde há fala de verdade (energia > piso + 25 dB). Sem isso a pausa some dos dados e o corte do silêncio nunca é feito."""
+    onde há fala de verdade (energia > piso + 25 dB). Sem isso a pausa some dos dados e o corte do silêncio nunca é feito.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        P (dict): Parâmetros da detecção.
+
+    Returns:
+        list: As palavras, com os tempos corrigidos.
+    """
     e = feats["energy_db"]
     thr = float(np.percentile(e, 5)) + 25.0
     for w in words:
@@ -65,7 +89,15 @@ def tighten_words(words, feats, P):
 
 
 def split_utterances(words, gap):
-    """Agrupa palavras em enunciados: nova quebra quando a pausa antes da palavra >= gap. Devolve lista de (i0, i1) com i1 exclusivo."""
+    """Agrupa palavras em enunciados: nova quebra quando a pausa antes da palavra >= gap. Devolve lista de (i0, i1) com i1 exclusivo.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        gap (float): Pausa, em segundos.
+
+    Returns:
+        list: Os enunciados.
+    """
     utts, i0 = [], 0
     for i in range(1, len(words)):
         if words[i]["s"] - words[i - 1]["e"] >= gap:
@@ -76,7 +108,16 @@ def split_utterances(words, gap):
 
 
 def words_text(words, i0, i1):
-    """Texto das palavras [i0, i1)."""
+    """Texto das palavras [i0, i1).
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        i0 (int): Índice da primeira palavra.
+        i1 (int): Índice depois da última palavra.
+
+    Returns:
+        str: O texto.
+    """
     return " ".join(w["w"] for w in words[i0:i1])
 
 
@@ -84,7 +125,15 @@ class Removal:
     """Remoção em índices de palavra [i0, i1) com motivo; `confira` marca corte duvidoso para o relatório."""
 
     def __init__(self, i0, i1, reason_text, needs_review=False, note_text=""):
-        """`i0` e `i1` são índices de palavra; `i1` fica de fora."""
+        """`i0` e `i1` são índices de palavra; `i1` fica de fora.
+
+        Args:
+            i0 (int): Índice da primeira palavra.
+            i1 (int): Índice depois da última palavra.
+            reason_text (str): Motivo.
+            needs_review (bool): Pede conferência.
+            note_text (str): Observação.
+        """
         self.i0, self.i1, self.reason_text, self.needs_review, self.note_text = i0, i1, reason_text, needs_review, note_text
 
 

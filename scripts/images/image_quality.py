@@ -40,6 +40,7 @@ NEUTRAL = (128, 128, 128, 255)
 KIND_BY_FOLDER = {"logos": "logo", "icons": "logo", "photos": "foto", "screens": "tela"}
 # Até este ano a IA pode aprovar uma exceção sozinha
 HISTORICAL_YEAR = 2000
+# Quem pode aprovar uma exceção
 APPROVERS = ("ia", "usuario")
 
 

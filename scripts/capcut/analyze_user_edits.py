@@ -13,10 +13,13 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# Microssegundos em um segundo
 MICROSECONDS = 1e6
+# Extensões de foto
 PHOTO_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".svg")
 # Diferença, em segundos, para reconhecer o mesmo trecho e a mesma duração de um clipe planejado
 SAME_SOURCE, SAME_DURATION = 0.6, 0.3
+# Diferença de velocidade que não conta como mudança
 SAME_SPEED = 0.05
 # Escala da animação que conta como zoom manual
 MIN_ZOOM_CHANGE = 0.02
@@ -41,23 +44,48 @@ class Segment:
 
     @property
     def duration(self):
-        """Duração na tela."""
+        """Duração na tela.
+
+        Returns:
+            float: Segundos.
+        """
         return self.end - self.start
 
 
 def file_name(material):
-    """Nome do arquivo de um material, ou o nome que o CapCut deu."""
+    """Nome do arquivo de um material, ou o nome que o CapCut deu.
+
+    Args:
+        material (dict): Material do rascunho.
+
+    Returns:
+        str: O nome.
+    """
     return os.path.basename((material.get("path") or "").replace("\\", "/")) or material.get("material_name") or material.get("name") or "?"
 
 
 def seconds(time_range):
-    """(início, fim) em segundos de um intervalo do CapCut."""
+    """(início, fim) em segundos de um intervalo do CapCut.
+
+    Args:
+        time_range (Optional[dict]): Intervalo do CapCut.
+
+    Returns:
+        tuple: Início e fim.
+    """
     start = (time_range or {}).get("start", 0)
     return start / MICROSECONDS, (start + (time_range or {}).get("duration", 0)) / MICROSECONDS
 
 
 def read_tracks(draft):
-    """Faixas do rascunho: [(nome, tipo, [Segment])]."""
+    """Faixas do rascunho: [(nome, tipo, [Segment])].
+
+    Args:
+        draft (dict): JSON do rascunho.
+
+    Returns:
+        list: As trilhas.
+    """
     materials = {material["id"]: material for kind in ("videos", "audios") for material in draft["materials"].get(kind, [])}
     tracks = []
     for track in draft["tracks"]:
@@ -79,20 +107,35 @@ class NarrationClock:
     """Converte o tempo do rascunho editado para o tempo original, seguindo os trechos da narração."""
 
     def __init__(self, tracks):
-        """Guarda (início, fim, início na fonte) de cada trecho da narração."""
+        """Guarda (início, fim, início na fonte) de cada trecho da narração.
+
+        Args:
+            tracks (list): Trilhas do rascunho.
+        """
         self.pieces = sorted(
             (segment.start, segment.end, segment.source[0]) for _, kind, segments in tracks if kind == "audio" for segment in segments if "voice_narration" in segment.file
         )
 
     def original(self, moment):
-        """Tempo original, ou None quando o instante cai numa inserção do usuário."""
+        """Tempo original, ou None quando o instante cai numa inserção do usuário.
+
+        Args:
+            moment (float): Instante, em segundos.
+
+        Returns:
+            Optional[float]: O tempo na narração, ou None.
+        """
         for start, end, source in self.pieces:
             if start - 1e-3 <= moment <= end + 1e-3:
                 return round(source + moment - start, 3)
         return None
 
     def insertions(self):
-        """Pontos em que o usuário abriu espaço ou pulou narração."""
+        """Pontos em que o usuário abriu espaço ou pulou narração.
+
+        Returns:
+            list: Os pontos, com a duração de cada um.
+        """
         found = []
         for (start, end, source), (next_start, _, next_source) in zip(self.pieces, self.pieces[1:]):
             if next_start - end > MIN_INSERTION or abs((next_start - next_source) - (start - source)) > MIN_INSERTION:
@@ -116,17 +159,41 @@ class Comparison:
 
 
 def rounded(values, digits=2):
-    """Lista arredondada."""
+    """Lista arredondada.
+
+    Args:
+        values (list): Valores.
+        digits (int): Casas decimais.
+
+    Returns:
+        list: Os valores arredondados.
+    """
     return [round(value, digits) for value in values]
 
 
 def planned_duration(clip):
-    """Duração do clipe no plano."""
+    """Duração do clipe no plano.
+
+    Args:
+        clip (dict): Clipe do plano.
+
+    Returns:
+        float: Segundos.
+    """
     return (clip["out"] - clip["in"]) / clip["speed"]
 
 
 def compare_clip(segment, original, planned):
-    """Diferença entre um clipe do rascunho e os planejados da mesma fonte."""
+    """Diferença entre um clipe do rascunho e os planejados da mesma fonte.
+
+    Args:
+        segment (Segment): Clipe do rascunho.
+        original (Optional[float]): Tempo na narração.
+        planned (list): O que o plano previa.
+
+    Returns:
+        dict: O que mudou.
+    """
     match = next((clip for clip in planned if abs(clip["in"] - segment.source[0]) < SAME_SOURCE), None)
     row = {"file": segment.file, "time_original": [original, round(original + segment.duration, 2)], "source": rounded(segment.source), "speed": round(segment.speed, 2), "planned": None, "change": "TROCA DE TRECHO/NOVO"}
     if match:
@@ -138,7 +205,12 @@ def compare_clip(segment, original, planned):
 
 
 def add_overlay(report, segment):
-    """Anota um pedaço da animação que ficou, e o zoom que ele recebeu."""
+    """Anota um pedaço da animação que ficou, e o zoom que ele recebeu.
+
+    Args:
+        report (Report): Relatório que recebe erros e avisos.
+        segment (Segment): Pedaço da animação.
+    """
     window = rounded((segment.source[0], segment.source[0] + segment.duration))
     report.overlay_kept.append(window)
     if abs(segment.scale - 1) > MIN_ZOOM_CHANGE:
@@ -146,7 +218,14 @@ def add_overlay(report, segment):
 
 
 def add_video(report, segment, clock, planned):
-    """Classifica um pedaço de vídeo ou foto."""
+    """Classifica um pedaço de vídeo ou foto.
+
+    Args:
+        report (Report): Relatório que recebe erros e avisos.
+        segment (Segment): Pedaço de vídeo ou foto.
+        clock (NarrationClock): Conversor de tempos.
+        planned (list): O que o plano previa.
+    """
     if segment.track == "overlay" or "project.mov" in segment.file:
         add_overlay(report, segment)
         return
@@ -165,7 +244,15 @@ def add_video(report, segment, clock, planned):
 
 
 def removed_windows(kept, planned):
-    """Trechos da animação que sumiram. Com `planned`, só conta o que existia no plano."""
+    """Trechos da animação que sumiram. Com `planned`, só conta o que existia no plano.
+
+    Args:
+        kept (list): Trechos que ficaram.
+        planned (list): O que o plano previa.
+
+    Returns:
+        tuple: Trechos que sumiram, e os que existiam no plano.
+    """
     removed, cursor = [], 0.0
     for start, end in kept:
         if start - cursor > MIN_REMOVAL:
@@ -178,7 +265,15 @@ def removed_windows(kept, planned):
 
 
 def compare(draft, spec):
-    """Compara o rascunho com o spec. Devolve o relatório como dicionário."""
+    """Compara o rascunho com o spec. Devolve o relatório como dicionário.
+
+    Args:
+        draft (dict): JSON do rascunho.
+        spec (dict): Receita da montagem.
+
+    Returns:
+        dict: O relatório.
+    """
     tracks, planned = read_tracks(draft), {}
     clock = NarrationClock(tracks)
     for clip in spec.get("clips", []):
@@ -198,18 +293,42 @@ def compare(draft, spec):
 
 # ---------- relatório ----------
 def section(title, lines):
-    """Um bloco do relatório."""
+    """Um bloco do relatório.
+
+    Args:
+        title (str): Título.
+        lines (list): Linhas de texto.
+
+    Returns:
+        list: Linhas do bloco.
+    """
     return ["", f"## {title}", "", *lines]
 
 
 def describe_clip(clip):
-    """Linha de um clipe alterado."""
+    """Linha de um clipe alterado.
+
+    Args:
+        clip (dict): Clipe do plano.
+
+    Returns:
+        str: A linha.
+    """
     plan = f" (plano {clip['planned']['t']} {clip['planned']['speed']}x)" if clip["planned"] else ""
     return f"- {clip['change']}: {clip['file'][:50]} {clip['time_original']} fonte {clip['source']} {clip['speed']}x{plan}"
 
 
 def to_markdown(draft, spec, report):
-    """Relatório para ler."""
+    """Relatório para ler.
+
+    Args:
+        draft (dict): JSON do rascunho.
+        spec (dict): Receita da montagem.
+        report (dict): Resultado de compare.
+
+    Returns:
+        str: O texto.
+    """
     windows = spec.get("windows") or {}
     length = f"- duração no CapCut: {draft['duration'] / MICROSECONDS:.1f}s"
     if windows:
@@ -230,7 +349,11 @@ def to_markdown(draft, spec, report):
 
 
 def main(arguments=None):
-    """Lê o rascunho, compara e mostra o relatório."""
+    """Lê o rascunho, compara e mostra o relatório.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("draft", help="pasta do rascunho ou o draft_info.json")
     parser.add_argument("--spec", default="capcut_spec.json", help="spec que gerou o rascunho")

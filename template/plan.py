@@ -42,17 +42,29 @@ class Totals:
 
     @property
     def coverage(self):
-        """% do vídeo com alguma cena."""
+        """% do vídeo com alguma cena.
+
+        Returns:
+            float: Porcentagem.
+        """
         return 100 * (self.images + self.impact) / DURATION
 
     @property
     def text_share(self):
-        """% do vídeo com título."""
+        """% do vídeo com título.
+
+        Returns:
+            float: Porcentagem.
+        """
         return 100 * self.text / DURATION
 
 
 def check_scenes(plan_scenes):
-    """Recusa cenas que o tipo de vídeo não aceita."""
+    """Recusa cenas que o tipo de vídeo não aceita.
+
+    Args:
+        plan_scenes (list): Cenas declaradas no plan_data.py.
+    """
     for scene in plan_scenes:
         is_item = scene["kind"] == "item"
         if is_item and settings.titlecard_logo_required and not scene.get("logo"):
@@ -64,7 +76,14 @@ def check_scenes(plan_scenes):
 
 
 def scene_starts(plan_scenes):
-    """Entrada de cada cena. A primeira começa em zero e a ordem é a da fala."""
+    """Entrada de cada cena. A primeira começa em zero e a ordem é a da fala.
+
+    Args:
+        plan_scenes (list): Cenas declaradas no plan_data.py.
+
+    Returns:
+        dict: Segundo de cada cena.
+    """
     starts, previous = [], 0.0
     for scene in plan_scenes:
         entry = scene["entry"]
@@ -77,7 +96,14 @@ def scene_starts(plan_scenes):
 
 
 def find_promo(starts):
-    """Onde a fala para e retoma em volta da propaganda: sempre na entrada de uma cena, para não cortar uma animação ao meio."""
+    """Onde a fala para e retoma em volta da propaganda: sempre na entrada de uma cena, para não cortar uma animação ao meio.
+
+    Args:
+        starts (dict): Entrada de cada cena, em segundos.
+
+    Returns:
+        tuple: Onde a fala para e retoma, ou (None, None).
+    """
     if settings.promo_after is None:
         return None, None
     anchor = settings.promo_after
@@ -90,7 +116,15 @@ def find_promo(starts):
 
 
 def build_scenes(plan_scenes, starts):
-    """Monta todas as cenas e só então reprova, com todos os problemas de uma vez."""
+    """Monta todas as cenas e só então reprova, com todos os problemas de uma vez.
+
+    Args:
+        plan_scenes (list): Cenas declaradas no plan_data.py.
+        starts (dict): Entrada de cada cena, em segundos.
+
+    Returns:
+        tuple: Cenas montadas e eventos.
+    """
     built, events, errors = [], [], []
     for scene, start, end in zip(plan_scenes, starts, [*starts[1:], DURATION]):
         if scene["kind"] == "empty":
@@ -118,7 +152,11 @@ def build_scenes(plan_scenes, starts):
 
 
 def check_events(events):
-    """Confere a ordem e os nomes dos eventos, e avisa sobre trechos longos sem nenhuma entrada."""
+    """Confere a ordem e os nomes dos eventos, e avisa sobre trechos longos sem nenhuma entrada.
+
+    Args:
+        events (list): Eventos do plano, como pares (nome, segundo).
+    """
     names = [name for name, _ in events]
     if len(names) != len(set(names)):
         raise SystemExit("eventos com o mesmo nome: há cenas com o id repetido")
@@ -135,7 +173,15 @@ def check_events(events):
 
 
 def measure(plan_scenes, starts):
-    """Soma o tempo de cada conteúdo e confere a cobertura e a quantidade de títulos."""
+    """Soma o tempo de cada conteúdo e confere a cobertura e a quantidade de títulos.
+
+    Args:
+        plan_scenes (list): Cenas declaradas no plan_data.py.
+        starts (dict): Entrada de cada cena, em segundos.
+
+    Returns:
+        Totals: Os totais.
+    """
     totals, title_starts = Totals(), [start for start, _ in state.titles]
     for scene, start, end in zip(plan_scenes, starts, [*starts[1:], DURATION]):
         bucket = {"empty": "empty", "impact": "impact"}.get(scene["kind"], "images")
@@ -153,7 +199,11 @@ def measure(plan_scenes, starts):
 
 
 def print_notes(plan_scenes):
-    """Avisos que não reprovam o plano."""
+    """Avisos que não reprovam o plano.
+
+    Args:
+        plan_scenes (list): Cenas declaradas no plan_data.py.
+    """
     for tip in state.tips:
         print("DICA:", tip)
     for warning in state.footage_warnings:

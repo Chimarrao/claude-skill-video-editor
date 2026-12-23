@@ -18,7 +18,17 @@ ENDING_SECONDS = 6.9
 
 
 def spec_clips(plan_clips, cut, sources, durations):
-    """Clipes de B-roll já ajustados ao corte. Devolve (clipes, erros)."""
+    """Clipes de B-roll já ajustados ao corte. Devolve (clipes, erros).
+
+    Args:
+        plan_clips (list): Clipes do plano.
+        cut (PromoCut): Corte da propaganda.
+        sources (dict): Arquivo de cada fonte.
+        durations (dict): Duração de cada arquivo, em segundos.
+
+    Returns:
+        tuple: Clipes e erros.
+    """
     clips, errors = [], []
     for index, original in enumerate(plan_clips, start=1):
         clip = timeline.cut_clip(original, cut)
@@ -36,7 +46,16 @@ def spec_clips(plan_clips, cut, sources, durations):
 
 
 def overlay_parts(windows, cut, windows_dir):
-    """Arquivos das janelas da animação com início e duração. Devolve (partes, erros)."""
+    """Arquivos das janelas da animação com início e duração. Devolve (partes, erros).
+
+    Args:
+        windows (list): Janelas da animação.
+        cut (PromoCut): Corte da propaganda.
+        windows_dir (Path): Pasta dos vídeos das janelas.
+
+    Returns:
+        tuple: Partes e erros.
+    """
     parts, errors = [], []
     for index, window in enumerate(windows):
         path = windows_dir / f"w{index:03d}.mov"
@@ -49,7 +68,18 @@ def overlay_parts(windows, cut, windows_dir):
 
 
 def build_spec(plan, cut, settings, clips, parts):
-    """Monta o dicionário da receita."""
+    """Monta o dicionário da receita.
+
+    Args:
+        plan (dict): Conteúdo do plan.json.
+        cut (PromoCut): Corte da propaganda.
+        settings (dict): Conteúdo do projeto.json.
+        clips (list): Clipes do plano.
+        parts (list): Partes do overlay.
+
+    Returns:
+        dict: A receita.
+    """
     folder = project.ANIMATION_DIR
     brand = {"final_before_end": ENDING_SECONDS}
     if cut.exists:
@@ -68,7 +98,11 @@ def build_spec(plan, cut, settings, clips, parts):
 
 
 def main():
-    """Roda os gates e grava capcut_spec.json."""
+    """Roda os gates e grava capcut_spec.json.
+
+    Returns:
+        int: Código de saída.
+    """
     if gate_broll_quality.main() != 0:
         return 1
     problems = gate_burned_text.blocking_problems()

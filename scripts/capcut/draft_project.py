@@ -11,23 +11,39 @@ from pathlib import Path
 
 from draft_format import compact_json, new_id, now_us
 
+# Rascunho vazio usado como modelo
 TEMPLATE = Path(__file__).resolve().parent / "template_draft"
+# Pasta dos rascunhos do CapCut
 DRAFTS = Path(os.environ.get("CAPCUT_DRAFTS_DIR") or Path.home() / "Movies/CapCut/User Data/Projects/com.lveditor.draft")
 # Caminho real no Mac, quando o script roda numa máquina virtual com a pasta montada
 MAC_DRAFTS = os.environ.get("CAPCUT_DRAFT_ROOT_STR") or str(DRAFTS)
 # O CapCut guarda cópias da linha do tempo; todas precisam ser iguais
 TIMELINE_COPIES = ("draft_info.json", "draft_info.json.bak", "template-2.tmp")
+# Nome da linha do tempo mostrado no CapCut
 TIMELINE_NAME = "Linha do tempo 01"
+# Filtro do ffmpeg que reduz e recorta a capa
 COVER_FILTER = "scale=640:360:force_original_aspect_ratio=increase,crop=640:360"
 
 
 def timestamp():
-    """Data e hora para nome de arquivo."""
+    """Data e hora para nome de arquivo.
+
+    Returns:
+        str: A data e a hora.
+    """
     return time.strftime("%Y%m%d_%H%M%S")
 
 
 def prepare_folder(name, backup=True):
-    """Cria a pasta do projeto a partir do modelo. Um projeto anterior vira cópia de segurança, a não ser com CAPCUT_RESUME=1."""
+    """Cria a pasta do projeto a partir do modelo. Um projeto anterior vira cópia de segurança, a não ser com CAPCUT_RESUME=1.
+
+    Args:
+        name (str): Nome do projeto.
+        backup (bool): Guarda uma cópia antes.
+
+    Returns:
+        Path: A pasta.
+    """
     project = DRAFTS / name
     if project.exists() and os.environ.get("CAPCUT_RESUME") != "1":
         if backup:
@@ -43,7 +59,12 @@ def prepare_folder(name, backup=True):
 
 
 def write_cover(spec, output):
-    """Capa do projeto: a imagem pedida, um quadro do primeiro clipe, do overlay, ou preto."""
+    """Capa do projeto: a imagem pedida, um quadro do primeiro clipe, do overlay, ou preto.
+
+    Args:
+        spec (dict): Receita da montagem.
+        output (Path): Onde gravar.
+    """
     clips = spec.get("clips")
     with tempfile.TemporaryDirectory() as folder:
         picture = spec.get("cover_frame")
@@ -58,7 +79,13 @@ def write_cover(spec, output):
 
 
 def write_timelines(project, old_id, draft):
-    """Grava a linha do tempo em Timelines/<id>, que é de onde o CapCut lê, e o índice dela."""
+    """Grava a linha do tempo em Timelines/<id>, que é de onde o CapCut lê, e o índice dela.
+
+    Args:
+        project (Path): Pasta do rascunho.
+        old_id (str): Identificador do modelo.
+        draft (dict): JSON do rascunho.
+    """
     root = project / "Timelines"
     target = root / draft["id"]
     folders = [folder for folder in root.iterdir() if folder.is_dir()]
@@ -83,7 +110,12 @@ def write_timelines(project, old_id, draft):
 
 
 def register(project, draft):
-    """Inclui o projeto na lista que o CapCut mostra, no lugar de outro de mesmo nome. A lista anterior fica guardada."""
+    """Inclui o projeto na lista que o CapCut mostra, no lugar de outro de mesmo nome. A lista anterior fica guardada.
+
+    Args:
+        project (Path): Pasta do rascunho.
+        draft (dict): JSON do rascunho.
+    """
     root_file = DRAFTS / "root_meta_info.json"
     if not root_file.exists() and os.environ.get("CAPCUT_TEST") == "1":
         root_file.write_text(json.dumps({"all_draft_store": [], "draft_ids": []}))
@@ -109,6 +141,19 @@ def save(project, model, name, duration, materials, tracks, meta, **fields):
     """Grava o rascunho completo e o registra no CapCut. A capa (draft_cover.jpg) já tem de existir. Devolve o JSON gravado.
 
     `fields` são campos do rascunho que mudam em relação ao modelo (ex.: fps).
+
+    Args:
+        project (Path): Pasta do rascunho.
+        model (dict): JSON do rascunho-modelo.
+        name (str): Nome.
+        duration (int): Duração, em microssegundos.
+        materials (dict): Materiais do rascunho, por tipo.
+        tracks (list): Trilhas do rascunho.
+        meta (dict): Lista de mídia do projeto.
+        **fields (Any): Campos do rascunho que mudam.
+
+    Returns:
+        dict: O JSON gravado.
     """
     moment = now_us()
     draft = {**deepcopy(model), "id": new_id(), "name": name, "duration": duration, "create_time": moment, "update_time": moment, "materials": materials, "tracks": tracks, **fields}

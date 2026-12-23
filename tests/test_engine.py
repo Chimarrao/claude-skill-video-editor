@@ -281,7 +281,19 @@ def test_quoted_names_and_copy(tmp_path):
 
 # ---------- texto queimado ----------
 def word(text, x, y, width, height, confidence=90):
-    """Palavra como o OCR devolve."""
+    """Palavra como o OCR devolve.
+
+    Args:
+        text (str): Texto.
+        x (float): Posição horizontal.
+        y (float): Posição vertical.
+        width (float): Largura.
+        height (float): Altura.
+        confidence (float): Confiança, de 0 a 100.
+
+    Returns:
+        tuple: A palavra.
+    """
     return (text, x, y, width, height, confidence)
 
 
@@ -340,14 +352,37 @@ def test_sheet_times_and_layout():
 
 # ---------- rascunho ----------
 def small_draft():
-    """Rascunho mínimo com as trilhas que o pós-processamento espera."""
+    """Rascunho mínimo com as trilhas que o pós-processamento espera.
+
+    Returns:
+        dict: O rascunho.
+    """
     def segment(identifier, material, start, duration):
-        """Segmento simples."""
+        """Segmento simples.
+
+        Args:
+            identifier (str): Identificador.
+            material (str): Identificador do material.
+            start (float): Início, em segundos.
+            duration (float): Duração, em segundos.
+
+        Returns:
+            dict: O segmento.
+        """
         span = {"start": start * MICRO, "duration": duration * MICRO}
         return {"id": identifier, "material_id": material, "extra_material_refs": ["speed"], "target_timerange": span, "source_timerange": {"start": 0, "duration": duration * MICRO}}
 
     def track(name, kind, *segments):
-        """Trilha com nome."""
+        """Trilha com nome.
+
+        Args:
+            name (str): Nome.
+            kind (str): Tipo.
+            *segments (Any): Segmentos.
+
+        Returns:
+            dict: A trilha.
+        """
         return {"id": name, "name": name, "type": kind, "segments": list(segments)}
 
     return {

@@ -7,17 +7,29 @@ from pathlib import Path
 from planner.speech import DURATION, clock, spoken_text
 from planner.state import MENU_DURATION, settings, state
 
+# Pasta das cenas do projeto
 SCENES = Path("src/scenes")
+# Tempos dos eventos, lidos pelo motor de animação
 EVENTS_FILE = SCENES / "scene1.meta"
 
 
 def write_json(path, data, indent=1):
-    """Grava em JSON, com os acentos legíveis."""
+    """Grava em JSON, com os acentos legíveis.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        data (Any): Conteúdo a gravar.
+        indent (Optional[int]): Recuo do JSON.
+    """
     Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=indent), encoding="utf8")
 
 
 def write_footage(clips):
-    """Clipes do vídeo, e a prévia deles no editor (cópias pequenas em src/videos; o render final a ignora)."""
+    """Clipes do vídeo, e a prévia deles no editor (cópias pequenas em src/videos; o render final a ignora).
+
+    Args:
+        clips (list): Clipes do plano.
+    """
     write_json(SCENES / "broll.json", clips)
     preview = [
         {"video": f"clip_{number:02d}", "t0": clip["t_start"], "dur": round(clip["t_end"] - clip["t_start"], 3), "speed": clip["speed"], "srcdur": round(clip["out"] - clip["in"], 3)}
@@ -34,7 +46,12 @@ def write_menu():
 
 
 def write_scenes(scenes, events):
-    """Cenas e eventos do motor de animação. A semente do projeto é preservada."""
+    """Cenas e eventos do motor de animação. A semente do projeto é preservada.
+
+    Args:
+        scenes (list): Cenas do plano.
+        events (list): Eventos do plano, como pares (nome, segundo).
+    """
     write_json(SCENES / "scenes.json", [{**scene, "light": False} for scene in scenes])
     # só tem efeito em vídeos com código na tela
     subprocess.run(["node", "scripts/tokenize.mjs"], check=False)
@@ -46,7 +63,12 @@ def write_scenes(scenes, events):
 
 
 def write_plan(windows, events):
-    """plan.json, lido pelos gates e pela montagem do CapCut."""
+    """plan.json, lido pelos gates e pela montagem do CapCut.
+
+    Args:
+        windows (dict): Janela de cada cena.
+        events (list): Eventos do plano, como pares (nome, segundo).
+    """
     write_json("plan.json", {
         "duration": DURATION,
         "events": events,
@@ -63,7 +85,14 @@ def write_plan(windows, events):
 
 
 def describe(scene):
-    """O que aparece na cena, em uma linha."""
+    """O que aparece na cena, em uma linha.
+
+    Args:
+        scene (dict): Cena do plano.
+
+    Returns:
+        str: O texto.
+    """
     kind = scene["kind"]
     if kind == "empty":
         return "(tela transparente)"
@@ -81,7 +110,13 @@ def describe(scene):
 
 
 def write_markdown(scenes, starts, totals):
-    """PLAN.md: a tabela das cenas com o trecho da fala, para revisar."""
+    """PLAN.md: a tabela das cenas com o trecho da fala, para revisar.
+
+    Args:
+        scenes (list): Cenas do plano.
+        starts (dict): Entrada de cada cena, em segundos.
+        totals (Totals): Totais do plano.
+    """
     lines = [
         "# Plano de animações\n",
         f"Duração do áudio: {DURATION:.2f}s — cobertura {totals.coverage:.1f}% ({len(scenes)} blocos; vazio {totals.empty:.1f}s)\n",

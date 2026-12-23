@@ -53,7 +53,15 @@ def list_videos(q: str = "", subject: str = "", place: str = "", user=Depends(au
 
 @router.get("/{name}/thumb")
 def thumb(name: str, user=Depends(auth.current_user)):
-    """Miniatura de um vídeo."""
+    """Miniatura de um vídeo.
+
+    Args:
+        name (str): Nome.
+        user (dict): Usuário conectado.
+
+    Returns:
+        FileResponse: A imagem.
+    """
     find_or_404(name)
     path = stock_videos.thumb_path(name)
     if not path.exists():
@@ -63,7 +71,15 @@ def thumb(name: str, user=Depends(auth.current_user)):
 
 @router.get("/{name}/file")
 def file(name: str, user=Depends(auth.current_user)):
-    """O vídeo, para assistir no navegador."""
+    """O vídeo, para assistir no navegador.
+
+    Args:
+        name (str): Nome.
+        user (dict): Usuário conectado.
+
+    Returns:
+        FileResponse: O vídeo.
+    """
     path = stock_videos.video_path(find_or_404(name))
     if not path.exists() or not config.inside(path, config.SKILL_ROOT / stock_videos.FOLDER):
         raise HTTPException(404, "O arquivo não está neste computador")
@@ -76,6 +92,21 @@ def add(
     artist: str = Form(""), license: str = Form(""), exception: str = Form(""), user=Depends(auth.editor),
 ):
     """Inclui um vídeo enviado pelo navegador.
+
+    Args:
+        file (UploadFile): Vídeo recebido.
+        subject (str): Assunto.
+        description (str): Descrição.
+        tags (str): Palavras-chave.
+        source (str): Banco de origem.
+        source_url (str): Página de origem.
+        artist (str): Autor.
+        license (str): Licença.
+        exception (str): Justificativa para aceitar abaixo do mínimo.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Dados do vídeo incluído.
 
     Raises:
         HTTPException: 400 se a biblioteca recusar o vídeo.
@@ -102,6 +133,14 @@ def add(
 def edit(name: str, body: dict = Body(...), user=Depends(auth.editor)):
     """Altera os dados de um vídeo.
 
+    Args:
+        name (str): Nome.
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Dados depois da mudança.
+
     Raises:
         HTTPException: 400 se um dado for inválido; 404 se o vídeo não existir.
     """
@@ -116,7 +155,15 @@ def edit(name: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.delete("/{name}")
 def remove(name: str, user=Depends(auth.editor)):
-    """Apaga um vídeo daqui. A cópia do Telegram Drive, se houver, não é tocada."""
+    """Apaga um vídeo daqui. A cópia do Telegram Drive, se houver, não é tocada.
+
+    Args:
+        name (str): Nome.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     find_or_404(name)
     stock_videos.remove_video(name)
     audit.log(user["username"], "video.excluir", name)

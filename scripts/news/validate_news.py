@@ -36,7 +36,12 @@ res, failures, warnings_found = {}, [], []
 
 
 def fail(t, m):
-    """Anota uma falha: teste e mensagem."""
+    """Anota uma falha: teste e mensagem.
+
+    Args:
+        t (str): Teste.
+        m (str): Mensagem.
+    """
     failures.append(f"{t}: {m}")
 
 
@@ -99,7 +104,14 @@ res["corte_limpo"] = dict(margem_min_ms=round(min_margin * 1000, 1), emendas=len
 
 # ---------- 3 e 4 (transcrição da prévia) ----------
 def norm(s):
-    """Texto sem acento, pontuação nem espaço, em minúsculas."""
+    """Texto sem acento, pontuação nem espaço, em minúsculas.
+
+    Args:
+        s (str): O texto.
+
+    Returns:
+        str: O texto normalizado.
+    """
     s = unicodedata.normalize("NFKD", s.lower())
     return re.sub(r"[^a-z0-9]", "", "".join(c for c in s if not unicodedata.combining(c)))
 

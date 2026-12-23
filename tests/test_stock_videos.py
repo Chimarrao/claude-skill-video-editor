@@ -19,21 +19,34 @@ KEY, FOLDER_ID = "chave", -1007
 
 @pytest.fixture
 def library(tmp_path, monkeypatch):
-    """Biblioteca vazia em uma pasta temporária."""
+    """Biblioteca vazia em uma pasta temporária.
+
+    Returns:
+        Path: A pasta.
+    """
     monkeypatch.setattr(store, "ROOT", tmp_path / "skill")
     return tmp_path / "skill"
 
 
 @pytest.fixture
 def drive(monkeypatch):
-    """Telegram Drive falso; received guarda os arquivos que chegaram."""
+    """Telegram Drive falso; received guarda os arquivos que chegaram.
+
+    Yields:
+        list: Os arquivos recebidos.
+    """
     received = []
 
     class Handler(BaseHTTPRequestHandler):
         """As poucas rotas usadas pela skill."""
 
         def reply(self, status, body):
-            """Responde em JSON."""
+            """Responde em JSON.
+
+            Args:
+                status (int): Código HTTP.
+                body (Any): Conteúdo da resposta.
+            """
             content = json.dumps(body).encode()
             self.send_response(status)
             self.send_header("Content-Length", str(len(content)))
@@ -41,13 +54,15 @@ def drive(monkeypatch):
             self.wfile.write(content)
 
         def do_GET(self):
-            """Pastas e arquivos."""
-            if self.headers["X-API-Key"] != KEY:
-                return self.reply(401, {"error": {"code": "UNAUTHORIZED"}})
-            if self.path.endswith("/folders"):
-                return self.reply(200, [{"id": FOLDER_ID, "name": "claude-editor"}, {"id": 2, "name": "outra"}])
+            """Pastas e arquivos.
+            """
             files = [{key: file[key] for key in ("id", "name", "size")} for file in received]
-            return self.reply(200, {"data": files, "files": files, "complete": True, "pagination": {"has_next": False}})
+            if self.headers["X-API-Key"] != KEY:
+                self.reply(401, {"error": {"code": "UNAUTHORIZED"}})
+            elif self.path.endswith("/folders"):
+                self.reply(200, [{"id": FOLDER_ID, "name": "claude-editor"}, {"id": 2, "name": "outra"}])
+            else:
+                self.reply(200, {"data": files, "files": files, "complete": True, "pagination": {"has_next": False}})
 
         def do_POST(self):
             """Recebe um arquivo."""
@@ -57,7 +72,11 @@ def drive(monkeypatch):
             self.reply(201, {key: received[-1][key] for key in ("id", "name", "size")})
 
         def log_message(self, *arguments):
-            """Sem mensagens no terminal."""
+            """Sem mensagens no terminal.
+
+            Args:
+                *arguments (Any): Ignorados.
+            """
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()

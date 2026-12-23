@@ -13,13 +13,21 @@ import re
 import subprocess
 from pathlib import Path
 
+# Quadros por segundo
 FPS = 30
 # Quadros seguidos que o filler aguenta antes de recomeçar
 FILLER_FRAMES = 990
 
 
 def parse_counts(values):
-    """Expande "11x720" em onze partes de 720 quadros."""
+    """Expande "11x720" em onze partes de 720 quadros.
+
+    Args:
+        values (list): Contagens, como 11x720.
+
+    Returns:
+        list: Quadros de cada parte.
+    """
     counts = []
     for value in values:
         repeat, _, frames = value.rpartition("x")
@@ -28,7 +36,14 @@ def parse_counts(values):
 
 
 def finished_segments(folder):
-    """Trechos terminados: (primeiro quadro, último quadro, arquivo)."""
+    """Trechos terminados: (primeiro quadro, último quadro, arquivo).
+
+    Args:
+        folder (Path): Pasta.
+
+    Returns:
+        list: Os trechos.
+    """
     segments = []
     for marker in sorted(Path(folder).glob("seg_*.mov.done")):
         first, last = map(int, re.match(r"seg_(\d+)_(\d+)\.mov", marker.name).groups())
@@ -37,7 +52,17 @@ def finished_segments(folder):
 
 
 def frame_runs(first, end, segments, filler):
-    """Sequências contínuas [arquivo, quadro inicial, quadro final exclusivo] que cobrem os quadros de `first` a `end`."""
+    """Sequências contínuas [arquivo, quadro inicial, quadro final exclusivo] que cobrem os quadros de `first` a `end`.
+
+    Args:
+        first (int): Primeiro quadro.
+        end (int): Quadro final, exclusivo.
+        segments (list): Segmentos.
+        filler (Path): Vídeo usado onde falta trecho.
+
+    Returns:
+        list: As sequências.
+    """
     runs = []
     for frame in range(first, end):
         covering = next(((path, frame - start) for start, last, path in segments if start <= frame <= last), None)
@@ -56,7 +81,14 @@ def frame_runs(first, end, segments, filler):
 
 
 def concat_list(runs):
-    """Texto da lista de concatenação do ffmpeg; as margens evitam pegar o quadro vizinho."""
+    """Texto da lista de concatenação do ffmpeg; as margens evitam pegar o quadro vizinho.
+
+    Args:
+        runs (list): Resultado de frame_runs.
+
+    Returns:
+        str: O texto.
+    """
     lines = []
     for path, first, end in runs:
         lines += [f"file '{path}'", f"inpoint {first / FPS + 0.0002 if first else 0:.6f}", f"outpoint {(end - 0.5) / FPS:.6f}"]
@@ -64,13 +96,24 @@ def concat_list(runs):
 
 
 def packet_count(path):
-    """Quantidade de quadros de um vídeo."""
+    """Quantidade de quadros de um vídeo.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        int: Quadros.
+    """
     command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(path)]
     return int(subprocess.check_output(command).decode().strip().rstrip(","))
 
 
 def main(arguments=None):
-    """Monta as partes que faltam e confere a quantidade de quadros de cada uma."""
+    """Monta as partes que faltam e confere a quantidade de quadros de cada uma.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Monta as partes do overlay")
     parser.add_argument("segments", type=Path)
     parser.add_argument("output", type=Path)

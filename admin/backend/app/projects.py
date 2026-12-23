@@ -14,12 +14,20 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
 def _roots() -> list:
-    """Pastas de projetos configuradas que existem."""
+    """Pastas de projetos configuradas que existem.
+
+    Returns:
+        list: As pastas.
+    """
     return [Path(r).expanduser() for r in config.settings().get("projects_roots", []) if Path(r).expanduser().exists()]
 
 
 def _find() -> list:
-    """Todas as pastas animacao/ dos projetos."""
+    """Todas as pastas animacao/ dos projetos.
+
+    Returns:
+        list: As pastas encontradas.
+    """
     found = []
     for r in _roots():
         for pat in ("*/animacao", "*/*/animacao"):
@@ -30,7 +38,14 @@ def _find() -> list:
 
 
 def _gate_status(a: Path) -> dict:
-    """Resultado dos gates, lido dos logs."""
+    """Resultado dos gates, lido dos logs.
+
+    Args:
+        a (Path): Pasta animacao/.
+
+    Returns:
+        dict: Situação de cada gate.
+    """
     out = {}
     for name in ("gates_frames.log", "gates.log"):
         f = a / name
@@ -41,7 +56,14 @@ def _gate_status(a: Path) -> dict:
 
 
 def summary(a: Path) -> dict:
-    """Resumo de um projeto."""
+    """Resumo de um projeto.
+
+    Args:
+        a (Path): Pasta animacao/.
+
+    Returns:
+        dict: Nome, duração, cobertura e situação.
+    """
     proj = a.parent
     plan = {}
     if (a / "plan.json").exists():
@@ -81,7 +103,11 @@ def summary(a: Path) -> dict:
 
 @router.get("")
 def list_projects(user=Depends(auth.current_user)):
-    """Todos os projetos, do mais recente ao mais antigo."""
+    """Todos os projetos, do mais recente ao mais antigo.
+
+    Returns:
+        list: Resumo de cada projeto.
+    """
     out = []
     for a in _find():
         try:
@@ -92,7 +118,14 @@ def list_projects(user=Depends(auth.current_user)):
 
 
 def _project(path: str) -> Path:
-    """Pasta animacao/ de um projeto conhecido; 404 para qualquer outro caminho."""
+    """Pasta animacao/ de um projeto conhecido; 404 para qualquer outro caminho.
+
+    Args:
+        path (str): Caminho pedido.
+
+    Returns:
+        Path: A pasta animacao/.
+    """
     a = Path(path)
     if a not in _find() and (a / "animacao") not in _find():
         raise HTTPException(404, "Projeto não encontrado nas pastas configuradas")
@@ -101,7 +134,15 @@ def _project(path: str) -> Path:
 
 @router.get("/detail")
 def detail(path: str, user=Depends(auth.current_user)):
-    """Plano, logs e arquivos de um projeto."""
+    """Plano, logs e arquivos de um projeto.
+
+    Args:
+        path (str): Caminho do projeto.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Resumo, plano, logs e janelas.
+    """
     a = _project(path)
     plan_md = (a / "PLAN.md").read_text(encoding="utf8", errors="ignore")[:60000] if (a / "PLAN.md").exists() else ""
     logs = {}
@@ -115,7 +156,16 @@ def detail(path: str, user=Depends(auth.current_user)):
 
 @router.get("/file")
 def read(path: str, file: str, user=Depends(auth.current_user)):
-    """Conteúdo de um arquivo do projeto."""
+    """Conteúdo de um arquivo do projeto.
+
+    Args:
+        path (str): Caminho do projeto.
+        file (str): Arquivo, a partir da pasta dele.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: O texto.
+    """
     a = _project(path)
     p = (a / file).resolve()
     if not config.inside(p, a) or not p.is_file() or p.stat().st_size > 1_500_000:
@@ -125,7 +175,15 @@ def read(path: str, file: str, user=Depends(auth.current_user)):
 
 @router.post("/open")
 def open_in_finder(body: dict = Body(...), user=Depends(auth.editor)):
-    """Abre a pasta do projeto no gerenciador de arquivos."""
+    """Abre a pasta do projeto no gerenciador de arquivos.
+
+    Args:
+        body (dict): Dados enviados pelo navegador.
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: Confirmação.
+    """
     a = _project(body.get("path", ""))
     target = a.parent if body.get("which") != "animacao" else a
     subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(target)])

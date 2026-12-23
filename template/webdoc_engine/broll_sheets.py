@@ -18,24 +18,45 @@ import project
 
 # Pastas dos vídeos e das folhas
 VIDEOS_DIR = project.VIDEO_DIR / "Assets" / "videos"
+# Pasta das folhas de contato
 SHEETS_DIR = project.ANIMATION_DIR / "sheets"
 # Quadros por vídeo na visão geral, e vídeos por folha
 OVERVIEW_FRAMES = 6
+# Fontes em cada folha da visão geral
 OVERVIEW_ROWS = 8
 # Folha densa: total de quadros e colunas
 DENSE_FRAMES = 64
+# Colunas da folha densa
 DENSE_COLUMNS = 8
 # Altura da faixa de texto acima de cada miniatura
 LABEL_HEIGHT = 14
 
 
 def spread_times(duration, count):
-    """`count` instantes igualmente espalhados, no meio de cada fatia do vídeo."""
+    """`count` instantes igualmente espalhados, no meio de cada fatia do vídeo.
+
+    Args:
+        duration (float): Duração, em segundos.
+        count (int): Quantidade.
+
+    Returns:
+        list: Os instantes.
+    """
     return [duration * (index + 0.5) / count for index in range(count)]
 
 
 def grab_thumbnail(path, seconds, size, folder):
-    """Extrai um quadro reduzido; devolve um retângulo cinza se o vídeo não tiver esse instante."""
+    """Extrai um quadro reduzido; devolve um retângulo cinza se o vídeo não tiver esse instante.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        seconds (float): Tempo, em segundos.
+        size (tuple): Largura e altura.
+        folder (Path): Pasta.
+
+    Returns:
+        Image: O quadro.
+    """
     output = Path(folder) / f"{abs(hash((str(path), seconds)))}.jpg"
     command = ["ffmpeg", "-v", "error", "-y", "-ss", f"{seconds:.2f}", "-i", str(path), "-frames:v", "1"]
     command += ["-vf", f"scale={size[0]}:{size[1]}:force_original_aspect_ratio=decrease,pad={size[0]}:{size[1]}:(ow-iw)/2:(oh-ih)/2", str(output)]
@@ -47,7 +68,16 @@ def grab_thumbnail(path, seconds, size, folder):
 
 
 def compose(cells, columns, size):
-    """Monta a folha a partir de (rótulo, miniatura), da esquerda para a direita."""
+    """Monta a folha a partir de (rótulo, miniatura), da esquerda para a direita.
+
+    Args:
+        cells (list): Pares (imagem, legenda).
+        columns (int): Quantidade de colunas.
+        size (tuple): Largura e altura da miniatura.
+
+    Returns:
+        Image: A folha.
+    """
     rows = -(-len(cells) // columns)
     sheet = Image.new("RGB", (size[0] * columns, (size[1] + LABEL_HEIGHT) * rows), "black")
     pen = ImageDraw.Draw(sheet)
@@ -59,7 +89,17 @@ def compose(cells, columns, size):
 
 
 def source_cells(path, count, size, label):
-    """Miniaturas de um vídeo com rótulo. `label` recebe (índice, segundo) e devolve o texto."""
+    """Miniaturas de um vídeo com rótulo. `label` recebe (índice, segundo) e devolve o texto.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        count (int): Quantidade.
+        size (tuple): Largura e altura da miniatura.
+        label (Callable): Cria o rótulo de cada miniatura.
+
+    Returns:
+        list: Pares (rótulo, miniatura).
+    """
     times = spread_times(project.media_duration(path), count)
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(4) as pool:
         thumbnails = list(pool.map(lambda moment: grab_thumbnail(path, moment, size, folder), times))
@@ -67,7 +107,14 @@ def source_cells(path, count, size, label):
 
 
 def dense_sheet(letter):
-    """Folha densa de uma fonte do blocks.py."""
+    """Folha densa de uma fonte do blocks.py.
+
+    Args:
+        letter (str): Letra da fonte de vídeo.
+
+    Returns:
+        Path: A folha.
+    """
     from blocks import SRC
 
     path = project.find_source(SRC[letter], VIDEOS_DIR)
@@ -78,7 +125,11 @@ def dense_sheet(letter):
 
 
 def overview_sheets():
-    """Visão geral de todos os vídeos baixados."""
+    """Visão geral de todos os vídeos baixados.
+
+    Returns:
+        list: As folhas.
+    """
     videos = [path for path in sorted(VIDEOS_DIR.glob("*")) if path.suffix.lower() in project.VIDEO_EXTENSIONS]
     outputs = []
     for page in range(0, len(videos), OVERVIEW_ROWS):
@@ -92,7 +143,11 @@ def overview_sheets():
 
 
 def main():
-    """Gera as folhas pedidas e mostra os caminhos."""
+    """Gera as folhas pedidas e mostra os caminhos.
+
+    Returns:
+        int: 0.
+    """
     SHEETS_DIR.mkdir(exist_ok=True)
     outputs = [dense_sheet(letter) for letter in sys.argv[1:]] if len(sys.argv) > 1 else overview_sheets()
     print("\n".join(str(output) for output in outputs) or "nenhum vídeo em Assets/videos")

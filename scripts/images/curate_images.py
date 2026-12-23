@@ -10,19 +10,38 @@ import argparse, json, os
 import numpy as np
 from PIL import Image
 
+# Raiz da skill
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Imagens originais colhidas
 LIB = os.path.join(ROOT, "images", "private", "originals")
+# Catálogo das imagens colhidas
 CAT = os.path.join(ROOT, "database", "image_catalog.json")
 
 
 def dhash(im, n=8):
-    """Hash de diferença 64 bits: estável a redimensionamento/compressão."""
+    """Hash de diferença 64 bits: estável a redimensionamento/compressão.
+
+    Args:
+        im (Image): A imagem.
+        n (int): Lado da grade.
+
+    Returns:
+        numpy.ndarray: Os bits.
+    """
     g = np.asarray(im.convert("L").resize((n + 1, n), Image.LANCZOS), dtype=np.int16)
     return (g[:, 1:] > g[:, :-1]).flatten()
 
 
 def assess_image(path, kind):
-    """Devolve (motivo ou None, hash) para um arquivo."""
+    """Devolve (motivo ou None, hash) para um arquivo.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        kind (str): Tipo.
+
+    Returns:
+        tuple: Motivo da recusa, ou None, e o hash.
+    """
     try:
         im = Image.open(path)
         im.load()

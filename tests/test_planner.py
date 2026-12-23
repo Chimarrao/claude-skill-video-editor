@@ -32,7 +32,11 @@ BROLL = [("video", "../Assets/v.mp4", 0.0, 14.0, 1.0, 14.9)]
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    """Pasta animacao/ com o plano já gerado."""
+    """Pasta animacao/ com o plano já gerado.
+
+    Returns:
+        Path: A pasta.
+    """
     folder = tmp_path / "animacao"
     for name in ("src/images", "src/scenes", "icons_base"):
         (folder / name).mkdir(parents=True)
@@ -51,13 +55,27 @@ def project(tmp_path, monkeypatch):
 
 
 def rules(project, **options):
-    """Regras reprovadas pelo gate do plano."""
+    """Regras reprovadas pelo gate do plano.
+
+    Args:
+        project (Path): Pasta do projeto.
+        **options (Any): Constantes trocadas no plan_data.py.
+
+    Returns:
+        set: Códigos das regras.
+    """
     report = gate.inspect(gate.Project(project, **options))
     return {line.split()[0] for line in report.errors + report.warnings}
 
 
 def edit(project, name, change):
-    """Altera um dos JSONs do projeto."""
+    """Altera um dos JSONs do projeto.
+
+    Args:
+        project (Path): Pasta do projeto.
+        name (str): Nome do JSON.
+        change (Callable): Função que altera o conteúdo.
+    """
     data = read_json(project / name)
     change(data)
     write_json(project / name, data)
@@ -154,7 +172,14 @@ class FakeRender(frames.Render):
     drawing = staticmethod(lambda moment: [])
 
     def visible(self, moment):
-        """Retângulos visíveis neste instante."""
+        """Retângulos visíveis neste instante.
+
+        Args:
+            moment (float): Instante, em segundos.
+
+        Returns:
+            numpy.ndarray: A máscara.
+        """
         import numpy as np
 
         mask = np.zeros((frames.HEIGHT, frames.WIDTH), bool)
@@ -164,7 +189,15 @@ class FakeRender(frames.Render):
 
 
 def fake_render(drawing, **changes):
-    """Projeto de uma cena só, com a animação dada."""
+    """Projeto de uma cena só, com a animação dada.
+
+    Args:
+        drawing (Callable): Retângulos por instante.
+        **changes (Any): Outros dados do projeto.
+
+    Returns:
+        FakeRender: O render.
+    """
     plan = {"duration": 20, "windows": {"a": [0, 20, "graph"]}, "life": {"a": [[0, 20]]}}
     scenes = [{"id": "a", "kind": "graph", "items": [{"beat": "g0_a"}, {"beat": "g1_a"}]}]
     render = FakeRender("x.mov", plan, scenes, {"a-g0_a": 2.0, "a-g1_a": 5.0}, changes.get("clips", []))

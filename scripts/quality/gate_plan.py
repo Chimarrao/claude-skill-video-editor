@@ -31,7 +31,9 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
+# Raiz da skill
 ROOT = Path(__file__).resolve().parents[2]
+# Pasta das cenas do projeto
 SCENES = Path("src/scenes")
 # Entradas por segundo aceitas no gancho
 MAX_HOOK_RATE = 0.55
@@ -39,6 +41,7 @@ MAX_HOOK_RATE = 0.55
 TIMELINE_INTRO = 120
 # Trecho vazio máximo, em segundos
 MAX_EMPTY = 4.0
+# Máximo de letras em um rótulo
 MAX_LABEL = 26
 # Desalinhamento aceito entre itens, em pixels
 MAX_DEVIATION = 8
@@ -48,6 +51,7 @@ MIN_LABEL_GAP = 1.5
 MAX_SYNC_ERROR = 1.2
 # Vinheta final, em segundos, quando o plano não diz
 FINAL_DURATION = 6.9
+# Aspas e crase, que não podem aparecer na tela
 QUOTES = re.compile(r"[`\"“”‘’]")
 # Campos das cenas que aparecem escritos na tela
 TEXT_KEYS = ("label", "title", "lines", "sub", "data", "name", "text", "heading", "note")
@@ -86,36 +90,68 @@ class Project:
             self.gap = float(self.option("ITEM_GAP", "0.9"))
 
     def read(self, name, default=None):
-        """Um JSON do projeto."""
+        """Um JSON do projeto.
+
+        Args:
+            name (str): Nome do arquivo.
+            default (Any): Valor usado quando nada é encontrado.
+
+        Returns:
+            Any: O conteúdo.
+        """
         path = self.folder / name
         if default is not None and not path.exists():
             return default
         return json.loads(path.read_text(encoding="utf8"))
 
     def option(self, name, default):
-        """Constante do plan_data.py, lida do texto para não executar o arquivo."""
+        """Constante do plan_data.py, lida do texto para não executar o arquivo.
+
+        Args:
+            name (str): Nome da constante.
+            default (Any): Valor usado quando nada é encontrado.
+
+        Returns:
+            str: O valor, como texto.
+        """
         path = self.folder / "plan_data.py"
         match = re.search(rf"^{name}\s*=\s*([^\s#]+)", path.read_text(encoding="utf8"), re.M) if path.exists() else None
         return match.group(1) if match else default
 
     @property
     def duration(self):
-        """Duração do vídeo."""
+        """Duração do vídeo.
+
+        Returns:
+            float: Segundos.
+        """
         return self.plan["duration"]
 
     @property
     def final_start(self):
-        """Início da vinheta final."""
+        """Início da vinheta final.
+
+        Returns:
+            float: Segundos.
+        """
         return self.duration - float(self.plan.get("final_before_end") or FINAL_DURATION)
 
     @property
     def animations(self):
-        """Trechos (início, fim) com animação na tela."""
+        """Trechos (início, fim) com animação na tela.
+
+        Returns:
+            list: Os trechos.
+        """
         return [tuple(span) for spans in self.plan.get("life", {}).values() for span in spans]
 
     @cached_property
     def graphs(self):
-        """Todos os grafos do vídeo."""
+        """Todos os grafos do vídeo.
+
+        Returns:
+            list: Os grafos.
+        """
         found = []
         for scene in self.scenes:
             if scene["kind"] == "graph":
@@ -129,7 +165,14 @@ class Project:
         return found
 
     def moments(self, names):
-        """Instantes distintos dos eventos, em ordem."""
+        """Instantes distintos dos eventos, em ordem.
+
+        Args:
+            names (list): Nomes dos eventos.
+
+        Returns:
+            list: Os instantes.
+        """
         return sorted({round(self.events[name], 2) for name in names if name in self.events})
 
 
@@ -141,27 +184,59 @@ class Report:
     warnings: list = field(default_factory=list)
 
     def fail(self, rule, message):
-        """Anota um erro, que reprova o plano."""
+        """Anota um erro, que reprova o plano.
+
+        Args:
+            rule (str): Código da regra.
+            message (str): Texto mostrado ao usuário.
+        """
         self.errors.append(f"{rule}: {message}")
 
     def warn(self, rule, message):
-        """Anota um aviso."""
+        """Anota um aviso.
+
+        Args:
+            rule (str): Código da regra.
+            message (str): Texto mostrado ao usuário.
+        """
         self.warnings.append(f"{rule}: {message}")
 
 
 def pieces_of(scene, kind):
-    """Peças de um tipo dentro da cena."""
+    """Peças de um tipo dentro da cena.
+
+    Args:
+        scene (dict): Cena do plano.
+        kind (str): Tipo.
+
+    Returns:
+        list: As peças.
+    """
     return [piece for piece in scene.get("pieces", []) if piece["kind"] == kind]
 
 
 # ---------- catálogo ----------
 def words_of(text):
-    """Palavras em minúsculas, sem pontuação."""
+    """Palavras em minúsculas, sem pontuação.
+
+    Args:
+        text (str): Texto.
+
+    Returns:
+        list: As palavras.
+    """
     return re.sub(r"[^a-z0-9 ]+", " ", text.lower()).split()
 
 
 def catalog_subjects(root=ROOT):
-    """Assunto -> imagens dele, somando a biblioteca pública e as imagens colhidas já verificadas."""
+    """Assunto -> imagens dele, somando a biblioteca pública e as imagens colhidas já verificadas.
+
+    Args:
+        root (Path): Pasta da skill.
+
+    Returns:
+        dict: Imagens por assunto.
+    """
     subjects = defaultdict(list)
     private, public = root / "database" / "image_catalog.json", root / "images" / "public" / "catalog.json"
     if private.exists():
@@ -176,7 +251,15 @@ def catalog_subjects(root=ROOT):
 
 
 def suggest_image(label, subjects):
-    """Melhor imagem do assunto mais específico citado no rótulo, ou None."""
+    """Melhor imagem do assunto mais específico citado no rótulo, ou None.
+
+    Args:
+        label (str): Rótulo mostrado na tela.
+        subjects (dict): Imagens por assunto.
+
+    Returns:
+        Optional[str]: O nome da imagem, ou None.
+    """
     spoken, best = set(words_of(label)), None
     for subject, names in subjects.items():
         parts = [part for part in subject.split("_") if part]
@@ -189,7 +272,12 @@ def suggest_image(label, subjects):
 
 # ---------- grafos ----------
 def check_rhythm(project, report):
-    """P1: itens espaçados, e gancho sem excesso de entradas."""
+    """P1: itens espaçados, e gancho sem excesso de entradas.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     for graph in project.graphs:
         for before, after in zip(graph.moments, graph.moments[1:]):
             if after - before < project.gap - 0.06:
@@ -201,7 +289,12 @@ def check_rhythm(project, report):
 
 
 def check_arrows(project, report):
-    """P2: geometria das setas e estilo das ligações simples."""
+    """P2: geometria das setas e estilo das ligações simples.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     import geometry
 
     for graph in project.graphs:
@@ -221,7 +314,12 @@ def check_arrows(project, report):
 
 
 def check_enumerations(project, report):
-    """P3: três ou mais itens soltos ficam na mesma altura."""
+    """P3: três ou mais itens soltos ficam na mesma altura.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     for graph in project.graphs:
         heights = [item["y"] for item in graph.items if item.get("img")]
         if not graph.edges and len(heights) >= 3 and max(heights) - min(heights) > MAX_DEVIATION:
@@ -229,7 +327,12 @@ def check_enumerations(project, report):
 
 
 def check_labels(project, report):
-    """P5 e P7: imagem de verdade no lugar de ícone, rótulo curto e sem repetição."""
+    """P5 e P7: imagem de verdade no lugar de ícone, rótulo curto e sem repetição.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     subjects = catalog_subjects()
     for graph in project.graphs:
         labels = [item["label"] for item in graph.items if item.get("label")]
@@ -245,7 +348,12 @@ def check_labels(project, report):
 
 
 def check_frame(project, report):
-    """P10: ícones e rótulos dentro da área segura."""
+    """P10: ícones e rótulos dentro da área segura.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     import geometry
 
     for graph in project.graphs:
@@ -255,7 +363,12 @@ def check_frame(project, report):
 
 # ---------- tempo ----------
 def check_timelines(project, report):
-    """P4: linha do tempo não abre o vídeo."""
+    """P4: linha do tempo não abre o vídeo.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     if project.option("ALLOW_TIMELINE_INTRO", "False") == "True":
         return
     for scene in project.scenes:
@@ -265,7 +378,14 @@ def check_timelines(project, report):
 
 
 def empty_stretches(project):
-    """Trechos longos sem animação, clipe nem propaganda."""
+    """Trechos longos sem animação, clipe nem propaganda.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+
+    Returns:
+        list: Os trechos.
+    """
     busy = project.animations + [(clip["t_start"], clip["t_end"]) for clip in project.clips]
     if project.plan.get("promo_t") is not None:
         busy.append((project.plan["promo_t"], project.plan.get("promo_resume") or project.plan["promo_t"]))
@@ -278,7 +398,16 @@ def empty_stretches(project):
 
 
 def is_allowed_empty(project, start, end):
-    """O trecho é o fecho do vídeo, ou fica quase todo em cenas que podem ficar vazias?"""
+    """O trecho é o fecho do vídeo, ou fica quase todo em cenas que podem ficar vazias?
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        bool: True se pode ficar vazio.
+    """
     length = end - start
     if end >= project.duration - 0.5 and length <= project.duration - project.final_start + MAX_EMPTY:
         return True
@@ -288,7 +417,12 @@ def is_allowed_empty(project, start, end):
 
 
 def check_empty(project, report):
-    """P6: nada de trecho só com o fundo e a fala."""
+    """P6: nada de trecho só com o fundo e a fala.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     for start, end in empty_stretches(project):
         if not is_allowed_empty(project, start, end):
             names = [name for name, window in project.plan["windows"].items() if window[0] <= start + 0.1 and window[1] >= end - 0.1]
@@ -296,7 +430,12 @@ def check_empty(project, report):
 
 
 def check_clips(project, report):
-    """P8: nenhum trecho de vídeo repetido nem clipes sobrepostos."""
+    """P8: nenhum trecho de vídeo repetido nem clipes sobrepostos.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     used = defaultdict(list)
     for number, clip in enumerate(project.clips, 1):
         for other, start, end in used[clip["file"]]:
@@ -309,13 +448,26 @@ def check_clips(project, report):
 
 
 def title_end(props, start):
-    """Fim de um título: entrada, digitação de cada palavra, permanência e saída."""
+    """Fim de um título: entrada, digitação de cada palavra, permanência e saída.
+
+    Args:
+        props (dict): Dados do título.
+        start (float): Início, em segundos.
+
+    Returns:
+        float: Segundos.
+    """
     words = [word for line in props["lines"] for word in re.sub(r"\*([a-z]:)?", "", line).split()]
     return start + 0.25 + 0.4 + sum(max(0.07, len(word) * 0.028) + 0.04 for word in words) + props["dur"] + 0.35
 
 
 def check_titles(project, report):
-    """P9: item de grafo que entra sob um título fica invisível e depois aparece do nada."""
+    """P9: item de grafo que entra sob um título fica invisível e depois aparece do nada.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     for scene in project.scenes:
         entries = [project.events[name] for piece in pieces_of(scene, "graph") for name in piece["props"].get("events") or [] if name in project.events]
         for title in pieces_of(scene, "title"):
@@ -329,7 +481,12 @@ def check_titles(project, report):
 
 
 def check_captions(project, report):
-    """P11: a legenda do B-roll não aparece logo depois de uma animação nem de outra legenda."""
+    """P11: a legenda do B-roll não aparece logo depois de uma animação nem de outra legenda.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     captions = sorted(tuple(span) for span in project.plan.get("overlay_light", []))
     for start, end in captions:
         for animation_start, animation_end in project.animations:
@@ -341,7 +498,12 @@ def check_captions(project, report):
 
 
 def check_final(project, report):
-    """P14: nada novo durante a vinheta final."""
+    """P14: nada novo durante a vinheta final.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     start = project.final_start
     for name, moment in project.plan.get("events", []):
         if name.endswith("-in") and moment > start - 0.2:
@@ -353,7 +515,15 @@ def check_final(project, report):
 
 # ---------- textos ----------
 def visible_texts(node, key=""):
-    """Todos os textos que aparecem na tela, em qualquer nível da cena."""
+    """Todos os textos que aparecem na tela, em qualquer nível da cena.
+
+    Args:
+        node (Any): Parte da cena.
+        key (str): Nome do campo onde ela está.
+
+    Yields:
+        str: O próximo texto.
+    """
     if isinstance(node, dict):
         for name, value in node.items():
             yield from visible_texts(value, name)
@@ -365,7 +535,12 @@ def visible_texts(node, key=""):
 
 
 def check_quotes(project, report):
-    """P12: nada de aspas nem crase na tela."""
+    """P12: nada de aspas nem crase na tela.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     for scene in project.scenes:
         for text in visible_texts(scene):
             if QUOTES.search(text):
@@ -373,13 +548,25 @@ def check_quotes(project, report):
 
 
 def spoken_words(transcription):
-    """(palavra limpa, início) de cada palavra da transcrição."""
+    """(palavra limpa, início) de cada palavra da transcrição.
+
+    Args:
+        transcription (dict): Transcrição com tempos por palavra.
+
+    Returns:
+        list: Pares (palavra, início).
+    """
     words = transcription.get("words") or [word for segment in transcription.get("segments", []) for word in segment.get("words", [])]
     return [(re.sub(r"[^a-z0-9]", "", word["word"].lower()), word["start"]) for word in words]
 
 
 def check_sync(project, report):
-    """P13: item com nome próprio entra perto da fala desse nome."""
+    """P13: item com nome próprio entra perto da fala desse nome.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+        report (Report): Relatório que recebe erros e avisos.
+    """
     spoken = spoken_words(project.read("transcription.json", {}))
     for graph in project.graphs:
         for item, event in zip(graph.items, graph.events):
@@ -393,13 +580,21 @@ def check_sync(project, report):
                 report.warn("P13 sincronia", f"[{graph.name.split('/')[0]}] '{item['label']}' entra em {moment:.1f}s mas '{first[0]}' é falado a {min(distances):.1f}s: ancore o item na palavra falada")
 
 
+# Regras, na ordem em que rodam
 CHECKS = (
     check_frame, check_arrows, check_enumerations, check_labels, check_rhythm, check_timelines, check_empty, check_titles, check_clips, check_captions, check_quotes, check_sync, check_final,
 )
 
 
 def inspect(project):
-    """Roda todas as regras e devolve o relatório."""
+    """Roda todas as regras e devolve o relatório.
+
+    Args:
+        project (Project): Arquivos do projeto conferido.
+
+    Returns:
+        Report: O relatório.
+    """
     sys.path[:0] = [str(project.folder), str(ROOT / "template")]
     report = Report()
     for check in CHECKS:
@@ -408,7 +603,14 @@ def inspect(project):
 
 
 def main(arguments=None):
-    """Confere a pasta atual; devolve 1 se houver erro."""
+    """Confere a pasta atual; devolve 1 se houver erro.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+
+    Returns:
+        int: 1 se houver erro.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--gap", type=float, help="intervalo mínimo entre itens (padrão: ITEM_GAP do plan_data.py ou 0,9)")
     parser.add_argument("--allow-empty", default="", help="ids, separados por vírgula, de cenas que podem ficar sem nada na tela")

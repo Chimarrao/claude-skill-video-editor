@@ -9,7 +9,11 @@ from asset_store import store
 
 
 def connect():
-    """Banco com a tabela de vídeos."""
+    """Banco com a tabela de vídeos.
+
+    Returns:
+        sqlite3.Connection: A conexão.
+    """
     connection = store.connect()
     connection.execute(
         """CREATE TABLE IF NOT EXISTS videos(name TEXT PRIMARY KEY, path TEXT, category TEXT, duration REAL, width INTEGER, height INTEGER,
@@ -19,7 +23,13 @@ def connect():
 
 
 def register_video(file, category="video_filler", note=""):
-    """Registra um vídeo pelo caminho relativo à skill."""
+    """Registra um vídeo pelo caminho relativo à skill.
+
+    Args:
+        file (str): Caminho do arquivo.
+        category (str): Categoria.
+        note (str): Observação.
+    """
     fields = "stream=width,height,r_frame_rate,codec_name:format=duration"
     command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", fields, "-of", "json", file]
     details = json.loads(subprocess.run(command, capture_output=True, text=True, check=True).stdout)
@@ -35,7 +45,11 @@ def register_video(file, category="video_filler", note=""):
 
 
 def list_videos(category="%"):
-    """Mostra os vídeos de uma categoria (aceita %)."""
+    """Mostra os vídeos de uma categoria (aceita %).
+
+    Args:
+        category (str): Categoria.
+    """
     query = "SELECT name, category, path, ROUND(duration,2), width||'x'||height, fps, ROUND(bytes/1048576.0)||' MB', substr(sha256,1,12) FROM videos WHERE category LIKE ?"
     for row in connect().execute(query, (category,)):
         print(row)

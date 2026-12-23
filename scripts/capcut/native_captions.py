@@ -21,6 +21,7 @@ from pathlib import Path
 MODEL = Path(__file__).resolve().parents[2] / "template" / "legendas" / "legenda_modelo_capcut.json"
 # Limites de uma legenda: caracteres e palavras
 MAX_CHARACTERS = 34
+# Máximo de palavras em uma legenda
 MAX_WORDS = 7
 # Silêncio, em segundos, que encerra a legenda
 MAX_GAP = 0.40
@@ -33,22 +34,47 @@ CONNECTORS = set("a o as os um uma de da do das dos e em no na nos nas para pra 
 
 
 def new_id():
-    """Identificador no formato do CapCut."""
+    """Identificador no formato do CapCut.
+
+    Returns:
+        str: O identificador.
+    """
     return str(uuid.uuid4()).upper()
 
 
 def enabled(project_dir):
-    """As legendas automáticas estão ligadas neste projeto?"""
+    """As legendas automáticas estão ligadas neste projeto?
+
+    Args:
+        project_dir (Path): Pasta do projeto.
+
+    Returns:
+        bool: True se estão ligadas.
+    """
     return os.environ.get("NATIVE_CAPTIONS", "1") != "0" and not (Path(project_dir) / "native_captions.off").exists()
 
 
 def joined(words):
-    """Texto de uma lista de (palavra, início, fim)."""
+    """Texto de uma lista de (palavra, início, fim).
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+
+    Returns:
+        str: O texto.
+    """
     return " ".join(word for word, _, _ in words)
 
 
 def split_connectors(words):
-    """Separa os conectivos do fim ("de", "para"...), que passam para a legenda seguinte. Sempre sobram 2 palavras."""
+    """Separa os conectivos do fim ("de", "para"...), que passam para a legenda seguinte. Sempre sobram 2 palavras.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+
+    Returns:
+        tuple: Palavras que ficam e palavras que passam adiante.
+    """
     kept, carried = list(words), []
     while len(kept) > 2 and kept[-1][0].lower().strip(",") in CONNECTORS:
         carried.insert(0, kept.pop())
@@ -56,7 +82,14 @@ def split_connectors(words):
 
 
 def chunks(transcription):
-    """Divide a transcrição em legendas: listas de (palavra, início, fim)."""
+    """Divide a transcrição em legendas: listas de (palavra, início, fim).
+
+    Args:
+        transcription (dict): Transcrição com tempos por palavra.
+
+    Returns:
+        list: As legendas.
+    """
     captions, current, previous_end = [], [], None
     for segment in transcription["segments"]:
         for word in segment.get("words", []):
@@ -82,7 +115,14 @@ def chunks(transcription):
 
 
 def clean(words):
-    """Tira a pontuação do fim das palavras e a maiúscula de começo de frase; siglas e marcas (GB, macOS, iPhone) ficam."""
+    """Tira a pontuação do fim das palavras e a maiúscula de começo de frase; siglas e marcas (GB, macOS, iPhone) ficam.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+
+    Returns:
+        list: As palavras limpas.
+    """
     words = [(re.sub(r"[.,;:!?…]+$", "", text), start, end) for text, start, end in words]
     first, start, end = words[0]
     # Letra sozinha ("O", "É") é palavra comum, não sigla
@@ -93,7 +133,15 @@ def clean(words):
 
 
 def word_timing(words, origin):
-    """Tempos por palavra, em milissegundos a partir de `origin`; o CapCut quer os espaços como itens próprios."""
+    """Tempos por palavra, em milissegundos a partir de `origin`; o CapCut quer os espaços como itens próprios.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        origin (float): Início da legenda, em segundos.
+
+    Returns:
+        dict: Textos, inícios e fins.
+    """
     starts, ends, texts = [], [], []
     for index, (text, start, end) in enumerate(words):
         begin = int((start - origin) * 1000)
@@ -108,7 +156,17 @@ def word_timing(words, origin):
 
 
 def text_material(model, text, words, origin):
-    """Material de texto do CapCut para uma legenda."""
+    """Material de texto do CapCut para uma legenda.
+
+    Args:
+        model (dict): Modelo a copiar.
+        text (str): Texto.
+        words (list): Palavras da transcrição, com texto e tempos.
+        origin (float): Início da legenda, em segundos.
+
+    Returns:
+        dict: O material.
+    """
     material = {**deepcopy(model), "id": new_id(), "recognize_text": text, "recognize_task_id": ""}
     for key in ("content", "base_content"):
         content = json.loads(material[key])
@@ -120,7 +178,14 @@ def text_material(model, text, words, origin):
 
 
 def build(transcription_path):
-    """Gera a trilha e os materiais das legendas a partir de uma transcrição com tempos por palavra."""
+    """Gera a trilha e os materiais das legendas a partir de uma transcrição com tempos por palavra.
+
+    Args:
+        transcription_path (Path): Arquivo da transcrição.
+
+    Returns:
+        dict: A trilha e os materiais.
+    """
     model = json.loads(MODEL.read_text(encoding="utf8"))
     transcription = json.loads(Path(transcription_path).read_text(encoding="utf8"))
     track = {**deepcopy(model["track"]), "id": new_id(), "segments": []}
@@ -142,7 +207,11 @@ def build(transcription_path):
 
 
 def main(arguments):
-    """Mostra quantas legendas sairiam e uma amostra."""
+    """Mostra quantas legendas sairiam e uma amostra.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     captions = build(arguments[0])
     print(len(captions["tracks"][0]["segments"]), "legendas")
     print([json.loads(material["content"])["text"] for material in captions["materials"]["texts"][:8]])

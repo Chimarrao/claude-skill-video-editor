@@ -33,17 +33,40 @@ M = [(r["start"], r["end"]) for r in mine["removed"]]
 
 
 def pts(R, dur):
-    """Bordas internas das remoções."""
+    """Bordas internas das remoções.
+
+    Args:
+        R (list): Remoções, como pares (início, fim).
+        dur (float): Duração, em segundos.
+
+    Returns:
+        list: Os instantes.
+    """
     return [t for a, b in R for t in (a, b) if 0.01 < t < dur - 0.05]
 
 
 def txt(a, b):
-    """Palavras que começam dentro de [a, b]."""
+    """Palavras que começam dentro de [a, b].
+
+    Args:
+        a (float): Início do trecho, em segundos.
+        b (float): Fim do trecho, em segundos.
+
+    Returns:
+        str: O texto.
+    """
     return " ".join(w for s, e, w in words if s >= a - 0.05 and e <= b + 0.05)
 
 
 def distance_to_word(t):
-    """Distância (s) até a palavra mais próxima; 0 se o ponto cai dentro de uma palavra."""
+    """Distância (s) até a palavra mais próxima; 0 se o ponto cai dentro de uma palavra.
+
+    Args:
+        t (float): Instante, em segundos.
+
+    Returns:
+        float: A distância.
+    """
     return min((0.0 if s <= t <= e else min(abs(t - s), abs(t - e))) for s, e, _ in words)
 
 
@@ -57,12 +80,27 @@ print(f"PRECISÃO (pontos automáticos que o usuário também fez): {sum(pre)}/{
 
 
 def has_match(r, R):
-    """Remoção r tem par em R com as DUAS bordas ≤ tol?"""
+    """Remoção r tem par em R com as DUAS bordas ≤ tol?
+
+    Args:
+        r (tuple): Remoção procurada.
+        R (list): Remoções, como pares (início, fim).
+
+    Returns:
+        bool: True se há um par.
+    """
     return any(abs(r[0] - q[0]) <= args.tol and abs(r[1] - q[1]) <= args.tol for q in R)
 
 
 def removed_word_indexes(R):
-    """Índices das palavras cujo MEIO cai dentro de alguma remoção."""
+    """Índices das palavras cujo MEIO cai dentro de alguma remoção.
+
+    Args:
+        R (list): Remoções, como pares (início, fim).
+
+    Returns:
+        set: Os índices.
+    """
     return {i for i, (s_, e_, _) in enumerate(words) if any(a <= (s_ + e_) / 2 <= b for a, b in R)}
 
 

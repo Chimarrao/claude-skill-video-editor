@@ -10,23 +10,42 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+# Pasta das versões leves
 VIDEOS = Path("src/videos")
 # Imagem do fundo padrão, que vira um vídeo curto
 BACKGROUND = Path(__file__).resolve().parents[2] / "assets" / "brand" / "background_tux.png"
+# Duração da versão leve do fundo, em segundos
 BACKGROUND_SECONDS = 20
 # Preenche 640x360 cortando o excesso, a 30 quadros por segundo
 VIDEO_FILTER = "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=30"
+# Opções do ffmpeg: arquivo pequeno e rápido de gerar
 ENCODING = ["-an", "-vf", VIDEO_FILTER, "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", "-g", "30"]
+# Conversões ao mesmo tempo
 WORKERS = 4
 
 
 def signature_of(clip):
-    """Identifica o trecho: se o plano mudar e o número apontar para outro trecho, a versão leve antiga não serve."""
+    """Identifica o trecho: se o plano mudar e o número apontar para outro trecho, a versão leve antiga não serve.
+
+    Args:
+        clip (dict): Clipe do plano.
+
+    Returns:
+        str: Arquivo, início e fim.
+    """
     return f"{clip['file']}|{clip['in']}|{clip['out']}"
 
 
 def build_proxy(number, clip):
-    """Gera a versão leve de um clipe, ou reaproveita se o trecho for o mesmo."""
+    """Gera a versão leve de um clipe, ou reaproveita se o trecho for o mesmo.
+
+    Args:
+        number (int): Número do clipe.
+        clip (dict): Clipe do plano.
+
+    Returns:
+        Path: O vídeo leve.
+    """
     output = VIDEOS / f"clip_{number:02d}.mp4"
     signature_file = output.with_name(f"{output.name}.src")
     if output.exists() and signature_file.exists() and signature_file.read_text(encoding="utf8") == signature_of(clip):

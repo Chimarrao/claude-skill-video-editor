@@ -1,5 +1,6 @@
 """Modelo de transcrição usado neste computador. A qualidade vale mais que a velocidade: só entram os modelos large."""
 
+# Modelo padrão
 LOCAL_MODEL = "large-v3"
 
 

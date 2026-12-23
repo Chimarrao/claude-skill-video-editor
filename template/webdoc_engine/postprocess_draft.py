@@ -31,12 +31,24 @@ PLACEHOLDER = "##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##"
 
 
 def new_id():
-    """Identificador no formato do CapCut."""
+    """Identificador no formato do CapCut.
+
+    Returns:
+        str: O identificador.
+    """
     return str(uuid.uuid4()).upper()
 
 
 def find_track(tracks, name):
-    """Trilha com esse nome; erro claro se o rascunho veio incompleto."""
+    """Trilha com esse nome; erro claro se o rascunho veio incompleto.
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+        name (str): Nome.
+
+    Returns:
+        dict: A trilha.
+    """
     for track in tracks:
         if track.get("name") == name:
             return track
@@ -44,17 +56,44 @@ def find_track(tracks, name):
 
 
 def empty_track(name, kind="video"):
-    """Trilha vazia com nome próprio."""
+    """Trilha vazia com nome próprio.
+
+    Args:
+        name (str): Nome.
+        kind (str): Tipo.
+
+    Returns:
+        dict: A trilha.
+    """
     return {"id": new_id(), "type": kind, "name": name, "segments": [], "flag": 0, "attribute": 0, "is_default_name": False}
 
 
 def index_materials(materials):
-    """Mapa id -> (tipo, material), para achar o material de um segmento."""
+    """Mapa id -> (tipo, material), para achar o material de um segmento.
+
+    Args:
+        materials (dict): Materiais do rascunho, por tipo.
+
+    Returns:
+        dict: Tipo e material por identificador.
+    """
     return {item["id"]: (kind, item) for kind, items in materials.items() if isinstance(items, list) for item in items if isinstance(item, dict) and "id" in item}
 
 
 def clone_segment(segment, material_id, start, duration, materials, by_id):
-    """Copia um segmento-modelo apontando para outro material, com cópias próprias dos materiais auxiliares."""
+    """Copia um segmento-modelo apontando para outro material, com cópias próprias dos materiais auxiliares.
+
+    Args:
+        segment (dict): Segmento do rascunho.
+        material_id (str): Identificador do material.
+        start (int): Início, em microssegundos.
+        duration (int): Duração, em microssegundos.
+        materials (dict): Materiais do rascunho, por tipo.
+        by_id (dict): Tipo e material por identificador.
+
+    Returns:
+        dict: O segmento.
+    """
     clone = deepcopy(segment)
     references = []
     for reference in segment.get("extra_material_refs", []):
@@ -73,7 +112,15 @@ def clone_segment(segment, material_id, start, duration, materials, by_id):
 
 
 def split_overlay(tracks, windows):
-    """Separa o overlay em trilha de animação e trilha de prints. Devolve um segmento-modelo de vídeo."""
+    """Separa o overlay em trilha de animação e trilha de prints. Devolve um segmento-modelo de vídeo.
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+        windows (list): Janelas do overlay.
+
+    Returns:
+        dict: O segmento-modelo.
+    """
     overlay = find_track(tracks, "overlay")
     if len(overlay["segments"]) != len(windows):
         raise project.ProjectError(f"o rascunho tem {len(overlay['segments'])} janelas e o plano tem {len(windows)}")
@@ -87,7 +134,15 @@ def split_overlay(tracks, windows):
 
 
 def replace_avatar(tracks, materials, by_id, model, stop):
-    """Troca o avatar da marca pelo avatar do motor, em loop contínuo até `stop` (microssegundos)."""
+    """Troca o avatar da marca pelo avatar do motor, em loop contínuo até `stop` (microssegundos).
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+        materials (dict): Materiais do rascunho, por tipo.
+        by_id (dict): Tipo e material por identificador.
+        model (dict): Modelo a copiar.
+        stop (int): Fim, em microssegundos.
+    """
     kind, base_material = by_id[model["material_id"]]
     folder = base_material["path"].rsplit("/", 1)[0]
     material = {**deepcopy(base_material), "id": new_id(), "duration": AVATAR_LOOP, "path": f"{folder}/avatar_loop.mov", "material_name": "avatar_loop.mov"}
@@ -102,7 +157,15 @@ def replace_avatar(tracks, materials, by_id, model, stop):
 
 
 def split_effects(tracks, materials, by_id, events, durations):
-    """Troca o áudio contínuo de efeitos por um segmento por evento; os `hit` vão para `SFX hits`."""
+    """Troca o áudio contínuo de efeitos por um segmento por evento; os `hit` vão para `SFX hits`.
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+        materials (dict): Materiais do rascunho, por tipo.
+        by_id (dict): Tipo e material por identificador.
+        events (list): Efeitos, como pares (segundo, som).
+        durations (dict): Duração de cada som.
+    """
     effects = find_track(tracks, "SFX")
     model = deepcopy(effects["segments"][0])
     kind, base_material = by_id[model["material_id"]]
@@ -129,7 +192,13 @@ def split_effects(tracks, materials, by_id, events, durations):
 
 
 def add_captions(tracks, materials, captions):
-    """Coloca as trilhas de legenda logo abaixo da primeira trilha de áudio."""
+    """Coloca as trilhas de legenda logo abaixo da primeira trilha de áudio.
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+        materials (dict): Materiais do rascunho, por tipo.
+        captions (dict): Legendas: trilhas e materiais.
+    """
     for kind, items in captions["materials"].items():
         existing = {item["id"] for item in materials.setdefault(kind, [])}
         materials[kind] += [item for item in items if item["id"] not in existing]
@@ -139,7 +208,15 @@ def add_captions(tracks, materials, captions):
 
 
 def shift_captions(captions, cut):
-    """Devolve uma cópia das legendas com os tempos já deslocados pela propaganda."""
+    """Devolve uma cópia das legendas com os tempos já deslocados pela propaganda.
+
+    Args:
+        captions (dict): Legendas: trilhas e materiais.
+        cut (PromoCut): Corte da propaganda.
+
+    Returns:
+        dict: As legendas deslocadas.
+    """
     shifted = deepcopy(captions)
     for track in shifted["tracks"]:
         for segment in track["segments"]:
@@ -150,7 +227,18 @@ def shift_captions(captions, cut):
 
 
 def transform(draft, windows, events, durations, captions):
-    """Aplica todos os ajustes ao JSON de um rascunho (altera e devolve o próprio dicionário)."""
+    """Aplica todos os ajustes ao JSON de um rascunho (altera e devolve o próprio dicionário).
+
+    Args:
+        draft (dict): JSON do rascunho.
+        windows (list): Janelas do overlay.
+        events (list): Efeitos, como pares (segundo, som).
+        durations (dict): Duração de cada som.
+        captions (dict): Legendas: trilhas e materiais.
+
+    Returns:
+        dict: O próprio rascunho.
+    """
     materials, tracks = draft["materials"], draft["tracks"]
     by_id = index_materials(materials)
     ending = find_track(tracks, "final")["segments"][0]["target_timerange"]["start"]
@@ -162,12 +250,26 @@ def transform(draft, windows, events, durations, captions):
 
 
 def draft_files(draft_dir):
-    """Os JSONs que guardam a linha do tempo: o CapCut mantém cópias, e todas têm que ficar iguais."""
+    """Os JSONs que guardam a linha do tempo: o CapCut mantém cópias, e todas têm que ficar iguais.
+
+    Args:
+        draft_dir (Path): Pasta do rascunho.
+
+    Returns:
+        list: Os arquivos.
+    """
     return [draft_dir / "draft_info.json", draft_dir / "draft_content.json", *map(Path, glob.glob(str(draft_dir / "Timelines" / "*" / "draft_info.json")))]
 
 
 def missing_media(draft_dir):
-    """Gate de mídia: arquivos citados no rascunho que não existem (o CapCut abriria "mídia não encontrada")."""
+    """Gate de mídia: arquivos citados no rascunho que não existem (o CapCut abriria "mídia não encontrada").
+
+    Args:
+        draft_dir (Path): Pasta do rascunho.
+
+    Returns:
+        list: Os arquivos.
+    """
     missing = set()
     for path in draft_files(draft_dir):
         for reference in re.findall(r'"path":"([^"]+)"', path.read_text(encoding="utf8")):
@@ -181,7 +283,11 @@ def missing_media(draft_dir):
 
 
 def load_captions():
-    """Legendas do usuário, se houver; senão as nativas geradas da transcrição (ou nenhuma, se desligadas)."""
+    """Legendas do usuário, se houver; senão as nativas geradas da transcrição (ou nenhuma, se desligadas).
+
+    Returns:
+        dict: Trilhas e materiais.
+    """
     sys.path.insert(0, str(project.skill_root() / "scripts" / "capcut"))
     import native_captions
 
@@ -194,7 +300,15 @@ def load_captions():
 
 
 def all_events(cut, piece):
-    """Efeitos do vídeo e da propaganda, já no tempo final."""
+    """Efeitos do vídeo e da propaganda, já no tempo final.
+
+    Args:
+        cut (PromoCut): Corte da propaganda.
+        piece (Optional[str]): Peça do patrocinador.
+
+    Returns:
+        list: Pares (segundo, som).
+    """
     scene = project.read_json(project.ANIMATION_DIR / "ev.json")
     events = sfx_mix.placed_events(scene["ev"], cut)
     if cut.exists:
@@ -204,7 +318,11 @@ def all_events(cut, piece):
 
 
 def main():
-    """Ajusta todas as cópias do rascunho e confere a mídia."""
+    """Ajusta todas as cópias do rascunho e confere a mídia.
+
+    Returns:
+        int: 1 se faltar mídia.
+    """
     config = project.load_config()
     cut = promo.project_cut()
     draft_dir = project.capcut_drafts_dir() / config["nome"]

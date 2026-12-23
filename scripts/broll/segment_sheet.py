@@ -12,12 +12,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common.media import grab_frame, grid_sheet  # noqa: E402
 
+# Máximo de quadros na folha
 MAX_FRAMES = 36
+# Colunas da folha e tamanho de cada miniatura
 COLUMNS, WIDTH, HEIGHT = 6, 480, 270
 
 
 def sheet_times(start, end, step):
-    """Instantes da folha; o passo cresce quando o trecho é longo, para não passar do máximo."""
+    """Instantes da folha; o passo cresce quando o trecho é longo, para não passar do máximo.
+
+    Args:
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+        step (float): Intervalo entre as amostras, em segundos.
+
+    Returns:
+        list: Instantes, em segundos.
+    """
     step = max(step, (end - start) / MAX_FRAMES)
     times = []
     while start + len(times) * step < end - 1e-6 and len(times) < MAX_FRAMES:
@@ -26,7 +37,11 @@ def sheet_times(start, end, step):
 
 
 def main(arguments=None):
-    """Monta e grava a folha."""
+    """Monta e grava a folha.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Folha de contato de um trecho")
     parser.add_argument("video")
     parser.add_argument("start", type=float)

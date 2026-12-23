@@ -12,7 +12,14 @@ SKIPPED = ("node_modules", "/venv", "private", "_lixo", "/dist/", "/data/")
 
 
 def files(suffix):
-    """Arquivos da skill com a extensão dada."""
+    """Arquivos da skill com a extensão dada.
+
+    Args:
+        suffix (str): A extensão.
+
+    Returns:
+        list: Os arquivos.
+    """
     return sorted(path for path in ROOT.rglob(f"*{suffix}") if path.is_file() and not any(part in f"/{path.relative_to(ROOT)}" for part in SKIPPED))
 
 
@@ -20,7 +27,14 @@ PYTHON, SHELL = files(".py"), files(".sh")
 
 
 def name_of(path):
-    """Caminho curto, para o nome do teste."""
+    """Caminho curto, para o nome do teste.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        str: O caminho.
+    """
     return str(path.relative_to(ROOT))
 
 
@@ -30,6 +44,69 @@ def test_python_has_docblocks(path):
     tree = ast.parse(path.read_text(encoding="utf8"))
     missing = [] if ast.get_docstring(tree) else ["(módulo)"]
     missing += [node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and not ast.get_docstring(node)]
+    assert not missing
+
+
+def returns_value(function):
+    """Diz se a função devolve algo, sem contar as funções dentro dela.
+
+    Args:
+        function (ast.FunctionDef): A função.
+
+    Returns:
+        bool: True se há um return com valor ou um yield.
+    """
+    pending = list(function.body)
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        if isinstance(node, (ast.Yield, ast.YieldFrom)) or (isinstance(node, ast.Return) and node.value is not None):
+            return True
+        pending += ast.iter_child_nodes(node)
+    return False
+
+
+def undocumented(function):
+    """O que falta no docblock de uma função, no estilo do Google.
+
+    Args:
+        function (ast.FunctionDef): A função.
+
+    Returns:
+        list: Parâmetros sem descrição, e Returns quando ele falta.
+    """
+    text = ast.get_docstring(function) or ""
+    arguments = [*function.args.posonlyargs, *function.args.args, function.args.vararg, *function.args.kwonlyargs, function.args.kwarg]
+    # o usuário conectado chega sozinho em toda rota do painel
+    names = [argument.arg for argument in arguments if argument and argument.arg not in ("self", "cls", "user")]
+    described = re.findall(r"^\s+\*{0,2}(\w+)(?: \([^\n]+\))?: \S", text.partition("Args:")[2], re.MULTILINE)
+    missing = [name for name in names if name not in described]
+    return missing + ([] if not returns_value(function) or re.search(r"^(Returns|Yields):$", text, re.MULTILINE) else ["Returns"])
+
+
+@pytest.mark.parametrize("path", PYTHON, ids=name_of)
+def test_docblock_describes_arguments(path):
+    """Todo parâmetro e todo retorno está descrito. Ficam de fora os testes e as fixtures, cujos parâmetros são nomes do pytest."""
+    problems = {}
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf8"))):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("test_") and "fixture" not in "".join(map(ast.dump, node.decorator_list)):
+            if undocumented(node):
+                problems[node.name] = undocumented(node)
+    assert not problems
+
+
+@pytest.mark.parametrize("path", [path for path in PYTHON if "tests" not in path.parts], ids=name_of)
+def test_constants_have_comments(path):
+    """Toda constante de módulo tem um comentário, na linha dela ou acima."""
+    text = path.read_text(encoding="utf8")
+    lines, missing = text.splitlines(), []
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.Assign):
+            names = [name.id for target in node.targets for name in getattr(target, "elts", [target]) if isinstance(name, ast.Name)]
+            is_constant = bool(names) and all(re.fullmatch(r"_?[A-Z][A-Z0-9_]+", name) for name in names)
+            if is_constant and "#" not in lines[node.lineno - 1] and not lines[node.lineno - 2].strip().startswith("#"):
+                missing += names
     assert not missing
 
 

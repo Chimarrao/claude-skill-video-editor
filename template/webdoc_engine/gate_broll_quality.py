@@ -13,7 +13,15 @@ REQUIRED_HEIGHT = 1080
 
 
 def classify_height(height, reason=None):
-    """Devolve (situação, explicação): `ok`, `exception` ou `bad`."""
+    """Devolve (situação, explicação): `ok`, `exception` ou `bad`.
+
+    Args:
+        height (int): Altura, em pixels.
+        reason (Optional[str]): Justificativa da exceção.
+
+    Returns:
+        tuple: Situação e explicação.
+    """
     if height == REQUIRED_HEIGHT:
         return "ok", ""
     if height > REQUIRED_HEIGHT:
@@ -24,7 +32,17 @@ def classify_height(height, reason=None):
 
 
 def check(sources, used, exceptions, height_of):
-    """Confere as fontes `used`. `height_of` recebe o ID do vídeo e devolve a altura. Devolve (reprovadas, exceções)."""
+    """Confere as fontes `used`. `height_of` recebe o ID do vídeo e devolve a altura. Devolve (reprovadas, exceções).
+
+    Args:
+        sources (dict): Fontes de vídeo, por letra.
+        used (set): Letras usadas no plano.
+        exceptions (dict): Justificativa por letra.
+        height_of (Callable): Devolve a altura de um vídeo.
+
+    Returns:
+        tuple: Reprovadas e exceções.
+    """
     failed, accepted = [], []
     for letter in sorted(used):
         video_id = sources[letter]
@@ -37,7 +55,11 @@ def check(sources, used, exceptions, height_of):
 
 
 def main():
-    """Confere as fontes usadas no plano (ou todas, se ainda não há plano)."""
+    """Confere as fontes usadas no plano (ou todas, se ainda não há plano).
+
+    Returns:
+        int: 1 se algo reprovar.
+    """
     import blocks as config
 
     plan = project.read_json(project.ANIMATION_DIR / "plan.json")

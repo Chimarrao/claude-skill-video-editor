@@ -24,7 +24,15 @@ def test_settings(tmp_path, monkeypatch):
 
 # ---------- Groq ----------
 def word(text, start):
-    """Palavra de 0,4 s."""
+    """Palavra de 0,4 s.
+
+    Args:
+        text (str): Texto.
+        start (float): Início, em segundos.
+
+    Returns:
+        dict: A palavra.
+    """
     return {"word": text, "start": start, "end": start + 0.4}
 
 
@@ -45,7 +53,17 @@ def test_blocks_never_cut_a_phrase(tmp_path, monkeypatch):
     monkeypatch.setattr(groq_speech, "MAX_BLOCK", 3)
 
     def answer(url, headers, body, timeout):
-        """Duas frases por bloco."""
+        """Duas frases por bloco.
+
+        Args:
+            url (str): Endereço.
+            headers (dict): Cabeçalhos.
+            body (bytes): Corpo do pedido.
+            timeout (float): Limite de espera, em segundos.
+
+        Returns:
+            dict: A resposta.
+        """
         asked.append(body)
         return {"words": [word("um", 0.1), word("dois", 2.0)], "segments": [{"start": 0, "end": 1, "text": "um"}, {"start": 2, "end": 3, "text": "dois"}]}
 
@@ -62,7 +80,12 @@ def test_no_credits(tmp_path, monkeypatch):
     monkeypatch.setattr(groq_speech, "get_setting", lambda name: "chave")
 
     def refuse(*arguments, **options):
-        """Resposta de limite atingido."""
+        """Resposta de limite atingido.
+
+        Args:
+            *arguments (Any): Ignorados.
+            **options (Any): Ignoradas.
+        """
         raise web.HttpError(429, "rate limit")
 
     monkeypatch.setattr(groq_speech, "request_json", refuse)
@@ -72,13 +95,28 @@ def test_no_credits(tmp_path, monkeypatch):
 
 # ---------- backup ----------
 def remote(name, size=3, modified=0, sha1="", version="1"):
-    """Arquivo guardado no bucket."""
+    """Arquivo guardado no bucket.
+
+    Args:
+        name (str): Nome.
+        size (int): Bytes.
+        modified (int): Data, em milissegundos.
+        sha1 (str): Hash do conteúdo.
+        version (str): Identificador da versão.
+
+    Returns:
+        RemoteFile: O arquivo.
+    """
     return b2_client.RemoteFile(version, name, size, sha1, modified)
 
 
 @pytest.fixture
 def files(tmp_path):
-    """Três arquivos locais de 3 bytes."""
+    """Três arquivos locais de 3 bytes.
+
+    Returns:
+        dict: Arquivo por nome.
+    """
     found = {}
     for name in "abc":
         (tmp_path / name).write_text(name * 3)
@@ -126,7 +164,12 @@ def test_old_version_leaves_only_after_the_new_one_arrives(files):
     deleted = []
 
     def upload(path, name):
-        """Falha em um dos arquivos."""
+        """Falha em um dos arquivos.
+
+        Args:
+            path (Path): Caminho do arquivo.
+            name (str): Nome.
+        """
         if name == "b":
             raise web.HttpError(500, "erro")
 
@@ -142,7 +185,15 @@ def test_retry_only_when_it_helps(monkeypatch):
     attempts = []
 
     def fail(status, times):
-        """Ação que falha algumas vezes."""
+        """Ação que falha algumas vezes.
+
+        Args:
+            status (int): Código HTTP do erro.
+            times (int): Falhas antes do acerto.
+
+        Returns:
+            str: ok.
+        """
         attempts.append(status)
         if len(attempts) <= times:
             raise web.HttpError(status, "")

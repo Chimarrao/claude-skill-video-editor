@@ -11,16 +11,20 @@ from pathlib import Path
 
 from asset_store import store
 
+# Pasta dos vídeos, a partir da raiz da skill
 FOLDER = "videos/stock"
+# Extensões aceitas
 EXTENSIONS = (".mp4", ".mov", ".m4v", ".webm", ".mkv")
 # Menor lado aceito sem justificativa: Full HD, em pé ou deitado
 MIN_SIDE = 1080
+# Colunas da tabela, na ordem de criação
 COLUMNS = {
     "name": "TEXT PRIMARY KEY", "file": "TEXT", "subject": "TEXT", "description": "TEXT", "tags": "TEXT", "source": "TEXT", "source_url": "TEXT", "artist": "TEXT", "license": "TEXT",
     "duration": "REAL", "width": "INTEGER", "height": "INTEGER", "fps": "REAL", "codec": "TEXT", "bytes": "INTEGER", "sha256": "TEXT", "added": "TEXT",
     "exception": "TEXT",  # por que entrou abaixo de Full HD
     "remote_id": "INTEGER", "remote_folder": "INTEGER", "uploaded": "TEXT",
 }
+# Colunas que podem ser alteradas à mão
 EDITABLE = ("subject", "description", "tags", "source", "source_url", "artist", "license")
 # Largura da miniatura
 THUMB_WIDTH = 480

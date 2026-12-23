@@ -15,12 +15,18 @@ from . import config
 _lock = threading.RLock()
 _cache = dict(mtime=0.0, data=None)
 
+# Categoria do banco para cada tipo do catálogo
 KIND_CATEGORY = dict(logo="logo", tela="screen", foto="photo", obj="object")
+# Extensões de imagem aceitas
 EXTS = ("png", "jpg", "jpeg", "webp", "svg", "gif")
 
 
 def load() -> dict:
-    """Catálogo de imagens, relido só quando o arquivo muda."""
+    """Catálogo de imagens, relido só quando o arquivo muda.
+
+    Returns:
+        dict: Imagens e assuntos.
+    """
     with _lock:
         m = config.CATALOG.stat().st_mtime if config.CATALOG.exists() else 0
         if _cache["data"] is None or m != _cache["mtime"]:
@@ -30,7 +36,12 @@ def load() -> dict:
 
 
 def save(data: dict, backup: bool = True) -> None:
-    """Grava o catálogo no mesmo formato dos scripts da skill (indent=1, chaves ordenadas), de forma atômica; guarda 1 backup por dia."""
+    """Grava o catálogo no mesmo formato dos scripts da skill (indent=1, chaves ordenadas), de forma atômica; guarda 1 backup por dia.
+
+    Args:
+        data (dict): Catálogo completo.
+        backup (bool): Guarda uma cópia antes.
+    """
     with _lock:
         if backup and config.CATALOG.exists():
             b = config.BACKUPS / f"image_catalog.{time.strftime('%Y%m%d')}.json"
@@ -44,22 +55,47 @@ def save(data: dict, backup: bool = True) -> None:
 
 
 def images() -> dict:
-    """Só as imagens do catálogo."""
+    """Só as imagens do catálogo.
+
+    Returns:
+        dict: Registro de cada imagem, por nome.
+    """
     return load().get("images", {})
 
 
 def category_of(entry: dict) -> str:
-    """Categoria do banco para o tipo da imagem."""
+    """Categoria do banco para o tipo da imagem.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+
+    Returns:
+        str: Categoria usada no banco.
+    """
     return KIND_CATEGORY.get(entry.get("kind"), "object")
 
 
 def is_public(entry: dict) -> bool:
-    """Regra do banco público (scripts/build_public_db.py): só logos/ícones livres e de boa qualidade."""
+    """Regra do banco público (scripts/build_public_db.py): só logos/ícones livres e de boa qualidade.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+
+    Returns:
+        bool: True se ela pode ser publicada.
+    """
     return category_of(entry) in ("logo", "icon") and (entry.get("quality") or "ok") == "ok" and not entry.get("nonfree")
 
 
 def public_reason(entry: dict) -> str:
-    """Explica por que a imagem vai, ou não, para o repositório público."""
+    """Explica por que a imagem vai, ou não, para o repositório público.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+
+    Returns:
+        str: A explicação.
+    """
     if is_public(entry):
         return "vai para o GitHub (logo livre e ok)"
     why = []
@@ -73,12 +109,26 @@ def public_reason(entry: dict) -> str:
 
 
 def file_of(entry: dict) -> Path:
-    """Caminho do arquivo da imagem."""
+    """Caminho do arquivo da imagem.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+
+    Returns:
+        Path: O arquivo, que pode não existir.
+    """
     return config.LIB / (entry.get("file") or "")
 
 
 def sha1_of(path: Path) -> str:
-    """SHA-1 de um arquivo."""
+    """SHA-1 de um arquivo.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        str: O hash.
+    """
     h = hashlib.sha1()
     with open(path, "rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""):
@@ -87,7 +137,12 @@ def sha1_of(path: Path) -> str:
 
 
 def recount_subjects(data: dict, only=None) -> None:
-    """Atualiza data['subjects'][slug]['images'] SÓ para os assuntos afetados (`only`): contar tudo mudaria os números históricos da colheita."""
+    """Atualiza data['subjects'][slug]['images'] SÓ para os assuntos afetados (`only`): contar tudo mudaria os números históricos da colheita.
+
+    Args:
+        data (dict): Catálogo completo.
+        only (set): Assuntos afetados.
+    """
     only = {x for x in (only or []) if x}
     if not only:
         return
@@ -105,7 +160,11 @@ def recount_subjects(data: dict, only=None) -> None:
 
 # ---------------- banco privado ----------------
 def db() -> Optional[sqlite3.Connection]:
-    """Conexão com o banco privado, ou None se ele não existir."""
+    """Conexão com o banco privado, ou None se ele não existir.
+
+    Returns:
+        Optional[sqlite3.Connection]: A conexão, ou None.
+    """
     if not config.ASSETS_DB.exists():
         return None
     c = sqlite3.connect(config.ASSETS_DB, timeout=20)
@@ -114,7 +173,14 @@ def db() -> Optional[sqlite3.Connection]:
 
 
 def db_row(name: str) -> Optional[dict]:
-    """Linha da imagem no banco, ou None."""
+    """Linha da imagem no banco, ou None.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        Optional[dict]: A linha, ou None.
+    """
     c = db()
     if not c:
         return None
@@ -126,7 +192,14 @@ def db_row(name: str) -> Optional[dict]:
 
 
 def db_delete(name: str) -> bool:
-    """Apaga a imagem do banco; diz se apagou."""
+    """Apaga a imagem do banco; diz se apagou.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        bool: True se havia o que apagar.
+    """
     c = db()
     if not c:
         return False
@@ -139,7 +212,12 @@ def db_delete(name: str) -> bool:
 
 
 def db_update_meta(name: str, fields: dict) -> None:
-    """Atualiza os metadados da imagem no banco."""
+    """Atualiza os metadados da imagem no banco.
+
+    Args:
+        name (str): Nome.
+        fields (dict): Valores por coluna.
+    """
     c = db()
     if not c:
         return

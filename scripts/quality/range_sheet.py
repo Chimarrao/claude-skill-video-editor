@@ -17,7 +17,15 @@ WIDTH, HEIGHT = 320, 180
 
 
 def sample_times(ranges, step):
-    """Instantes a amostrar nos trechos "início:fim" dados."""
+    """Instantes a amostrar nos trechos "início:fim" dados.
+
+    Args:
+        ranges (list): Trechos no formato início:fim.
+        step (float): Intervalo entre as amostras, em segundos.
+
+    Returns:
+        list: Os instantes.
+    """
     times = []
     for text in ranges:
         start, end = (float(value) for value in text.split(":"))
@@ -29,7 +37,11 @@ def sample_times(ranges, step):
 
 
 def main(arguments=None):
-    """Monta e grava a folha."""
+    """Monta e grava a folha.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Folha de contato de trechos de um vídeo")
     parser.add_argument("video")
     parser.add_argument("output")

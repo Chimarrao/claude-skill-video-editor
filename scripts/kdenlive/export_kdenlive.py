@@ -19,7 +19,15 @@ import project_writer
 
 
 def replace_prefix(path, replacements):
-    """Aplica a primeira troca `antigo=novo` que servir ao começo do caminho."""
+    """Aplica a primeira troca `antigo=novo` que servir ao começo do caminho.
+
+    Args:
+        path (str): Caminho original.
+        replacements (list): Trocas no formato antigo=novo.
+
+    Returns:
+        str: O caminho.
+    """
     for replacement in replacements:
         old, new = replacement.split("=", 1)
         if path.startswith(old):
@@ -28,7 +36,14 @@ def replace_prefix(path, replacements):
 
 
 def main(arguments=None):
-    """Lê o rascunho, confere a mídia e grava o projeto. Devolve o código de saída."""
+    """Lê o rascunho, confere a mídia e grava o projeto. Devolve o código de saída.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+
+    Returns:
+        int: Código de saída.
+    """
     parser = argparse.ArgumentParser(description="Rascunho do CapCut -> projeto do Kdenlive")
     parser.add_argument("draft", type=Path)
     parser.add_argument("--output", type=Path)

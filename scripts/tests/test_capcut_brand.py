@@ -149,7 +149,14 @@ for a0, a1, s in segments("narration"):
 
 
 def merge_touching(pieces):
-    """Junta segmentos que se encostam: o avatar pode ser um só ou vários em sequência."""
+    """Junta segmentos que se encostam: o avatar pode ser um só ou vários em sequência.
+
+    Args:
+        pieces (list): Segmentos em ordem.
+
+    Returns:
+        list: Os segmentos unidos.
+    """
     joined = []
     for start, end, _ in pieces:
         if joined and start <= joined[-1][1] + 0.034:

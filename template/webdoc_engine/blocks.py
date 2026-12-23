@@ -6,10 +6,13 @@ PEOPLE=set()      # letras com gente em cena -> 1,5x
 ALT=[]            # ordem das fontes reservas quando a da dica não tem trecho livre
 BAD={}            # letra -> [(início,fim)] em segundos da fonte que NÃO podem ser usados (legenda queimada, webcam, logo de canal, propaganda)
 LOWRES_OK={}      # exceções declaradas abaixo de 1080p
+# Velocidade padrão dos clipes
 SPEED=2.0
+# Velocidade dos clipes com pessoas em cena
 SPEED_PEOPLE=1.5
 MIN_F=2.5         # vão menor que isso vira A-roll
 MAX_F=12.0        # clipe mais longo que isso é dividido
+# Folga em volta dos clipes, em segundos
 PAD=0.0
 PAGES=[]          # prints com marca-texto: (âncora, duração, página, [(marca, âncora)])
 CUTS=[]           # âncoras em que o B-roll troca de fonte

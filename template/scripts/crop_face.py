@@ -13,11 +13,21 @@ from PIL import Image
 OUTPUT_SIDE = 600
 # O recorte tem esta quantidade de larguras de rosto
 FACE_MARGIN = 2.6
+# Extensões de imagem
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png")
 
 
 def face_square(width, height, face=None):
-    """Quadrado (esquerda, topo, lado) do recorte, sempre dentro da imagem. `face` é (x, y, largura, altura) ou None."""
+    """Quadrado (esquerda, topo, lado) do recorte, sempre dentro da imagem. `face` é (x, y, largura, altura) ou None.
+
+    Args:
+        width (int): Largura, em pixels.
+        height (int): Altura, em pixels.
+        face (Optional[tuple]): Rosto encontrado.
+
+    Returns:
+        tuple: Esquerda, topo e lado.
+    """
     if face is None:
         center_x, center_y, side = width / 2, height * 0.38, min(width, height)
     else:
@@ -29,7 +39,16 @@ def face_square(width, height, face=None):
 
 
 def largest_face(path, detector, width):
-    """Maior rosto encontrado na foto, ou None."""
+    """Maior rosto encontrado na foto, ou None.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        detector (cv2.CascadeClassifier): Detector de rostos.
+        width (int): Largura usada na detecção.
+
+    Returns:
+        Optional[tuple]: O rosto, ou None.
+    """
     import cv2
 
     gray = cv2.cvtColor(cv2.imread(str(path)), cv2.COLOR_BGR2GRAY)
@@ -39,7 +58,11 @@ def largest_face(path, detector, width):
 
 
 def main(arguments):
-    """Recorta todas as fotos da pasta."""
+    """Recorta todas as fotos da pasta.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     import cv2
 
     source, target = Path(arguments[0]), Path(arguments[1])

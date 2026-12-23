@@ -18,7 +18,16 @@ os.makedirs(tmp / "database")
 
 
 def img(name, sha, subject="x"):
-    """Cria um arquivo de imagem falso e o registro dele."""
+    """Cria um arquivo de imagem falso e o registro dele.
+
+    Args:
+        name (str): Nome.
+        sha (str): Conteúdo que identifica a imagem.
+        subject (str): Assunto.
+
+    Returns:
+        dict: O registro.
+    """
     (Path(h.LIB) / f"{name}.png").write_bytes(b"x" * 10)
     return dict(name=name, file=f"{name}.png", subject=subject, kind="logo", sha1=sha, source_key=f"en:File:{name}")
 

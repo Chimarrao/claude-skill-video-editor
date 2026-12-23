@@ -23,7 +23,14 @@ ENGINE_DIR = project.ANIMATION_DIR / "engine"
 
 
 def page_blocks(times):
-    """Blocos dos prints com marca-texto e os dados de cada página. Devolve (blocos, {página: dados})."""
+    """Blocos dos prints com marca-texto e os dados de cada página. Devolve (blocos, {página: dados}).
+
+    Args:
+        times (dict): Segundo de cada âncora.
+
+    Returns:
+        tuple: Blocos e dados das páginas.
+    """
     blocks, pages = [], {}
     for anchor, length, page, marks in config.PAGES:
         start = anchors.parse_time(anchor, times)
@@ -34,13 +41,25 @@ def page_blocks(times):
 
 
 def write_scene_data(blocks, times, pages, end, duration):
-    """Grava engine/data.js, de onde a cena lê tempos e blocos."""
+    """Grava engine/data.js, de onde a cena lê tempos e blocos.
+
+    Args:
+        blocks (list): Blocos do vídeo, com tipo, início e fim.
+        times (dict): Segundo de cada âncora.
+        pages (dict): Dados de cada página mostrada.
+        end (float): Fim, em segundos.
+        duration (float): Duração, em segundos.
+    """
     data = {"END": end, "DUR": round(duration, 2), "T": times, "BLK": blocks, "PAGES": pages, "MAXSHIFT": 6}
     (ENGINE_DIR / "data.js").write_text(f"window.D={json.dumps(data, ensure_ascii=False)};", encoding="utf8")
 
 
 def scene_intervals():
-    """Abre a cena no Chrome e devolve os intervalos de animação que ela registrou."""
+    """Abre a cena no Chrome e devolve os intervalos de animação que ela registrou.
+
+    Returns:
+        list: Pares (início, fim).
+    """
     subprocess.check_call(["node", "ivdump.mjs"], cwd=ENGINE_DIR)
     dump = project.read_json(project.ANIMATION_DIR / "iv.json")
     for message in dump["drop"]:
@@ -49,13 +68,24 @@ def scene_intervals():
 
 
 def footage_rules(times):
-    """Converte o blocks.py nas regras usadas pela linha do tempo."""
+    """Converte o blocks.py nas regras usadas pela linha do tempo.
+
+    Args:
+        times (dict): Segundo de cada âncora.
+
+    Returns:
+        FootageRules: As regras.
+    """
     hints = sorted((anchors.parse_time(moment, times), letter, second) for moment, letter, second in config.HINTS)
     return timeline.FootageRules(config.SRC, hints, config.SPEED, config.SPEED_PEOPLE, set(config.PEOPLE), config.ALT, config.FIXED)
 
 
 def build_plan():
-    """Calcula o plano completo e grava data.js e plan.json. Devolve o plano."""
+    """Calcula o plano completo e grava data.js e plan.json. Devolve o plano.
+
+    Returns:
+        dict: O plano.
+    """
     sync_images.main()
     times, missing = anchors.resolve_times(anchors.load_anchors(), anchors.load_words())
     if missing:
@@ -86,7 +116,11 @@ def build_plan():
 
 
 def main():
-    """Gera o plano, mostra o resumo e roda os gates imediatos."""
+    """Gera o plano, mostra o resumo e roda os gates imediatos.
+
+    Returns:
+        int: 1 se algum gate reprovar.
+    """
     plan = build_plan()
     footage_seconds = sum(clip["dur"] for clip in plan["clips"])
     animated = [block for block in plan["blocks"] if block["k"] == "A"]

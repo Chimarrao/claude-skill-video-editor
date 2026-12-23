@@ -27,7 +27,17 @@ LIST_INTERVAL, LIST_DWELL = 1.2, 1.6
 
 # ---------- tempos ----------
 def keep_dwell(times, floor, end, gap):
-    """Antecipa as últimas entradas para que nada só pisque na tela, sem passar de `floor` nem mudar a ordem."""
+    """Antecipa as últimas entradas para que nada só pisque na tela, sem passar de `floor` nem mudar a ordem.
+
+    Args:
+        times (list): Entradas, em segundos.
+        floor (float): Limite mais cedo.
+        end (float): Fim, em segundos.
+        gap (float): Tempo mínimo entre entradas.
+
+    Returns:
+        list: As entradas ajustadas.
+    """
     moved, ceiling = {}, end - MIN_DWELL
     for moment in sorted(set(times), reverse=True):
         moved[moment] = min(moment, ceiling)
@@ -39,7 +49,15 @@ def keep_dwell(times, floor, end, gap):
 
 
 def name_beats(start, times):
-    """Instante -> nome do evento: a entrada da cena é "in", as demais b1, b2…"""
+    """Instante -> nome do evento: a entrada da cena é "in", as demais b1, b2…
+
+    Args:
+        start (float): Início, em segundos.
+        times (list): Entradas, em segundos.
+
+    Returns:
+        dict: Nome por instante.
+    """
     names = {start: "in"}
     for moment in times:
         names.setdefault(moment, f"b{len(names)}")
@@ -47,33 +65,81 @@ def name_beats(start, times):
 
 
 def beat_events(scene_id, names):
-    """Eventos das entradas, em ordem de tempo."""
+    """Eventos das entradas, em ordem de tempo.
+
+    Args:
+        scene_id (str): Identificador da cena.
+        names (dict): Nome por instante.
+
+    Returns:
+        list: Os eventos.
+    """
     return [(f"{scene_id}-{names[moment]}", moment) for moment in sorted(names)]
 
 
 def clips_of(scene_id):
-    """Janelas de clipe da cena."""
+    """Janelas de clipe da cena.
+
+    Args:
+        scene_id (str): Identificador da cena.
+
+    Returns:
+        list: As janelas.
+    """
     return state.clip_windows.get(scene_id, [])
 
 
 def hidden_by(clip, moment):
-    """Este clipe esconde as peças neste instante?"""
+    """Este clipe esconde as peças neste instante?
+
+    Args:
+        clip (tuple): Janela do clipe.
+        moment (float): Instante, em segundos.
+
+    Returns:
+        bool: True se esconde.
+    """
     return clip[0] - settings.clip_lead - 0.05 <= moment < clip[1] + settings.clip_margin
 
 
 def hidden_at(scene_id, moment, scene_end):
-    """Instante em que uma peça que entrou em `moment` some: no próximo clipe ou no fim da cena."""
+    """Instante em que uma peça que entrou em `moment` some: no próximo clipe ou no fim da cena.
+
+    Args:
+        scene_id (str): Identificador da cena.
+        moment (float): Instante, em segundos.
+        scene_end (float): Fim da cena, em segundos.
+
+    Returns:
+        float: O instante.
+    """
     return min([start - settings.clip_lead for start, _ in clips_of(scene_id) if start - settings.clip_lead > moment] + [scene_end])
 
 
 def plain_text(line):
-    """Linha de título sem as marcas de cor."""
+    """Linha de título sem as marcas de cor.
+
+    Args:
+        line (str): Linha do título.
+
+    Returns:
+        str: O texto.
+    """
     return re.sub(r"\*([a-z]:)?", "", line)
 
 
 # ---------- grafo em tela cheia ----------
 def graph_times(scene, start, end):
-    """Entrada de cada item: na palavra dele e nunca colado no anterior."""
+    """Entrada de cada item: na palavra dele e nunca colado no anterior.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        list: As entradas.
+    """
     current, times = start, []
     for item in scene["items"]:
         moment = current
@@ -92,7 +158,16 @@ def graph_times(scene, start, end):
 
 
 def build_graph(scene, start, end):
-    """Grafo em tela cheia."""
+    """Grafo em tela cheia.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        tuple: Cena e eventos.
+    """
     items, scene_id = scene["items"], scene["id"]
     for item in items:
         resolve_image(item)
@@ -114,7 +189,13 @@ class CompositeScene:
     """Item da lista, cartela ou bloco: várias peças, cada uma na sua região, em volta dos clipes."""
 
     def __init__(self, scene, start, end):
-        """Janela da cena; no item com menu, as peças só entram depois dele."""
+        """Janela da cena; no item com menu, as peças só entram depois dele.
+
+        Args:
+            scene (dict): Cena do plano.
+            start (float): Início, em segundos.
+            end (float): Fim, em segundos.
+        """
         self.scene, self.id = scene, scene["id"]
         self.start, self.end, self.leave = start, end, end - EXIT_TIME
         self.floor = start + (MENU_DURATION if scene.get("menu") else 0)
@@ -122,7 +203,11 @@ class CompositeScene:
         self.graph_events = []
 
     def build(self):
-        """Monta a cena."""
+        """Monta a cena.
+
+        Returns:
+            tuple: Cena e eventos.
+        """
         self.find_times()
         self.drop_short_pieces()
         drawn = [{"slot": piece["slot"], "kind": piece["kind"], "props": self.props_of(piece, moment), "beat": self.names[moment]} for piece, moment in zip(self.pieces, self.times)]
@@ -135,7 +220,11 @@ class CompositeScene:
         return output, sorted(beat_events(self.id, self.names) + self.graph_events + clip_events, key=lambda event: event[1])
 
     def item_header(self):
-        """Menu e cartela do item da lista."""
+        """Menu e cartela do item da lista.
+
+        Returns:
+            dict: Dados do menu e da cartela.
+        """
         number, logo = self.scene["idx"], self.scene.get("logo")
         name, _, color = settings.menu[number - 1]
         return {
@@ -160,7 +249,12 @@ class CompositeScene:
         self.names = name_beats(self.start, self.times)
 
     def leave_clips(self, number, piece):
-        """Empurra para depois do clipe a peça que entraria durante ele."""
+        """Empurra para depois do clipe a peça que entraria durante ele.
+
+        Args:
+            number (int): Posição da peça.
+            piece (dict): Peça da animação.
+        """
         moment = self.times[number]
         for clip_start, clip_end in clips_of(self.id):
             if hidden_by((clip_start, clip_end), moment):
@@ -183,34 +277,82 @@ class CompositeScene:
 
     # ----- conteúdo das peças -----
     def props_of(self, piece, moment):
-        """Dados finais da peça: medidas das imagens, ícones prontos e, nos grafos e títulos, os cálculos próprios."""
+        """Dados finais da peça: medidas das imagens, ícones prontos e, nos grafos e títulos, os cálculos próprios.
+
+        Args:
+            piece (dict): Peça da animação.
+            moment (float): Instante, em segundos.
+
+        Returns:
+            dict: Os dados prontos.
+        """
         prepare = {"logo": self.logo_props, "freelogo": self.free_logo_props, "facts": self.facts_props, "section": self.section_props, "graph": self.graph_props, "title": self.title_props}.get(piece["kind"])
         props = dict(piece["props"])
         return prepare(props, moment) if prepare else props
 
     def logo_props(self, props, _moment):
-        """Logo com nome: só falta a proporção."""
+        """Logo com nome: só falta a proporção.
+
+        Args:
+            props (dict): Dados da peça.
+            _moment (float): Instante de entrada; não é usado.
+
+        Returns:
+            dict: Os dados prontos.
+        """
         return {**props, "asp": rounded_aspect(props.get("logo"))}
 
     def free_logo_props(self, props, _moment):
-        """Logo solta: decide se precisa de cartão."""
+        """Logo solta: decide se precisa de cartão.
+
+        Args:
+            props (dict): Dados da peça.
+            _moment (float): Instante de entrada; não é usado.
+
+        Returns:
+            dict: Os dados prontos.
+        """
         forced = props.get("plate_forced")
         return {**props, "asp": rounded_aspect(props["logo"]), "plate": needs_plate(props["logo"]) if forced is None else bool(forced)}
 
     def facts_props(self, props, _moment):
-        """Fatos: ícones prontos."""
+        """Fatos: ícones prontos.
+
+        Args:
+            props (dict): Dados da peça.
+            _moment (float): Instante de entrada; não é usado.
+
+        Returns:
+            dict: Os dados prontos.
+        """
         lines = [{"icon": resolve_icon(line["icon"]), "text": line["text"], **({"color": line["color"]} if line.get("color") else {})} for line in props["lines"]]
         return {**props, "lines": lines}
 
     def section_props(self, props, _moment):
-        """Cartela: avisa sobre logo que não é quadrada, porque todas saem do mesmo tamanho."""
+        """Cartela: avisa sobre logo que não é quadrada, porque todas saem do mesmo tamanho.
+
+        Args:
+            props (dict): Dados da peça.
+            _moment (float): Instante de entrada; não é usado.
+
+        Returns:
+            dict: Os dados prontos.
+        """
         for logo in props["logos"]:
             if not 0.77 <= aspect(logo) <= 1.3:
                 state.warn(self.id, f"logo '{logo}' da Section não é quadrado ({aspect(logo):.2f}:1): use a versão quadrada/ícone (ex.: logo_win11_icone em vez de logo_microsoft)")
         return props
 
     def title_props(self, props, moment):
-        """Título: tamanho da letra, e duração que termina antes da próxima entrada, porque ele cobre o palco."""
+        """Título: tamanho da letra, e duração que termina antes da próxima entrada, porque ele cobre o palco.
+
+        Args:
+            props (dict): Dados da peça.
+            moment (float): Instante, em segundos.
+
+        Returns:
+            dict: Os dados prontos.
+        """
         lines = [plain_text(line) for line in props["lines"]]
         typing = 0.7 + sum(max(0.07, len(word) * 0.028) + 0.04 for line in lines for word in line.split())
         upcoming = [later for later in self.times if later > moment + 0.05] + [self.leave]
@@ -227,7 +369,15 @@ class CompositeScene:
 
     # ----- grafo como peça -----
     def graph_props(self, props, moment):
-        """Grafo dentro da cena: layout, tempos dos itens e ampliação."""
+        """Grafo dentro da cena: layout, tempos dos itens e ampliação.
+
+        Args:
+            props (dict): Dados da peça.
+            moment (float): Instante, em segundos.
+
+        Returns:
+            dict: Os dados prontos.
+        """
         items = props["items"]
         for item in items:
             resolve_image(item)
@@ -243,7 +393,15 @@ class CompositeScene:
         return {"items": placed, "edges": edges, "events": events, "zoom": zoom, "dx": shift_x, "dy": shift_y}
 
     def graph_item_events(self, items, moment):
-        """Evento de entrada de cada item do grafo; None para quem entra junto do anterior."""
+        """Evento de entrada de cada item do grafo; None para quem entra junto do anterior.
+
+        Args:
+            items (list): Itens do grafo.
+            moment (float): Instante, em segundos.
+
+        Returns:
+            list: Evento de cada item, ou None.
+        """
         events, current = [], moment
         for number, item in enumerate(items):
             if item.get("at") is None:
@@ -262,7 +420,11 @@ class CompositeScene:
         return events
 
     def check_graph_completes(self, moment):
-        """Avisa quando o último item entra e o grafo some logo em seguida."""
+        """Avisa quando o último item entra e o grafo some logo em seguida.
+
+        Args:
+            moment (float): Instante, em segundos.
+        """
         last = max([entry for _, entry in self.graph_events] + [moment])
         hides = hidden_at(self.id, moment, self.leave)
         needed = 2.5 if hides < self.leave else 1.5
@@ -270,7 +432,14 @@ class CompositeScene:
             state.warn(self.id, f"grafo de {moment:.1f}s não completa: último item em {last:.1f}s e some em {hides:.1f}s (< {needed} s completo); antecipe os itens, encurte o grafo ou mova o clipe (animação 'só de um lado' é proibida)")
 
     def enlarge(self, placed):
-        """Amplia o grafo até onde cabe e o centraliza pelo que aparece. Devolve (ampliação, deslocamento x, deslocamento y)."""
+        """Amplia o grafo até onde cabe e o centraliza pelo que aparece. Devolve (ampliação, deslocamento x, deslocamento y).
+
+        Args:
+            placed (list): Itens já posicionados.
+
+        Returns:
+            tuple: Ampliação e deslocamentos.
+        """
         left, top, right, bottom = geometry.visible_bbox(placed)
         # 2 px de folga e arredondamento para baixo: a ampliação nunca estoura a margem
         safe_width, safe_height = (2 * (half - geometry.SAFE - 2) for half in geometry.FRAME_HALF)
@@ -287,7 +456,12 @@ class CompositeScene:
         return zoom, shift_x, shift_y
 
     def check_item_sizes(self, placed, zoom):
-        """Avisa sobre item gigante e sobre grafo pequeno demais."""
+        """Avisa sobre item gigante e sobre grafo pequeno demais.
+
+        Args:
+            placed (list): Itens já posicionados.
+            zoom (float): Ampliação.
+        """
         max_width, max_height = MAX_ITEM_ROUNDS if settings.rounds else MAX_ITEM
         for number, item in enumerate(placed, 1):
             width = max(item.get("pw") or 0, item.get("iw") or 0, item["h"]) * zoom
@@ -299,7 +473,16 @@ class CompositeScene:
 
 
 def build_composite(scene, start, end):
-    """Item da lista, cartela ou bloco."""
+    """Item da lista, cartela ou bloco.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        tuple: Cena e eventos.
+    """
     output, events = CompositeScene(scene, start, end).build()
     life = [(round(entry, 2), round(leave, 2)) for entry, leave in state.piece_life[scene["id"]]]
     if scene.get("menu"):
@@ -312,12 +495,27 @@ def build_composite(scene, start, end):
 
 # ---------- cenas simples ----------
 def fill_life(scene, start, end):
-    """Anota que a cena tem algo na tela do começo ao fim."""
+    """Anota que a cena tem algo na tela do começo ao fim.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+    """
     state.life[scene["id"]] = [(round(start, 2), round(end - EXIT_TIME, 2))]
 
 
 def build_impact(scene, start, end):
-    """Título de impacto em tela cheia, com a letra do tamanho que a maior linha permite."""
+    """Título de impacto em tela cheia, com a letra do tamanho que a maior linha permite.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        tuple: Cena e eventos.
+    """
     fill_life(scene, start, end)
     longest = max(len(plain_text(line)) for line in scene["lines"])
     style = scene.get("style") or settings.title_style
@@ -327,7 +525,16 @@ def build_impact(scene, start, end):
 
 
 def build_timeline(scene, start, end):
-    """Linha do tempo com marcos ancorados na fala."""
+    """Linha do tempo com marcos ancorados na fala.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        tuple: Cena e eventos.
+    """
     fill_life(scene, start, end)
     current, times = start, []
     for _, at in scene["milestones"]:
@@ -341,7 +548,16 @@ def build_timeline(scene, start, end):
 
 
 def build_broll(scene, start, end):
-    """Janela de vídeo: no máximo um rótulo leve, que espera a animação anterior sair."""
+    """Janela de vídeo: no máximo um rótulo leve, que espera a animação anterior sair.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        tuple: Cena e eventos.
+    """
     state.life[scene["id"]] = []
     state.quiet_scenes.add(scene["id"])
     duration = min(float(scene["dur_label"]), end - EXIT_TIME - start - LABEL_DELAY - 1.0)
@@ -363,7 +579,16 @@ def build_broll(scene, start, end):
 
 # ---------- lista curta ----------
 def build_shortlist(scene, start, end):
-    """Lista curta: cartões que entram um a um, com pausas para B-roll."""
+    """Lista curta: cartões que entram um a um, com pausas para B-roll.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        tuple: Cena e eventos.
+    """
     fill_life(scene, start, end)
     scene_id = scene["id"]
     entries = shortlist_times(scene, start, end)
@@ -377,7 +602,16 @@ def build_shortlist(scene, start, end):
 
 
 def shortlist_times(scene, start, end):
-    """Entrada de cada cartão, com espaço entre eles e tempo para ler o último."""
+    """Entrada de cada cartão, com espaço entre eles e tempo para ler o último.
+
+    Args:
+        scene (dict): Cena do plano.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+
+    Returns:
+        list: As entradas.
+    """
     current, search, entries = start + 0.9, start, []
     for number, (icon, _, at) in enumerate(scene["items"]):
         if not icon.startswith("ic:"):
@@ -393,7 +627,18 @@ def shortlist_times(scene, start, end):
 
 
 def shortlist_pause(scene, number, start, end, entries):
-    """Uma pausa da lista: (some, volta). O vídeo só vale dentro dela, com a folga do fade."""
+    """Uma pausa da lista: (some, volta). O vídeo só vale dentro dela, com a folga do fade.
+
+    Args:
+        scene (dict): Cena do plano.
+        number (int): Posição da pausa.
+        start (float): Início, em segundos.
+        end (float): Fim, em segundos.
+        entries (list): Entrada de cada cartão.
+
+    Returns:
+        tuple: Quando some e quando volta.
+    """
     scene_id = scene["id"]
     search = state.pause_windows[scene_id][-1][1] + 0.05 if state.pause_windows.get(scene_id) else start
     leave, back = (float(at) if isinstance(at, (int, float)) else resolve_at(at, search, end, f"{scene_id} (pausa {number})") for at in scene["pauses"][number])
@@ -408,6 +653,7 @@ def shortlist_pause(scene, number, start, end, entries):
     return round(leave, 2), round(back, 2)
 
 
+# Função que monta cada tipo de cena
 BUILDERS = {
     "graph": build_graph, "item": build_composite, "section": build_composite, "impact": build_impact, "timeline": build_timeline, "broll": build_broll, "shortlist": build_shortlist,
 }

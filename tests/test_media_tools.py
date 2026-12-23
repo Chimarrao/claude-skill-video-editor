@@ -237,7 +237,14 @@ def test_commons_search_parsing(tmp_path, monkeypatch):
     assert "gsrlimit=5" in search.search_url("x", 5)
 
     def fake_fetch(url):
-        """Responde à busca e a uma das imagens."""
+        """Responde à busca e a uma das imagens.
+
+        Args:
+            url (str): Endereço.
+
+        Returns:
+            bytes: A resposta.
+        """
         if "api.php" in url:
             return json.dumps(response).encode()
         if url == "t":
@@ -414,7 +421,11 @@ def test_fetch_file_registers_and_skips_repeated(tmp_path, monkeypatch):
 
 # ---------- recortes ----------
 def picture_with_hole():
-    """Quadrado vermelho com miolo branco, sobre branco."""
+    """Quadrado vermelho com miolo branco, sobre branco.
+
+    Returns:
+        Image: A imagem.
+    """
     image = Image.new("RGB", (200, 200), "white")
     draw = ImageDraw.Draw(image)
     draw.rectangle((50, 50, 150, 150), fill=(220, 0, 0))

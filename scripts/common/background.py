@@ -3,11 +3,13 @@
 import subprocess
 from pathlib import Path
 
+# Pasta das imagens da marca
 BRAND = Path(__file__).resolve().parents[2] / "assets" / "brand"
 # O fundo é uma imagem parada; o vídeo sai dela
 IMAGE = BRAND / "background_tux.png"
 # Vídeo de 20 minutos, para o fundo ser um segmento só no CapCut. Fica fora do git e é refeito quando falta
 VIDEO = BRAND / "background_tux_20min.mp4"
+# Duração do vídeo de fundo e do trecho repetido, em segundos, e quadros por segundo
 VIDEO_SECONDS, SAMPLE_SECONDS, FPS = 1200, 30, 30
 # Começo do nome dos arquivos do fundo antigo, guardados só para projetos antigos
 RETIRED_PREFIX = "background_filler"

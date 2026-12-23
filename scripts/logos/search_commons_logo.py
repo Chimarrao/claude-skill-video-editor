@@ -17,6 +17,7 @@ from pathlib import Path
 
 # O Wikimedia exige identificação; sem ela a busca é recusada
 HEADERS = {"User-Agent": "animacao-narracao/1.0 (https://github.com/Chimarrao/claude-skill-video-editor)"}
+# Endereço da API do Wikimedia Commons
 API = "https://commons.wikimedia.org/w/api.php"
 # Largura pedida: o gate de imagens exige pelo menos 500 px no maior lado
 WIDTH = 1000
@@ -25,17 +26,39 @@ PAUSE = 3
 
 
 def fetch(url):
-    """Baixa uma URL e devolve os bytes."""
+    """Baixa uma URL e devolve os bytes.
+
+    Args:
+        url (str): Endereço.
+
+    Returns:
+        bytes: O conteúdo.
+    """
     return urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=40).read()
 
 
 def slug_of(query):
-    """Consulta em forma de nome de arquivo."""
+    """Consulta em forma de nome de arquivo.
+
+    Args:
+        query (str): Texto procurado.
+
+    Returns:
+        str: O nome.
+    """
     return re.sub(r"\W+", "_", query.lower()).strip("_")[:40]
 
 
 def search_url(query, limit):
-    """Endereço da busca de arquivos, já pedindo a miniatura em PNG."""
+    """Endereço da busca de arquivos, já pedindo a miniatura em PNG.
+
+    Args:
+        query (str): Texto procurado.
+        limit (int): Máximo de resultados.
+
+    Returns:
+        str: O endereço.
+    """
     parameters = {
         "action": "query", "format": "json", "generator": "search", "gsrsearch": query, "gsrnamespace": 6, "gsrlimit": limit,
         "prop": "imageinfo", "iiprop": "url|size|mime", "iiurlwidth": WIDTH,
@@ -44,7 +67,14 @@ def search_url(query, limit):
 
 
 def candidates(response):
-    """(título, endereço da imagem, página) de cada resultado, na ordem de relevância."""
+    """(título, endereço da imagem, página) de cada resultado, na ordem de relevância.
+
+    Args:
+        response (dict): Resposta da busca.
+
+    Yields:
+        tuple: Título, endereço da imagem e página.
+    """
     pages = sorted(response.get("query", {}).get("pages", {}).values(), key=lambda page: page.get("index", 0))
     for page in pages:
         info = page["imageinfo"][0]
@@ -52,7 +82,11 @@ def candidates(response):
 
 
 def main(arguments=None):
-    """Busca cada consulta e grava as candidatas; um erro numa delas não interrompe as outras."""
+    """Busca cada consulta e grava as candidatas; um erro numa delas não interrompe as outras.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Busca logos no Wikimedia Commons")
     parser.add_argument("output", type=Path)
     parser.add_argument("queries", nargs="+")

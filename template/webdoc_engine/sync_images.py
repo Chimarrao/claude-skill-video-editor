@@ -31,12 +31,26 @@ OPAQUE = 60
 
 
 def quoted_names(scene_code):
-    """Textos entre aspas que podem ser nomes de imagem (minúsculas, números, `_`, `-`, `.`, `/` e `@`)."""
+    """Textos entre aspas que podem ser nomes de imagem (minúsculas, números, `_`, `-`, `.`, `/` e `@`).
+
+    Args:
+        scene_code (str): Código da cena.
+
+    Returns:
+        list: Os nomes.
+    """
     return sorted(set(re.findall(r"""['"]([a-z0-9][a-z0-9_./@-]*)['"]""", scene_code)))
 
 
 def measure(image):
-    """Mede uma imagem PIL: [raio, área cheia, maior lado, 0]."""
+    """Mede uma imagem PIL: [raio, área cheia, maior lado, 0].
+
+    Args:
+        image (Image): A imagem.
+
+    Returns:
+        list: As medidas.
+    """
     rgba = image.convert("RGBA")
     longest = max(rgba.size)
     scale = MEASURE_SIDE / longest
@@ -84,7 +98,16 @@ def used_exceptions(scene_code, catalog_module):
 
 
 def copy_used_images(scene_code, catalog_module, images_dir=IMAGES_DIR):
-    """Copia do catálogo as imagens citadas na cena que ainda não estão no projeto. Devolve os nomes copiados."""
+    """Copia do catálogo as imagens citadas na cena que ainda não estão no projeto. Devolve os nomes copiados.
+
+    Args:
+        scene_code (str): Código da cena.
+        catalog_module (module): Módulo image_catalog.
+        images_dir (Path): Pasta de imagens do projeto.
+
+    Returns:
+        list: Os nomes copiados.
+    """
     catalog = catalog_module.load_catalog()
     copied = []
     for name in quoted_names(scene_code):
@@ -107,7 +130,14 @@ def copy_used_images(scene_code, catalog_module, images_dir=IMAGES_DIR):
 
 
 def measure_folder(images_dir=IMAGES_DIR):
-    """Mede todas as imagens do projeto. Vetor (.svg) recebe medida fixa, porque não perde qualidade."""
+    """Mede todas as imagens do projeto. Vetor (.svg) recebe medida fixa, porque não perde qualidade.
+
+    Args:
+        images_dir (Path): Pasta de imagens do projeto.
+
+    Returns:
+        dict: Medidas por imagem.
+    """
     measures = {}
     for path in sorted(images_dir.rglob("*")):
         name = path.relative_to(images_dir).with_suffix("").as_posix()
@@ -120,7 +150,11 @@ def measure_folder(images_dir=IMAGES_DIR):
 
 
 def main():
-    """Copia as imagens usadas e grava as medidas."""
+    """Copia as imagens usadas e grava as medidas.
+
+    Returns:
+        int: 0.
+    """
     sys.path.insert(0, str(project.skill_root() / "scripts" / "images"))
     import image_catalog
 

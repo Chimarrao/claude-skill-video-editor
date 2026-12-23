@@ -37,12 +37,22 @@ def add_stock(options):
 
 
 def build_parser():
-    """Comandos e opções; cada comando guarda a função que o executa."""
+    """Comandos e opções; cada comando guarda a função que o executa.
+
+    Returns:
+        argparse.ArgumentParser: O leitor de opções.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", metavar="comando")
 
     def command(name, run, *arguments):
-        """Cria um comando com os argumentos dados."""
+        """Cria um comando com os argumentos dados.
+
+        Args:
+            name (str): Nome.
+            run (Callable): Função executada.
+            *arguments (tuple): Pares (opção, configuração).
+        """
         added = commands.add_parser(name)
         added.set_defaults(run=run)
         for flags, options in arguments:
@@ -81,7 +91,14 @@ def build_parser():
 
 
 def main(arguments=None):
-    """Executa o comando pedido; sem comando, faz o sync. Devolve o código de saída."""
+    """Executa o comando pedido; sem comando, faz o sync. Devolve o código de saída.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+
+    Returns:
+        int: Código de saída.
+    """
     options = build_parser().parse_args(arguments or sys.argv[1:] or ["sync"])
     try:
         return options.run(options) or 0

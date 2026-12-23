@@ -13,12 +13,17 @@ from PIL import Image
 
 from asset_store import store
 
+# Extensões aceitas
 EXTENSIONS = ("png", "jpg", "jpeg", "webp", "svg", "gif")
 # Imagem maior que isto é reduzida ao entrar no banco; o original fica em images/private/originals
 MAX_SIDE, MAX_BYTES = 1600, 600_000
+# Qualidade do JPEG gravado, de 0 a 100
 JPEG_QUALITY = 85
+# Categoria pelo começo do nome
 CATEGORY_BY_PREFIX = (("logo_", "logo"), ("foto_", "person"), ("tela_", "screen"), ("ic-", "icon"), ("placeholder", "placeholder"))
+# Categoria do banco para cada tipo do catálogo
 CATEGORY_BY_KIND = {"logo": "logo", "tela": "screen", "foto": "photo", "obj": "object"}
+# Pasta de cada categoria
 FOLDER_BY_CATEGORY = {"logo": "logos", "icon": "logos", "screen": "screens", "photo": "photos", "person": "people", "object": "objects"}
 # Pasta da biblioteca pública -> (categoria, tipo)
 PUBLIC_KINDS = {"logos": ("logo", "logo"), "icons": ("icon", "icone"), "photos": ("photo", "foto")}
@@ -33,17 +38,36 @@ MAX_ASPECT_CHANGE = 0.03
 
 
 def bank_folder():
-    """Pasta dos arquivos do banco."""
+    """Pasta dos arquivos do banco.
+
+    Returns:
+        Path: A pasta.
+    """
     return store.ROOT / "images" / "private" / "bank"
 
 
 def category(name):
-    """Categoria pelo começo do nome."""
+    """Categoria pelo começo do nome.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        str: A categoria.
+    """
     return next((value for prefix, value in CATEGORY_BY_PREFIX if name.startswith(prefix)), "object")
 
 
 def dimensions(path, extension):
-    """(largura, altura) em pixels, ou (None, None) se não der para medir. Em SVG, usa o viewBox."""
+    """(largura, altura) em pixels, ou (None, None) se não der para medir. Em SVG, usa o viewBox.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        extension (str): Extensão do arquivo.
+
+    Returns:
+        tuple: Largura e altura, ou (None, None).
+    """
     if extension == "svg":
         box = re.search(r'viewBox="[\d.\-]+ [\d.\-]+ ([\d.]+) ([\d.]+)"', Path(path).read_text(encoding="utf8", errors="ignore"))
         return (int(float(box.group(1))), int(float(box.group(2)))) if box else (None, None)
@@ -55,21 +79,44 @@ def dimensions(path, extension):
 
 
 def bank_reference(name, extension, kind, subject=None):
-    """Caminho da imagem no banco, relativo à skill: pasta do tipo e do assunto. Sem assunto, deduz do nome."""
+    """Caminho da imagem no banco, relativo à skill: pasta do tipo e do assunto. Sem assunto, deduz do nome.
+
+    Args:
+        name (str): Nome.
+        extension (str): Extensão do arquivo.
+        kind (str): Tipo.
+        subject (Optional[str]): Assunto.
+
+    Returns:
+        str: O caminho.
+    """
     folder = subject or re.sub(r"^(logo|foto|tela|obj)_", "", re.sub(r"_\d+$", "", name))
     folder = re.sub(r"[^a-z0-9_.]", "_", folder.lower()).removeprefix("si_")
     return f"images/private/bank/{FOLDER_BY_CATEGORY.get(kind, 'objects')}/{folder}/{name}.{extension}"
 
 
 def write_bank_file(reference, data):
-    """Grava os bytes da imagem no caminho do banco."""
+    """Grava os bytes da imagem no caminho do banco.
+
+    Args:
+        reference (str): Caminho relativo à skill.
+        data (bytes): Conteúdo.
+    """
     path = store.ROOT / reference
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
 
 
 def compact_for_db(path, extension):
-    """Bytes a guardar: imagem grande sai reduzida e recomprimida, se isso a deixar menor."""
+    """Bytes a guardar: imagem grande sai reduzida e recomprimida, se isso a deixar menor.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        extension (str): Extensão do arquivo.
+
+    Returns:
+        tuple: Bytes e extensão.
+    """
     raw = Path(path).read_bytes()
     if extension in ("svg", "gif"):
         return raw
@@ -94,19 +141,41 @@ def compact_for_db(path, extension):
 
 # ---------- importar ----------
 def catalog_row(entry):
-    """Dados do catálogo no formato das colunas do banco."""
+    """Dados do catálogo no formato das colunas do banco.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+
+    Returns:
+        dict: Valores por coluna.
+    """
     row = {field: entry.get(field) for field in CATALOG_FIELDS}
     return {**row, "tags": " ".join(entry.get("tags", [])), "nonfree": int(bool(entry.get("nonfree"))), "quality": entry.get("quality", "ok"), "license": entry.get("license", ""), "source_url": entry.get("source_url", "")}
 
 
 def is_same_picture(entry, width, height):
-    """O catálogo fala deste arquivo, ou de outro com o mesmo nome? A proporção denuncia."""
+    """O catálogo fala deste arquivo, ou de outro com o mesmo nome? A proporção denuncia.
+
+    Args:
+        entry (dict): Registro da imagem no catálogo.
+        width (int): Largura, em pixels.
+        height (int): Altura, em pixels.
+
+    Returns:
+        bool: True se a proporção combina, ou se não dá para comparar.
+    """
     aspect = entry.get("aspect")
     return not (aspect and width and height) or abs(width / height - aspect) / aspect <= MAX_ASPECT_CHANGE
 
 
 def update_from_catalog(connection, name, entry):
-    """Atualiza os dados de uma imagem já importada, sem apagar o que foi revisado."""
+    """Atualiza os dados de uma imagem já importada, sem apagar o que foi revisado.
+
+    Args:
+        connection (sqlite3.Connection): Conexão com o banco.
+        name (str): Nome.
+        entry (dict): Registro da imagem no catálogo.
+    """
     width, height, reviewer = connection.execute("SELECT width, height, description_by FROM assets WHERE name=?", (name,)).fetchone()
     if not is_same_picture(entry, width, height):
         return
@@ -117,7 +186,13 @@ def update_from_catalog(connection, name, entry):
 
 
 def import_image(connection, path, entry):
-    """Inclui uma imagem nova: arquivo no banco de imagens e linha na tabela."""
+    """Inclui uma imagem nova: arquivo no banco de imagens e linha na tabela.
+
+    Args:
+        connection (sqlite3.Connection): Conexão com o banco.
+        path (Path): Caminho do arquivo.
+        entry (dict): Registro do catálogo; vazio se não houver.
+    """
     name, extension = path.stem, path.suffix[1:].lower()
     width, height = dimensions(path, extension)
     if entry and not is_same_picture(entry, width, height):
@@ -132,7 +207,11 @@ def import_image(connection, path, entry):
 
 
 def sync(folders):
-    """Importa as imagens novas das pastas e espelha a biblioteca pública. Ignora ícones e versões em cinza, que o plano gera."""
+    """Importa as imagens novas das pastas e espelha a biblioteca pública. Ignora ícones e versões em cinza, que o plano gera.
+
+    Args:
+        folders (list): Pastas.
+    """
     connection, catalog = store.connect(), store.catalog_images()
     added = sync_public(connection)
     for path in (path for folder in folders for path in sorted(Path(folder).glob("*"))):
@@ -149,7 +228,15 @@ def sync(folders):
 
 
 def public_row(image, size):
-    """Linha do banco para uma imagem da biblioteca pública; o nome é o caminho sem extensão."""
+    """Linha do banco para uma imagem da biblioteca pública; o nome é o caminho sem extensão.
+
+    Args:
+        image (dict): Registro da biblioteca pública.
+        size (int): Bytes do arquivo.
+
+    Returns:
+        dict: Valores por coluna.
+    """
     name, extension = image["path"].rsplit(".", 1)
     kind, *folder = name.split("/")[:-1]
     group, label = PUBLIC_KINDS.get(kind, PUBLIC_KINDS["photos"])
@@ -162,7 +249,14 @@ def public_row(image, size):
 
 
 def sync_public(connection):
-    """Espelha images/public/catalog.json no banco. Devolve quantas linhas mudaram."""
+    """Espelha images/public/catalog.json no banco. Devolve quantas linhas mudaram.
+
+    Args:
+        connection (sqlite3.Connection): Conexão com o banco.
+
+    Returns:
+        int: Linhas incluídas, alteradas ou apagadas.
+    """
     folder = store.ROOT / "images" / "public"
     if not (folder / "catalog.json").exists():
         return 0
@@ -178,14 +272,26 @@ def sync_public(connection):
 
 # ---------- consultar ----------
 def list_assets(pattern="%"):
-    """Mostra as imagens cujo nome casa com o padrão."""
+    """Mostra as imagens cujo nome casa com o padrão.
+
+    Args:
+        pattern (str): Filtro de nomes, que aceita %.
+    """
     query = "SELECT category, name, ext, width, height, bytes FROM assets WHERE name LIKE ? ORDER BY category, name"
     for group, name, extension, width, height, size in store.connect().execute(query, (pattern,)):
         print(f"{group:11} {name:34} {extension:4} {width}x{height}  {size // 1024} KB")
 
 
 def read_asset(reference, encoded=None):
-    """Bytes de uma imagem: do arquivo ou, em bancos antigos, do próprio banco. None se não existir."""
+    """Bytes de uma imagem: do arquivo ou, em bancos antigos, do próprio banco. None se não existir.
+
+    Args:
+        reference (Optional[str]): Caminho relativo à skill.
+        encoded (Optional[str]): Conteúdo em base64.
+
+    Returns:
+        Optional[bytes]: O conteúdo, ou None.
+    """
     path = store.ROOT / reference if reference else None
     if path and path.exists():
         return path.read_bytes()
@@ -193,7 +299,12 @@ def read_asset(reference, encoded=None):
 
 
 def export_assets(pattern, destination="src/images"):
-    """Copia para `destination` as imagens cujo nome casa com o padrão."""
+    """Copia para `destination` as imagens cujo nome casa com o padrão.
+
+    Args:
+        pattern (str): Filtro de nomes, que aceita %.
+        destination (str): Onde gravar.
+    """
     folder, count = Path(destination), 0
     folder.mkdir(parents=True, exist_ok=True)
     for name, extension, encoded, reference in store.connect().execute("SELECT name, ext, base64, file FROM assets WHERE name LIKE ?", (pattern,)):

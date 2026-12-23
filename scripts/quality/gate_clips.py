@@ -40,6 +40,7 @@ BLACK_COLUMN, BLACK_FRAME = 12, 6
 MAX_BARS, ZOOMED_FACTOR = 0.08, 0.35
 # Salto na fonte, em segundos, que vale conferir
 MAX_JUMP = 25
+# Largura dos quadros extraídos, em pixels
 FRAME_WIDTH = 1280
 
 
@@ -54,21 +55,40 @@ class Range:
 
     @property
     def source(self):
-        """Nome curto da fonte."""
+        """Nome curto da fonte.
+
+        Returns:
+            str: O nome.
+        """
         return os.path.basename(self.file)[:14]
 
     def __str__(self):
-        """Identificação nos avisos."""
+        """Identificação nos avisos.
+
+        Returns:
+            str: O texto.
+        """
         return f"{self.item} {self.source} {self.start:.1f}-{self.end:.1f}"
 
 
 def run(command):
-    """Roda um comando e captura a saída como texto."""
+    """Roda um comando e captura a saída como texto.
+
+    Args:
+        command (list): Comando e argumentos.
+
+    Returns:
+        subprocess.CompletedProcess: O resultado.
+    """
     return subprocess.run(command, capture_output=True, text=True)
 
 
 def clip_zooms():
-    """Ampliações do plan_data.py: {trecho do nome do arquivo: fator}."""
+    """Ampliações do plan_data.py: {trecho do nome do arquivo: fator}.
+
+    Returns:
+        dict: As ampliações.
+    """
     sys.path.insert(0, os.getcwd())
     try:
         return getattr(importlib.import_module("plan_data"), "CLIP_ZOOM", {})
@@ -77,7 +97,14 @@ def clip_zooms():
 
 
 def check_cuts(clip):
-    """C2 e C3: cortes de cena e quadros pretos dentro do trecho."""
+    """C2 e C3: cortes de cena e quadros pretos dentro do trecho.
+
+    Args:
+        clip (Range): O trecho.
+
+    Returns:
+        list: Os erros.
+    """
     # o detector de preto vem antes: o select só deixa passar os quadros de corte
     filters = f"blackdetect=d=0.15:pic_th=0.97,select='gt(scene,{SCENE_CUT})',showinfo"
     length = clip.end - clip.start
@@ -92,13 +119,28 @@ def check_cuts(clip):
 
 
 def side_bars(luminance):
-    """Colunas pretas à esquerda e à direita do quadro."""
+    """Colunas pretas à esquerda e à direita do quadro.
+
+    Args:
+        luminance (numpy.ndarray): Brilho dos pixels, de 0 a 255.
+
+    Returns:
+        tuple: Colunas à esquerda e à direita.
+    """
     dark = luminance.mean(axis=0) < BLACK_COLUMN
     return (dark.size, dark.size) if dark.all() else (int(np.argmin(dark)), int(np.argmin(dark[::-1])))
 
 
 def big_words(tsv, height):
-    """Palavras grandes e legíveis na saída do tesseract."""
+    """Palavras grandes e legíveis na saída do tesseract.
+
+    Args:
+        tsv (str): Saída do tesseract em colunas.
+        height (int): Altura, em pixels.
+
+    Returns:
+        list: As palavras.
+    """
     found = []
     for line in tsv.splitlines()[1:]:
         fields = line.split("\t")
@@ -111,7 +153,14 @@ def big_words(tsv, height):
 
 
 def sample_frames(clip):
-    """Um quadro por segundo do trecho: (instante na fonte, arquivo do quadro)."""
+    """Um quadro por segundo do trecho: (instante na fonte, arquivo do quadro).
+
+    Args:
+        clip (Range): O trecho.
+
+    Yields:
+        tuple: Instante e arquivo.
+    """
     with tempfile.TemporaryDirectory() as folder:
         frame = Path(folder) / "frame.png"
         for number in range(int(clip.end - clip.start) + 1):
@@ -125,7 +174,15 @@ def sample_frames(clip):
 
 
 def check_frames(clip, zoom):
-    """C1 e C6, em um quadro por segundo. Devolve (erros, avisos)."""
+    """C1 e C6, em um quadro por segundo. Devolve (erros, avisos).
+
+    Args:
+        clip (Range): O trecho.
+        zoom (float): Ampliação.
+
+    Returns:
+        tuple: Erros e avisos.
+    """
     errors, warnings = [], []
     limit = MAX_BARS * (1 if zoom == 1.0 else ZOOMED_FACTOR)
     for moment, frame in sample_frames(clip):
@@ -140,7 +197,14 @@ def check_frames(clip, zoom):
 
 
 def check_sequence(clips):
-    """C4 e C5: ordem dos trechos da mesma fonte. Devolve (erros, avisos)."""
+    """C4 e C5: ordem dos trechos da mesma fonte. Devolve (erros, avisos).
+
+    Args:
+        clips (list): Os trechos.
+
+    Returns:
+        tuple: Erros e avisos.
+    """
     errors, warnings, used = [], [], defaultdict(list)
     for before, after in zip(clips, clips[1:]):
         if before.file != after.file or before.item != after.item:
@@ -158,7 +222,15 @@ def check_sequence(clips):
 
 
 def inspect(clips, zooms):
-    """Confere todos os trechos. Devolve (erros, avisos)."""
+    """Confere todos os trechos. Devolve (erros, avisos).
+
+    Args:
+        clips (list): Os trechos.
+        zooms (dict): Ampliação por arquivo.
+
+    Returns:
+        tuple: Erros e avisos.
+    """
     errors, warnings = [], []
     for clip in clips:
         zoom = next((factor for part, factor in zooms.items() if part in os.path.basename(clip.file)), 1.0)
@@ -170,7 +242,14 @@ def inspect(clips, zooms):
 
 
 def main(arguments=None):
-    """Confere o arquivo de trechos; devolve 1 se houver erro."""
+    """Confere o arquivo de trechos; devolve 1 se houver erro.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+
+    Returns:
+        int: 1 se houver erro.
+    """
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--fit", default="broll_fit.json", help="saída do fit_broll.py")
     options = parser.parse_args(arguments)

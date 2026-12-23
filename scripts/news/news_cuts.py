@@ -7,7 +7,15 @@ HOP = 0.01  # 10 ms por janela de energia
 
 
 def energy_at(feats, t):
-    """dB (suavizado ~30 ms) no instante t."""
+    """dB (suavizado ~30 ms) no instante t.
+
+    Args:
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        t (float): Instante, em segundos.
+
+    Returns:
+        float: Energia, em dB.
+    """
     e = feats["energy_db"]
     i = int(round(t / HOP))
     i = min(max(i, 1), len(e) - 2)
@@ -15,20 +23,49 @@ def energy_at(feats, t):
 
 
 def frame_at(feats, t):
-    """Miniatura em cinza (10 fps) mais próxima de t."""
+    """Miniatura em cinza (10 fps) mais próxima de t.
+
+    Args:
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        t (float): Instante, em segundos.
+
+    Returns:
+        numpy.ndarray: A miniatura.
+    """
     fr = feats["frames"]
     i = int(round(t * float(feats["fps"])))
     return fr[min(max(i, 0), len(fr) - 1)].astype(np.int16)
 
 
 def silence_threshold(feats, headroom_db):
-    """Energia (dB) até a qual um instante conta como SILÊNCIO: piso de ruído (percentil 5) + folga."""
+    """Energia (dB) até a qual um instante conta como SILÊNCIO: piso de ruído (percentil 5) + folga.
+
+    Args:
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        headroom_db (float): Folga acima do piso de ruído, em dB.
+
+    Returns:
+        float: O limite, em dB.
+    """
     return float(np.percentile(feats["energy_db"], 5)) + headroom_db
 
 
 def silence_candidates(feats, lo, hi, target_time, n=4, step_s=0.02, allow_valley=False):
     """Até `n` instantes em [lo, hi] com energia mais baixa (mistura energia e distância ao alvo). Só entram instantes em SILÊNCIO (piso + 20 dB);
-    se a fala é colada e não há silêncio de verdade, aceita o vale de energia (piso + 35 dB, quase sempre o intervalo entre duas palavras)."""
+    se a fala é colada e não há silêncio de verdade, aceita o vale de energia (piso + 35 dB, quase sempre o intervalo entre duas palavras).
+
+    Args:
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        lo (float): Começo da busca, em segundos.
+        hi (float): Fim da busca, em segundos.
+        target_time (float): Instante ideal.
+        n (int): Máximo de candidatos.
+        step_s (float): Passo da busca, em segundos.
+        allow_valley (bool): Sem silêncio, aceita o ponto menos falado.
+
+    Returns:
+        list: Os instantes.
+    """
     if hi <= lo:
         return []
     ts = np.arange(lo, hi + 1e-9, step_s)
@@ -48,7 +85,19 @@ def silence_candidates(feats, lo, hi, target_time, n=4, step_s=0.02, allow_valle
 def best_cut_pair(feats, a_end, b_start, nxt_start, prv_end, P):
     """Escolhe (lo, hi): lo logo depois de a_end (respiro), hi logo antes de b_start; ambos em silêncio; menor diferença visual entre os dois quadros.
     `nxt_start` = início da próxima palavra ORIGINAL depois de a (limite para lo); `prv_end` = fim da palavra original antes de b (limite para hi).
-    Margem de segurança das palavras: `word_margin_s` (80 ms, regra do usuário: nunca dentro/colado em palavra); `margin_tiers` (opcional) permite margens menores quando a fala é colada."""
+    Margem de segurança das palavras: `word_margin_s` (80 ms, regra do usuário: nunca dentro/colado em palavra); `margin_tiers` (opcional) permite margens menores quando a fala é colada.
+
+    Args:
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        a_end (float): Fim da última palavra antes do corte.
+        b_start (float): Início da primeira palavra depois do corte.
+        nxt_start (float): Início da primeira palavra removida.
+        prv_end (float): Fim da última palavra removida.
+        P (dict): Parâmetros da detecção.
+
+    Returns:
+        Optional[tuple]: Começo e fim do corte e a diferença entre os dois quadros, ou None.
+    """
     for m in P.get("margin_tiers", [P["word_margin_s"]]):
         lo_min, lo_max = a_end + m, min(a_end + 0.5, nxt_start - m)
         hi_min, hi_max = max(b_start - 0.5, prv_end + m), b_start - m
@@ -73,7 +122,17 @@ def best_cut_pair(feats, a_end, b_start, nxt_start, prv_end, P):
 
 
 def build_cuts(words, rem, feats, P):
-    """Remoções (Remocao) → {kept, removed, stats}. Tempos em segundos."""
+    """Remoções (Remocao) → {kept, removed, stats}. Tempos em segundos.
+
+    Args:
+        words (list): Palavras da transcrição, com texto e tempos.
+        rem (list): Remoções detectadas.
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        P (dict): Parâmetros da detecção.
+
+    Returns:
+        dict: Trechos mantidos, removidos e estatísticas.
+    """
     n = len(words)
     fps = P.get("fps_out", 60)
     dur = len(feats["energy_db"]) * HOP
@@ -138,7 +197,17 @@ def build_cuts(words, rem, feats, P):
 
 def apply_time_cuts(res, cut_rows, feats, P):
     """Revisão do agente: cortes por TEMPO exato ({t0, t1, motivo, nota}) — para o que o Whisper não registrou (fala repetida que ele colapsa em uma só).
-    t0/t1 são ajustados para o silêncio mais próximo (±0,2 s) e para a grade de quadros; unidos aos cortes existentes; recalcula os trechos mantidos."""
+    t0/t1 são ajustados para o silêncio mais próximo (±0,2 s) e para a grade de quadros; unidos aos cortes existentes; recalcula os trechos mantidos.
+
+    Args:
+        res (dict): Resultado de build_cuts.
+        cut_rows (list): Cortes pedidos.
+        feats (dict): Medidas da gravação: energia do som e miniaturas dos quadros.
+        P (dict): Parâmetros da detecção.
+
+    Returns:
+        dict: O resultado atualizado.
+    """
     fps = P.get("fps_out", 60)
     dur = res["stats"]["dur_s"]
     q = lambda t: round(t * fps) / fps

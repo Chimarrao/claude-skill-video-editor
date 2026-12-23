@@ -20,7 +20,11 @@ FLAG_NAMES = {"final": "ending"}
 
 
 def build_parser():
-    """Opções da linha de comando; os nomes padrão vêm de brand.DEFAULT_NAMES."""
+    """Opções da linha de comando; os nomes padrão vêm de brand.DEFAULT_NAMES.
+
+    Returns:
+        argparse.ArgumentParser: O leitor de opções.
+    """
     parser = argparse.ArgumentParser(description="Extrai o pacote de marca de um rascunho do CapCut")
     parser.add_argument("--ref", required=True)
     parser.add_argument("--ref-ending", default=None)
@@ -32,7 +36,11 @@ def build_parser():
 
 
 def main(arguments=None):
-    """Lê as opções e extrai o pacote."""
+    """Lê as opções e extrai o pacote.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     options = build_parser().parse_args(arguments)
     names = {role: getattr(options, role) for role in brand.DEFAULT_NAMES}
     brand.extract(options.ref, options.ref_ending, names, options.output)

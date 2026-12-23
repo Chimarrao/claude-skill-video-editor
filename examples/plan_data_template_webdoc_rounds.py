@@ -3,10 +3,15 @@
 
 from plan import Block, Side, Round, Duel, Verdict, Bars, Profile, ProfileRow, ScoreStrip, Stat, Graph, Item, BrollWindow, Empty
 
+# Cobertura aceita do vídeo com animação, em %
 COVERAGE = (60, 100.5)
+# Máximo de títulos de impacto
 MAX_TITLES = 5
+# Tipo do vídeo
 VIDEO_KIND = "webdoc_rounds"
+# Estilo dos títulos
 TITLE_STYLE = "report"
+# Itens do menu da lista
 MENU = []
 
 # Lados do duelo: cor própria (A quente, B frio por padrão), logo real da biblioteca (find_image.py) e até 4 chips curtos.
@@ -17,6 +22,7 @@ B = Side("XFCE", "logo_xfce_2", "#3fa3ff", ["Leve e direto", "Minimalista", "Mod
 P1 = Profile(1, "O Iniciante ou Migrante", ["Quer interface bonita e familiar", "PC dos últimos anos"], "Cinnamon", "#ff7b3a", "logo_cinnamon", tag="Iniciante")
 P2 = Profile(2, "O Herói das Máquinas Antigas", ["2 GB ou 4 GB de RAM", "Quer dar vida nova à máquina"], "XFCE", "#3fa3ff", "logo_xfce_2", tag="Máquina antiga")
 
+# Cenas, na ordem da fala
 SCENES = [
     # gancho (B-roll/animação conforme o roteiro) …
     Empty("gancho", 0.0),

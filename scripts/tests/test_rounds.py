@@ -26,7 +26,13 @@ ok, failures = [], []
 
 
 def check(project_name, cond, msg=""):
-    """Anota o resultado de uma verificação."""
+    """Anota o resultado de uma verificação.
+
+    Args:
+        project_name (str): Nome da verificação.
+        cond (bool): Condição que precisa ser verdadeira.
+        msg (str): Explicação mostrada quando falha.
+    """
     (ok if cond else failures).append(project_name if cond else f"{project_name}: {msg}")
 
 
@@ -49,7 +55,16 @@ check("R1 ProfileRow reaproveita as cartas (não recria)", piece_list["profiles"
 
 
 def expect_rejection(f, *a, **k):
-    """A cena tem de ser recusada pelo motor."""
+    """A cena tem de ser recusada pelo motor.
+
+    Args:
+        f (Callable): Função que cria a cena.
+        *a (Any): Argumentos dela.
+        **k (Any): Argumentos nomeados.
+
+    Returns:
+        bool: True se foi recusada.
+    """
     try:
         f(*a, **k)
         return False

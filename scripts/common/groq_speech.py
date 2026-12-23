@@ -11,7 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from settings import get_setting  # noqa: E402
 from web import HttpError, request_json  # noqa: E402
 
+# Endereço da transcrição
 URL = "https://api.groq.com/openai/v1/audio/transcriptions"
+# Modelo usado, o maior que o serviço oferece
 MODEL = "whisper-large-v3"
 # Maior bloco enviado de uma vez, em segundos
 MAX_BLOCK = 210

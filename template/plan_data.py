@@ -10,6 +10,7 @@ COVERAGE = (88, 92)  # webdoc padrão 90%; lista/outros conforme o usuário resp
 MAX_TITLES = 5  # % máx. de títulos de impacto
 TITLE_STYLE = "monokai"  # 'monokai' (programação) | 'report' (webdoc sério)
 MENU = []  # [(nome, id, cor)] — só tipo lista
+# Cenas, na ordem da fala
 SCENES = []
 
 # ---- Lista COM B-roll: padrões definitivos (ver SKILL.md → "REGRAS DEFINITIVAS") ----

@@ -14,15 +14,27 @@ from pathlib import Path
 
 from PIL import Image
 
+# Raiz da skill
 ROOT = Path(__file__).resolve().parents[2]
+# Catálogo das imagens colhidas
 CATALOG = ROOT / "database" / "image_catalog.json"
+# Imagens originais colhidas
 ORIGINALS = ROOT / "images" / "private" / "originals"
 # Abaixo desta proporção a imagem é "em pé"
 TALL_RATIO = 0.8
 
 
 def crop_fraction(image, fractions, max_width):
-    """Recorta por frações do quadro e reduz se passar da largura máxima."""
+    """Recorta por frações do quadro e reduz se passar da largura máxima.
+
+    Args:
+        image (Image): A imagem.
+        fractions (tuple): Esquerda, topo, direita e base, de 0 a 1.
+        max_width (int): Largura máxima.
+
+    Returns:
+        Image: O recorte.
+    """
     left, top, right, bottom = fractions
     cropped = image.crop((int(left * image.width), int(top * image.height), int(right * image.width), int(bottom * image.height)))
     if cropped.width > max_width:
@@ -31,7 +43,19 @@ def crop_fraction(image, fractions, max_width):
 
 
 def catalog_entry(name, path, size, kind, subject, video):
-    """Registro da imagem no catálogo do banco."""
+    """Registro da imagem no catálogo do banco.
+
+    Args:
+        name (str): Nome.
+        path (Path): Caminho do arquivo.
+        size (tuple): Largura e altura.
+        kind (str): Tipo.
+        subject (str): Assunto.
+        video (Path): Arquivo de vídeo.
+
+    Returns:
+        dict: O registro.
+    """
     width, height = size
     ratio = width / height
     return {
@@ -43,7 +67,11 @@ def catalog_entry(name, path, size, kind, subject, video):
 
 
 def main(arguments=None):
-    """Extrai, recorta, grava a imagem e registra no catálogo."""
+    """Extrai, recorta, grava a imagem e registra no catálogo.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     parser = argparse.ArgumentParser(description="Quadro de vídeo -> imagem do banco")
     parser.add_argument("video")
     parser.add_argument("seconds", type=float)

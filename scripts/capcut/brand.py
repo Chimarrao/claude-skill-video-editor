@@ -24,6 +24,7 @@ from pathlib import Path
 
 from draft_format import PLACEHOLDER, index_materials, new_id, span, span_end
 
+# Pasta do pacote de marca
 DEFAULT_PACK = Path(__file__).resolve().parents[2] / "private" / "brand_pack"
 # Pedaço do nome que o CapCut deu a cada predefinição; troca-se por argumento
 DEFAULT_NAMES = {"avatar": "predefinições6", "promo": "predefinições4", "music": "predefinições2", "final": "predefinições3"}
@@ -48,7 +49,16 @@ AVATAR_LAYERS, ENDING_LAYER = (3, 4), 4
 
 # ---------- extração do pacote ----------
 def segments_by_name(draft, fragment, kind):
-    """Segmentos cujo material tem `fragment` no nome, em ordem de tempo: (segmento, grupo, material)."""
+    """Segmentos cujo material tem `fragment` no nome, em ordem de tempo: (segmento, grupo, material).
+
+    Args:
+        draft (dict): JSON do rascunho.
+        fragment (str): Parte do nome.
+        kind (str): Tipo da trilha.
+
+    Returns:
+        list: Os segmentos encontrados.
+    """
     index = index_materials(draft["materials"])
     found = []
     for track in draft["tracks"]:
@@ -62,7 +72,17 @@ def segments_by_name(draft, fragment, kind):
 
 
 def find_role(sources, fragment, kind, occurrence):
-    """(pasta, item do pacote) da predefinição, no primeiro rascunho que a tiver. O item leva o segmento e todos os materiais dele."""
+    """(pasta, item do pacote) da predefinição, no primeiro rascunho que a tiver. O item leva o segmento e todos os materiais dele.
+
+    Args:
+        sources (list): Pares (pasta, rascunho).
+        fragment (str): Parte do nome.
+        kind (str): Tipo da trilha.
+        occurrence (int): Qual das ocorrências usar.
+
+    Returns:
+        tuple: Pasta e item.
+    """
     for folder, draft in sources:
         found = segments_by_name(draft, fragment, kind)
         if found:
@@ -74,7 +94,16 @@ def find_role(sources, fragment, kind, occurrence):
 
 
 def copy_compound_files(folder, item, output):
-    """Copia as composições e os áudios que um item usa. Devolve os ids das composições."""
+    """Copia as composições e os áudios que um item usa. Devolve os ids das composições.
+
+    Args:
+        folder (Path): Pasta.
+        item (dict): Item do pacote.
+        output (Path): Onde gravar.
+
+    Returns:
+        list: Identificadores das composições.
+    """
     text = json.dumps(item, ensure_ascii=False)
     compounds = {name for name in re.findall(r"/subdraft/([0-9A-F-]{36})", text) if (folder / "subdraft" / name).exists()}
     for name in compounds:
@@ -86,14 +115,32 @@ def copy_compound_files(folder, item, output):
 
 
 def compound_entries(folder, compounds):
-    """Entradas da lista de mídia do projeto que falam das composições copiadas."""
+    """Entradas da lista de mídia do projeto que falam das composições copiadas.
+
+    Args:
+        folder (Path): Pasta.
+        compounds (list): Identificadores das composições.
+
+    Returns:
+        list: As entradas.
+    """
     meta = json.loads((folder / "draft_meta_info.json").read_text(encoding="utf8"))
     entries = [entry for group in meta.get("draft_materials", []) if group.get("type") == COMPOUND_GROUP for entry in group["value"]]
     return [entry for entry in entries if any(name in entry.get("file_Path", "") for name in compounds)]
 
 
 def extract(ref, ref_ending=None, names=None, output=DEFAULT_PACK):
-    """Lê os rascunhos de referência, sem alterá-los, e grava o pacote de marca em `output`."""
+    """Lê os rascunhos de referência, sem alterá-los, e grava o pacote de marca em `output`.
+
+    Args:
+        ref (Path): Rascunho de referência.
+        ref_ending (Path): Rascunho com a vinheta final.
+        names (dict): Nome de cada peça da marca.
+        output (Path): Onde gravar.
+
+    Returns:
+        Path: A pasta do pacote.
+    """
     names, output = {**DEFAULT_NAMES, **(names or {})}, Path(output)
     folders = [Path(folder) for folder in (ref, ref_ending) if folder]
     sources = [(folder, json.loads((folder / "draft_info.json").read_text(encoding="utf8"))) for folder in folders]
@@ -114,7 +161,14 @@ def extract(ref, ref_ending=None, names=None, output=DEFAULT_PACK):
 
 
 def load(folder=DEFAULT_PACK):
-    """Carrega o pacote; None se não existir (o projeto sai sem marca)."""
+    """Carrega o pacote; None se não existir (o projeto sai sem marca).
+
+    Args:
+        folder (Path): Pasta.
+
+    Returns:
+        Optional[dict]: O pacote, ou None.
+    """
     pack_file = Path(folder) / "pack.json"
     if not pack_file.exists():
         return None
@@ -123,12 +177,30 @@ def load(folder=DEFAULT_PACK):
 
 # ---------- segmentos ----------
 def duration_of(item):
-    """Duração do item do pacote, em microssegundos."""
+    """Duração do item do pacote, em microssegundos.
+
+    Args:
+        item (dict): Item do pacote.
+
+    Returns:
+        int: Microssegundos.
+    """
     return item["segment"]["target_timerange"]["duration"]
 
 
 def clone_item(item, materials, start, duration, source_start=0):
-    """Segmento novo a partir de um item do pacote, com ids e materiais próprios."""
+    """Segmento novo a partir de um item do pacote, com ids e materiais próprios.
+
+    Args:
+        item (dict): Item do pacote.
+        materials (dict): Materiais do rascunho, por tipo.
+        start (int): Início, em microssegundos.
+        duration (Optional[int]): Duração, em microssegundos.
+        source_start (int): Início na fonte, em microssegundos.
+
+    Returns:
+        dict: O segmento.
+    """
     group, main = item["main"]
     material = {**deepcopy(main), "id": new_id()}
     materials.setdefault(group, []).append(material)
@@ -147,7 +219,15 @@ def clone_item(item, materials, start, duration, source_start=0):
 
 
 def clone_references(references, materials):
-    """Copia os materiais auxiliares, para a segunda metade de um segmento cortado."""
+    """Copia os materiais auxiliares, para a segunda metade de um segmento cortado.
+
+    Args:
+        references (list): Identificadores dos materiais auxiliares.
+        materials (dict): Materiais do rascunho, por tipo.
+
+    Returns:
+        list: Identificadores das cópias.
+    """
     index, cloned = index_materials(materials), []
     for reference in references:
         if reference in index:
@@ -159,7 +239,16 @@ def clone_references(references, materials):
 
 
 def slice_segment(segment, start, end):
-    """Pedaço do segmento entre `start` e `end`, com a fonte acompanhando; None se quase nada sobra."""
+    """Pedaço do segmento entre `start` e `end`, com a fonte acompanhando; None se quase nada sobra.
+
+    Args:
+        segment (dict): Segmento do rascunho.
+        start (int): Início, em microssegundos.
+        end (int): Fim, em microssegundos.
+
+    Returns:
+        Optional[dict]: O pedaço, ou None.
+    """
     first = max(segment["target_timerange"]["start"], start)
     length = min(span_end(segment), end) - first
     if length < MIN_PIECE:
@@ -171,7 +260,12 @@ def slice_segment(segment, start, end):
 
 
 def lengthen(segment, extra):
-    """Estica o segmento na linha do tempo; a fonte acompanha a velocidade."""
+    """Estica o segmento na linha do tempo; a fonte acompanha a velocidade.
+
+    Args:
+        segment (dict): Segmento do rascunho.
+        extra (int): Microssegundos a somar.
+    """
     segment["target_timerange"]["duration"] += extra
     segment["source_timerange"]["duration"] += int(round(extra * (segment.get("speed") or 1.0)))
 
@@ -181,6 +275,13 @@ def make_room(tracks, materials, stop, resume, promo_duration):
     """Abre espaço para a propaganda. A fala para em `stop` e retoma em `resume`; o silêncio entre os dois some.
 
     O que vem depois anda; o que atravessa o corte vira dois segmentos, e o segundo continua a fonte de onde o primeiro parou.
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+        materials (dict): Materiais do rascunho, por tipo.
+        stop (int): Onde a fala para, em microssegundos.
+        resume (int): Onde a fala retoma, em microssegundos.
+        promo_duration (int): Duração da propaganda, em microssegundos.
     """
     shift = promo_duration - (resume - stop)
     for track in tracks:
@@ -206,6 +307,13 @@ def decrypt_audio(encrypted, target):
 
     O CapCut cifra com XOR de um byte, e a chave fica no projeto de origem: num projeto novo ele mostraria "formato incompatível".
     Todo MP4 começa com um byte zero, então o primeiro byte cifrado é a própria chave.
+
+    Args:
+        encrypted (Path): Áudio cifrado.
+        target (Path): Onde gravar.
+
+    Returns:
+        bool: True se deu certo.
     """
     raw = Path(encrypted).read_bytes()
     for data in (raw.translate(bytes(byte ^ raw[0] for byte in range(256))), raw):
@@ -221,7 +329,18 @@ def decrypt_audio(encrypted, target):
 
 
 def pack_promo(pack, materials, project, start, duration):
-    """Vídeo e áudio da propaganda do pacote. O áudio vira arquivo comum em media/ e o vídeo fica mudo."""
+    """Vídeo e áudio da propaganda do pacote. O áudio vira arquivo comum em media/ e o vídeo fica mudo.
+
+    Args:
+        pack (dict): Pacote de marca.
+        materials (dict): Materiais do rascunho, por tipo.
+        project (Path): Pasta do rascunho.
+        start (int): Início, em microssegundos.
+        duration (int): Duração, em microssegundos.
+
+    Returns:
+        tuple: Segmentos de vídeo e de áudio.
+    """
     video = clone_item(pack["roles"]["promo_video"], materials, start, duration)
     audio = clone_item(pack["roles"]["promo_audio"], materials, start, duration)
     material = next((item for item in materials.get("audios", []) if item["id"] == audio["material_id"]), None)
@@ -236,12 +355,30 @@ def pack_promo(pack, materials, project, start, duration):
 
 
 def insert_segment(track, segment):
-    """Inclui o segmento na trilha, mantendo a ordem de tempo."""
+    """Inclui o segmento na trilha, mantendo a ordem de tempo.
+
+    Args:
+        track (dict): Trilha do rascunho.
+        segment (dict): Segmento do rascunho.
+    """
     track["segments"] = sorted([*track["segments"], segment], key=lambda item: item["target_timerange"]["start"])
 
 
 def insert_promo(pack, tracks, materials, project, stop, resume, custom):
-    """Abre o espaço e põe a propaganda (a própria, ou a do pacote). Devolve a duração dela."""
+    """Abre o espaço e põe a propaganda (a própria, ou a do pacote). Devolve a duração dela.
+
+    Args:
+        pack (dict): Pacote de marca.
+        tracks (list): Trilhas do rascunho.
+        materials (dict): Materiais do rascunho, por tipo.
+        project (Path): Pasta do rascunho.
+        stop (int): Onde a fala para, em microssegundos.
+        resume (int): Onde a fala retoma, em microssegundos.
+        custom (Optional[dict]): Propaganda própria.
+
+    Returns:
+        int: Duração da propaganda, em microssegundos.
+    """
     duration = custom["dur_us"] if custom else duration_of(pack["roles"]["promo_video"])
     make_room(list(tracks.values()), materials, stop, resume, duration)
     if custom:
@@ -257,7 +394,13 @@ def insert_promo(pack, tracks, materials, project, stop, resume, custom):
 
 # ---------- avatar, vinheta e música ----------
 def reach_the_end(tracks, total, extend_broll):
-    """Fundo e B-roll vão até o fim; a vinheta final fica por cima."""
+    """Fundo e B-roll vão até o fim; a vinheta final fica por cima.
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+        total (int): Duração do vídeo, em microssegundos.
+        extend_broll (bool): Estica o B-roll até o fim.
+    """
     filler = tracks["filler"]["segments"][-1]
     if span_end(filler) < total:
         lengthen(filler, total - span_end(filler))
@@ -269,7 +412,16 @@ def reach_the_end(tracks, total, extend_broll):
 
 
 def avatar_segments(roles, materials, end):
-    """Avatar do começo até `end`, inclusive durante a propaganda: a entrada animada e depois a continuação."""
+    """Avatar do começo até `end`, inclusive durante a propaganda: a entrada animada e depois a continuação.
+
+    Args:
+        roles (dict): Itens do pacote, por papel.
+        materials (dict): Materiais do rascunho, por tipo.
+        end (int): Fim, em microssegundos.
+
+    Returns:
+        list: Os segmentos.
+    """
     split = min(duration_of(roles["avatar_start"]), end)
     continuation = roles["avatar_continues"]
     segments = [clone_item(roles["avatar_start"], materials, 0, split)]
@@ -281,13 +433,28 @@ def avatar_segments(roles, materials, end):
 
 
 def music_segments(item, materials, total):
-    """Música do começo ao fim, repetida se o vídeo for mais longo."""
+    """Música do começo ao fim, repetida se o vídeo for mais longo.
+
+    Args:
+        item (dict): Item do pacote.
+        materials (dict): Materiais do rascunho, por tipo.
+        total (int): Duração do vídeo, em microssegundos.
+
+    Returns:
+        list: Os segmentos.
+    """
     length = duration_of(item)
     return [clone_item(item, materials, start, min(length, total - start)) for start in range(0, total, length)]
 
 
 def copy_pack_files(pack, project, meta):
-    """Copia as composições do pacote para o projeto e as registra na lista de mídia."""
+    """Copia as composições do pacote para o projeto e as registra na lista de mídia.
+
+    Args:
+        pack (dict): Pacote de marca.
+        project (Path): Pasta do rascunho.
+        meta (dict): Lista de mídia do projeto.
+    """
     for name in ("subdraft", COMPOUND_AUDIO):
         shutil.copytree(pack["folder"] / name, project / name, dirs_exist_ok=True)
     group = next((item for item in meta["draft_materials"] if item.get("type") == COMPOUND_GROUP), None)
@@ -298,11 +465,21 @@ def copy_pack_files(pack, project, meta):
 def apply(pack, tracks, materials, project, meta, narration_us, stop, resume=None, ending_before_end=6_900_000, extend_broll=True, custom_promo=None):
     """Põe a marca num projeto em montagem. Todos os tempos em microssegundos. Altera `tracks`, `materials` e `meta`.
 
-    pack               resultado de `load()`
-    narration_us       duração da narração, sem a propaganda
-    stop, resume       onde a fala para e onde retoma; `stop` None = sem propaganda
-    ending_before_end  quanto antes do fim começa a vinheta
-    Devolve (trilhas na ordem, duração total).
+    Args:
+        pack (dict): Pacote de marca, vindo de load.
+        tracks (list): Trilhas do rascunho.
+        materials (dict): Materiais do rascunho, por tipo.
+        project (Path): Pasta do rascunho.
+        meta (dict): Lista de mídia do projeto.
+        narration_us (int): Duração da narração sem a propaganda, em microssegundos.
+        stop (Optional[int]): Onde a fala para, em microssegundos; None deixa sem propaganda.
+        resume (Optional[int]): Onde a fala retoma, em microssegundos.
+        ending_before_end (float): Antecedência da vinheta final.
+        extend_broll (bool): Estica o B-roll até o fim.
+        custom_promo (Optional[dict]): Propaganda própria.
+
+    Returns:
+        tuple: Trilhas e duração total.
     """
     roles, by_name = pack["roles"], {track["name"]: track for track in tracks}
     if stop is None:

@@ -15,13 +15,21 @@ from common.media import grid_sheet, on_background  # noqa: E402
 
 # Lado de cada amostra, em pixels, e logos por linha
 SIZE = 220
+# Colunas da folha
 COLUMNS = 4
 # Fundo claro e fundo das animações
 BACKGROUNDS = ((255, 255, 255), (14, 24, 40))
 
 
 def logo_cell(path):
-    """Uma logo nos dois fundos, lado a lado, e a legenda com nome e tamanho."""
+    """Uma logo nos dois fundos, lado a lado, e a legenda com nome e tamanho.
+
+    Args:
+        path (Path): Caminho do arquivo.
+
+    Returns:
+        tuple: Imagem e legenda.
+    """
     logo = Image.open(path).convert("RGBA")
     pair = Image.new("RGB", (2 * SIZE, SIZE))
     for index, color in enumerate(BACKGROUNDS):
@@ -30,7 +38,11 @@ def logo_cell(path):
 
 
 def main(arguments):
-    """Monta e grava a folha."""
+    """Monta e grava a folha.
+
+    Args:
+        arguments (Optional[list]): Argumentos; None usa os da linha de comando.
+    """
     output, *files = arguments
     grid_sheet([logo_cell(file) for file in files], COLUMNS, 2 * SIZE, SIZE).save(output)
     print(output, len(files), "logos")

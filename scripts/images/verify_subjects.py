@@ -13,8 +13,11 @@ import torch
 from PIL import Image
 from transformers import CLIPModel, CLIPProcessor
 
+# Raiz da skill
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Imagens originais colhidas
 LIB = os.path.join(ROOT, "images", "private", "originals")
+# Catálogo das imagens colhidas
 CAT = os.path.join(ROOT, "database", "image_catalog.json")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from subjects import SUBJECTS  # noqa: E402
@@ -27,6 +30,7 @@ ap.add_argument("--batch", type=int, default=24)
 args = ap.parse_args()
 cat = json.load(open(CAT, encoding="utf8"))
 titulo = {s["slug"]: s["wiki"][0].split("#")[0] for s in SUBJECTS}
+# Frase comparada com cada tipo de imagem
 FRASE = dict(logo="the logo of {}", tela="a screenshot of {}", foto="a photo related to {}", obj="a photo of {}")
 model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").eval()
 proc = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")

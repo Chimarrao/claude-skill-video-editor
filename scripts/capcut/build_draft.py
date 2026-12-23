@@ -39,6 +39,7 @@ from draft_format import FPS, MICROSECONDS, DraftFactory, audio_duration, copy_m
 LONG_FILLER_SECONDS = 120
 # Sobreposição entre clipes vizinhos, em quadros, atribuída a arredondamento
 MAX_ROUNDING_OVERLAP = 3
+# Nome da narração dentro do rascunho
 NARRATION = "voice_narration.wav"
 
 
@@ -57,18 +58,42 @@ class PlacedClip:
 
 
 def require(condition, message):
-    """Interrompe com uma mensagem clara quando a receita está errada."""
+    """Interrompe com uma mensagem clara quando a receita está errada.
+
+    Args:
+        condition (bool): Condição que precisa ser verdadeira.
+        message (str): Texto mostrado ao usuário.
+    """
     if not condition:
         raise SystemExit(message)
 
 
 def clip_zoom(spec, name):
-    """Ampliação extra pedida para um arquivo, para tirar bordas; 1 se não há."""
+    """Ampliação extra pedida para um arquivo, para tirar bordas; 1 se não há.
+
+    Args:
+        spec (dict): Receita da montagem.
+        name (str): Nome do arquivo.
+
+    Returns:
+        float: A ampliação.
+    """
     return next((float(zoom) for fragment, zoom in (spec.get("clip_zoom") or {}).items() if fragment in name), 1.0)
 
 
 def place_clip(factory, spec, clip, media, total_frames):
-    """Copia um clipe da receita e o põe na linha do tempo, em quadros inteiros."""
+    """Copia um clipe da receita e o põe na linha do tempo, em quadros inteiros.
+
+    Args:
+        factory (DraftFactory): Fábrica de segmentos e materiais.
+        spec (dict): Receita da montagem.
+        clip (dict): Clipe do plano.
+        media (Path): Pasta media/ do rascunho.
+        total_frames (int): Duração do vídeo, em quadros.
+
+    Returns:
+        PlacedClip: O clipe na linha do tempo.
+    """
     source = Path(clip["file"])
     require(source.exists(), f"clipe não encontrado: {source}")
     copy_media(source, media / source.name)
@@ -85,7 +110,11 @@ def place_clip(factory, spec, clip, media, total_frames):
 
 
 def trim_overlaps(clips):
-    """Apara de 1 a 3 quadros de sobreposição, que são arredondamento; mais que isso é erro da receita."""
+    """Apara de 1 a 3 quadros de sobreposição, que são arredondamento; mais que isso é erro da receita.
+
+    Args:
+        clips (list): Clipes do plano.
+    """
     for clip, following in zip(clips, clips[1:]):
         overlap = clip.end - following.first
         if 0 < overlap <= MAX_ROUNDING_OVERLAP and clip.end - clip.first > overlap:
@@ -97,7 +126,17 @@ def trim_overlaps(clips):
 
 
 def filler_segments(factory, spec, media, total_frames):
-    """Fundo contínuo, repetido quantas vezes for preciso; a última cópia é aparada."""
+    """Fundo contínuo, repetido quantas vezes for preciso; a última cópia é aparada.
+
+    Args:
+        factory (DraftFactory): Fábrica de segmentos e materiais.
+        spec (dict): Receita da montagem.
+        media (Path): Pasta media/ do rascunho.
+        total_frames (int): Duração do vídeo, em quadros.
+
+    Returns:
+        list: Os segmentos.
+    """
     try:
         source = check_background(spec.get("filler") or default_background())
     except RetiredBackground as error:
@@ -120,7 +159,14 @@ def filler_segments(factory, spec, media, total_frames):
 
 
 def overlay_parts(spec):
-    """Partes do overlay com transparência; vazio se a receita não tem overlay."""
+    """Partes do overlay com transparência; vazio se a receita não tem overlay.
+
+    Args:
+        spec (dict): Receita da montagem.
+
+    Returns:
+        list: As partes.
+    """
     if spec.get("overlay_parts"):
         return spec["overlay_parts"]
     if not spec.get("overlay"):
@@ -129,7 +175,19 @@ def overlay_parts(spec):
 
 
 def overlay_segments(factory, spec, parts, media, total_frames, voice_seconds):
-    """Um segmento para cada cruzamento entre as partes e as janelas pedidas (overlay_segments, ou o vídeo todo)."""
+    """Um segmento para cada cruzamento entre as partes e as janelas pedidas (overlay_segments, ou o vídeo todo).
+
+    Args:
+        factory (DraftFactory): Fábrica de segmentos e materiais.
+        spec (dict): Receita da montagem.
+        parts (list): Partes do overlay.
+        media (Path): Pasta media/ do rascunho.
+        total_frames (int): Duração do vídeo, em quadros.
+        voice_seconds (float): Duração da narração, em segundos.
+
+    Returns:
+        list: Os segmentos.
+    """
     files = []
     for part in parts:
         source = Path(part["file"])
@@ -151,7 +209,16 @@ def overlay_segments(factory, spec, parts, media, total_frames, voice_seconds):
 
 
 def custom_promo(factory, settings, media):
-    """Propaganda própria (vídeo mudo + áudio) nos formatos que brand.apply espera; None se a receita não tem."""
+    """Propaganda própria (vídeo mudo + áudio) nos formatos que brand.apply espera; None se a receita não tem.
+
+    Args:
+        factory (DraftFactory): Fábrica de segmentos e materiais.
+        settings (dict): Opções da receita.
+        media (Path): Pasta media/ do rascunho.
+
+    Returns:
+        Optional[dict]: A propaganda, ou None.
+    """
     if settings.get("promo_t") is None or not settings.get("custom_promo"):
         return None
     video, audio = Path(settings["custom_promo"]["video"]), Path(settings["custom_promo"]["audio"])
@@ -167,7 +234,19 @@ def custom_promo(factory, settings, media):
 
 
 def apply_brand(factory, settings, tracks, project, meta, voice_us):
-    """Aplica música, avatar, propaganda e vinheta. Devolve (trilhas, duração total), ou (trilhas, None) se não há pacote."""
+    """Aplica música, avatar, propaganda e vinheta. Devolve (trilhas, duração total), ou (trilhas, None) se não há pacote.
+
+    Args:
+        factory (DraftFactory): Fábrica de segmentos e materiais.
+        settings (dict): Opções da receita.
+        tracks (list): Trilhas do rascunho.
+        project (Path): Pasta do rascunho.
+        meta (dict): Lista de mídia do projeto.
+        voice_us (int): Duração da narração, em microssegundos.
+
+    Returns:
+        tuple: Trilhas e duração total.
+    """
     if not settings:
         return tracks, None
     pack = brand.load(settings.get("pack") or brand.DEFAULT_PACK)
@@ -187,7 +266,16 @@ def apply_brand(factory, settings, tracks, project, meta, voice_us):
 
 
 def effects_track(factory, spec, media):
-    """Trilha separada de efeitos sonoros; None se não há, ou se os tempos não consideram a propaganda (`shifted`)."""
+    """Trilha separada de efeitos sonoros; None se não há, ou se os tempos não consideram a propaganda (`shifted`).
+
+    Args:
+        factory (DraftFactory): Fábrica de segmentos e materiais.
+        spec (dict): Receita da montagem.
+        media (Path): Pasta media/ do rascunho.
+
+    Returns:
+        Optional[dict]: A trilha, ou None.
+    """
     effects = spec.get("sfx")
     has_promo = (spec.get("brand") or {}).get("promo_t") is not None
     if not effects or not Path(effects["file"]).exists() or (has_promo and not effects.get("shifted")):
@@ -200,7 +288,16 @@ def effects_track(factory, spec, media):
 
 
 def build(spec, backup=True, force=False):
-    """Monta o rascunho completo a partir da receita e devolve a pasta dele."""
+    """Monta o rascunho completo a partir da receita e devolve a pasta dele.
+
+    Args:
+        spec (dict): Receita da montagem.
+        backup (bool): Guarda uma cópia antes.
+        force (bool): Ignora as travas.
+
+    Returns:
+        Path: A pasta do rascunho.
+    """
     if subprocess.run(["pgrep", "-x", "CapCut"], capture_output=True).returncode == 0 and not force:
         sys.exit("O CapCut está aberto (ele reescreve drafts abertos). Feche-o ou use --force.")
     voice = Path(spec["voice"])
