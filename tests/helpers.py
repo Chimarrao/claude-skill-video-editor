@@ -13,7 +13,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = ROOT / "template" / "webdoc_engine"
 # Pastas cujos módulos se importam pelo nome
-MODULE_FOLDERS = ("scripts", "scripts/images", "scripts/capcut", "scripts/kdenlive", "scripts/news", "scripts/quality", "template", "template/webdoc_engine")
+MODULE_FOLDERS = ("scripts", "scripts/images", "scripts/capcut", "scripts/kdenlive", "scripts/common", "scripts/backup", "scripts/news", "scripts/quality", "template", "template/webdoc_engine")
 for folder in MODULE_FOLDERS:
     sys.path.append(str(ROOT / folder))
 

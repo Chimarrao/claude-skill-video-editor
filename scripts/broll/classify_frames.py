@@ -1,271 +1,246 @@
 #!/usr/bin/env python3
-"""FILTRO VISUAL DE B-ROLL por análise estática de quadros (CLIP zero-shot + OCR + rostos). Roda no venv com torch/transformers (venv_align) e tesseract.
-Aprendido nos "lista de sistemas": clipes ruins = jogo (gameplay), pessoa/webcam/apresentador, vídeo super editado com texto/legendas/títulos gigantes na tela,
-câmera filmando monitor, tela quase preta/estática, foto de caixa/jornal. Este script amostra quadros e dá nota por categoria.
-Uso (em animacao/):
-  venv_align/bin/python <skill>/scripts/broll/classify_frames.py --clips            # confere os proxies src/videos/clip_NN.mp4 do plano (src/scenes/broll.json)
-  venv_align/bin/python <skill>/scripts/broll/classify_frames.py --video ARQ.mp4 [--start 0 --end 1800 --step 6]   # varre um vídeo inteiro e lista TRECHOS LIMPOS
-Saída: tabela por clipe (% de quadros em cada categoria) e, com --video, as janelas limpas (>= --min-clean s) para usar como B-roll. Sai 1 se algum clipe reprova.
-Categorias (rótulos CLIP em inglês): desktop (OK), jogo, pessoa, text_edited, camera_monitor, preto. Reprova clipe se jogo>15%, pessoa>15%, text_edited>25% ou camera_monitor>40%.
-O OCR (tesseract) conta palavras GRANDES (altura > 4,5% do quadro): texto de edição (título/legenda) costuma ser grande; UI de sistema tem texto pequeno.
+"""Filtro visual de B-roll: classifica quadros e aponta jogo, pessoa, vídeo muito editado, monitor filmado e tela preta.
+
+Precisa de torch e transformers (venv_align) e do tesseract. Uso, dentro de animacao/:
+    classify_frames.py --clips                                    confere os clipes já escolhidos (src/videos/clip_NN.mp4)
+    classify_frames.py --video ARQ.mp4 [--start 0 --end 1800]     varre um vídeo e lista os trechos limpos
+
+Em vídeo sobre jogos ou benchmarks, `BROLL_ALLOW = ("game", "text_edited")` no plan_data.py libera essas categorias.
+Sai com 1 se algum clipe for reprovado.
 """
 
-import argparse, json, os, subprocess, sys, tempfile
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
 from PIL import Image
-import cv2
-import torch
-from transformers import CLIPModel, CLIPProcessor
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--clips", action="store_true")
-parser.add_argument("--video")
-parser.add_argument("--start", type=float, default=0)
-parser.add_argument("--end", type=float, default=0)
-parser.add_argument("--step", type=float, default=6)
-parser.add_argument("--min-clean", type=float, default=30)
-parser.add_argument("--skip-ocr", action="store_true")
-parser.add_argument("--json")
-args = parser.parse_args()
-LABELS = {
-    "desktop": [
-        "a screenshot of an operating system desktop with windows and icons",
-        "a screenshot of a computer software user interface",
-        "a tablet or phone operating system screen",
-    ],
-    "game": ["a video game with a character, health bar and combo counter", "a 3D video game scene"],
-    "person": ["a close-up of a person's face", "a person talking to the camera", "a webcam video of people"],
-    "text_edited": [
-        "a youtube video with a big title text overlay",
-        "a slide with large captions and subtitles text",
-        "a thumbnail with text",
-    ],
-    "camera_monitor": [
-        "a photo of a CRT monitor on a desk filmed with a camera",
-        "a hand holding a device in a room",
-    ],
-    "black": ["a black screen", "a blank white screen"],
+MODEL_NAME = "openai/clip-vit-base-patch32"
+# Frases que descrevem cada categoria para o modelo, que só entende inglês
+PROMPTS = {
+    "desktop": ("a screenshot of an operating system desktop with windows and icons", "a screenshot of a computer software user interface", "a tablet or phone operating system screen"),
+    "game": ("a video game with a character, health bar and combo counter", "a 3D video game scene"),
+    "person": ("a close-up of a person's face", "a person talking to the camera", "a webcam video of people"),
+    "text_edited": ("a youtube video with a big title text overlay", "a slide with large captions and subtitles text", "a thumbnail with text"),
+    "camera_monitor": ("a photo of a CRT monitor on a desk filmed with a camera", "a hand holding a device in a room"),
+    "black": ("a black screen", "a blank white screen"),
 }
-names = list(LABELS)
-prompts = [phrase for name in names for phrase in LABELS[name]]
-owner = [name for name in names for _ in LABELS[name]]
-device = "cpu"
-model = CLIPModel.from_pretrained("openai/clip-vit-base-patch32").eval()
-processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch32")
-with torch.no_grad():
-    T = model.get_text_features(**processor(text=prompts, return_tensors="pt", padding=True))
-    T = T / T.norm(dim=-1, keepdim=True)
+# Fração dos quadros de cada categoria a partir da qual o clipe reprova
+MAX_FRACTIONS = {"game": 0.15, "person": 0.15, "text_edited": 0.25, "camera_monitor": 0.40, "black": 0.30}
+# Categorias que o plan_data.py pode liberar
+ALLOWABLE = ("game", "text_edited")
+# Cortes por minuto a partir dos quais o vídeo é editado demais
+MAX_CUTS = 14
+SCENE_CUT = 0.35
+# Rosto: altura mínima em relação ao quadro, e a nota de pessoa quando ele aparece
+MIN_FACE, FACE_SCORE = 0.07, 0.9
+# Texto grande é título ou legenda; interface de sistema tem texto pequeno
+MIN_TEXT_HEIGHT, MIN_TEXT_CONFIDENCE, MANY_WORDS = 0.045, 70, 3
+BATCH = 16
+FRAME_WIDTH = 448
+CLIP_STEP = 2.0
 
 
-def classify(images):
-    """Pontua cada imagem por categoria com CLIP zero-shot (desktop, jogo, pessoa, texto editado, câmera filmando monitor, preto)."""
-    with torch.no_grad():
-        image_features = model.get_image_features(**processor(images=images, return_tensors="pt"))
-        image_features = image_features / image_features.norm(dim=-1, keepdim=True)
-        probs = (100 * image_features @ T.T).softmax(-1).numpy()
-    results = []
-    for row in probs:
-        scores = {name: 0.0 for name in names}
-        for value, label in zip(row, owner):
-            scores[label] += float(value)
-        results.append(scores)
-    return results
+@dataclass
+class Frame:
+    """Quadro classificado."""
+
+    t: float
+    cat: str
+    ocr: int
+    scores: dict
+
+    def as_dict(self):
+        """Formato do relatório."""
+        return {"t": self.t, "cat": self.cat, "ocr": self.ocr, **{name: round(value, 2) for name, value in self.scores.items()}}
 
 
-_HAAR = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+class Classifier:
+    """Compara imagens com as frases das categorias."""
+
+    def __init__(self):
+        """Carrega o modelo e prepara as frases."""
+        import torch
+        from transformers import CLIPModel, CLIPProcessor
+
+        self.torch = torch
+        self.model = CLIPModel.from_pretrained(MODEL_NAME).eval()
+        self.processor = CLIPProcessor.from_pretrained(MODEL_NAME)
+        self.owners = [name for name, phrases in PROMPTS.items() for _ in phrases]
+        phrases = [phrase for group in PROMPTS.values() for phrase in group]
+        with torch.no_grad():
+            features = self.model.get_text_features(**self.processor(text=phrases, return_tensors="pt", padding=True))
+        self.text = features / features.norm(dim=-1, keepdim=True)
+
+    def __call__(self, images):
+        """Nota de 0 a 1 em cada categoria, por imagem."""
+        with self.torch.no_grad():
+            features = self.model.get_image_features(**self.processor(images=images, return_tensors="pt"))
+            features = features / features.norm(dim=-1, keepdim=True)
+            rows = (100 * features @ self.text.T).softmax(-1).numpy()
+        return [{name: sum(float(value) for value, owner in zip(row, self.owners) if owner == name) for name in PROMPTS} for row in rows]
 
 
+# ---------- medidas de um quadro ----------
 def has_face(path):
-    """True se o detector Haar encontra um rosto frontal (>= 7% da altura) no quadro."""
-    gray = cv2.cvtColor(cv2.imread(path), cv2.COLOR_BGR2GRAY)
-    min_size = max(24, int(gray.shape[0] * 0.07))
-    return len(_HAAR.detectMultiScale(gray, 1.1, 6, minSize=(min_size, min_size))) > 0
+    """Há um rosto de frente no quadro? O modelo não vê rostos pequenos."""
+    import cv2
+
+    gray = cv2.cvtColor(cv2.imread(str(path)), cv2.COLOR_BGR2GRAY)
+    size = max(24, int(gray.shape[0] * MIN_FACE))
+    detector = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    return len(detector.detectMultiScale(gray, 1.1, 6, minSize=(size, size))) > 0
 
 
-def count_large_text(path):
-    """Conta palavras GRANDES no quadro (OCR): texto de edição costuma ser grande, texto de interface é pequeno."""
-    if args.skip_ocr:
-        return 0
-    result = subprocess.run(
-        ["tesseract", path, "-", "-l", "eng+por", "--psm", "11", "tsv"], capture_output=True, text=True
-    )
-    height = Image.open(path).size[1]
-    count = 0
-    for line in result.stdout.splitlines()[1:]:
-        cols = line.split("\t")
-        if (
-            len(cols) >= 12
-            and cols[11].strip()
-            and float(cols[10]) > 70
-            and int(cols[9]) > 0.045 * height
-            and len(cols[11].strip()) >= 2
-        ):
-            count += 1
-    return count
+def count_large_words(tsv, height):
+    """Palavras grandes na saída do tesseract."""
+    rows = [line.split("\t") for line in tsv.splitlines()[1:]]
+    return sum(len(row) >= 12 and len(row[11].strip()) >= 2 and float(row[10]) > MIN_TEXT_CONFIDENCE and int(row[9]) > MIN_TEXT_HEIGHT * height for row in rows)
 
 
-def sample(file, start, end, step):
-    """Extrai quadros de `file` entre `start` e `end` a cada `step` s (arquivos JPEG numa pasta temporária)."""
-    tmp_dir = tempfile.mkdtemp()
-    samples = []
-    current = start
-    while current < end:
-        frame_path = f"{tmp_dir}/q_{int(current*100):08d}.jpg"
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-ss",
-                f"{current:.2f}",
-                "-i",
-                file,
-                "-frames:v",
-                "1",
-                "-vf",
-                "scale=448:-2",
-                frame_path,
-            ],
-            capture_output=True,
-        )
-        if os.path.exists(frame_path):
-            samples.append((current, frame_path))
-        current += step
-    return samples
+def read_words(path):
+    """Saída do tesseract para um quadro."""
+    return subprocess.run(["tesseract", str(path), "-", "-l", "eng+por", "--psm", "11", "tsv"], capture_output=True, text=True).stdout
 
 
-def analyze(file, start, end, step):
-    """Classifica os quadros amostrados (CLIP + OCR + rostos) e devolve uma linha por quadro."""
-    samples = sample(file, start, end, step)
-    frames = []
-    for i in range(0, len(samples), 16):
-        batch = samples[i : i + 16]
-        scores = classify([Image.open(frame_path).convert("RGB") for _, frame_path in batch])
-        for (timestamp, frame_path), frame_scores in zip(batch, scores):
-            skip_ocr = count_large_text(frame_path)
-            if has_face(
-                frame_path
-            ):  # rosto/webcam/apresentador em qualquer parte do quadro (CLIP não vê rostos pequenos)
-                frame_scores["person"] = max(frame_scores["person"], 0.9)
-            top_cat = max(frame_scores, key=frame_scores.get)
-            if frame_scores["person"] >= 0.9:
-                top_cat = "person"
-            if skip_ocr >= 3 and top_cat in ("desktop", "text_edited"):
-                top_cat = "text_edited"
-            frames.append(dict(t=timestamp, cat=top_cat, ocr=skip_ocr, **{k: round(v, 2) for k, v in frame_scores.items()}))
+def decide(scores, words, face):
+    """Categoria final do quadro: rosto manda, e muito texto grande vira vídeo editado. Devolve (categoria, notas)."""
+    if face:
+        scores = {**scores, "person": max(scores["person"], FACE_SCORE)}
+    best = "person" if scores["person"] >= FACE_SCORE else max(scores, key=scores.get)
+    return "text_edited" if words >= MANY_WORDS and best == "desktop" else best, scores
+
+
+# ---------- vídeo ----------
+def sample(video, start, end, step, folder):
+    """Extrai um quadro a cada `step` segundos: [(instante, arquivo)]."""
+    frames, moment = [], start
+    while moment < end:
+        path = Path(folder) / f"q_{int(moment * 100):08d}.jpg"
+        subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{moment:.2f}", "-i", str(video), "-frames:v", "1", "-vf", f"scale={FRAME_WIDTH}:-2", str(path)], capture_output=True)
+        if path.exists():
+            frames.append((moment, path))
+        moment += step
     return frames
 
 
-def summarize(frames):
-    """Fração de quadros em cada categoria."""
-    total = max(1, len(frames))
-    fractions = {category: sum(1 for frame in frames if frame["cat"] == category) / total for category in names}
-    return fractions
+def analyze(video, start, end, step, classify, use_ocr=True):
+    """Classifica os quadros amostrados de um trecho."""
+    found = []
+    with tempfile.TemporaryDirectory() as folder:
+        frames = sample(video, start, end, step, folder)
+        for first in range(0, len(frames), BATCH):
+            batch = frames[first : first + BATCH]
+            notes = classify([Image.open(path).convert("RGB") for _, path in batch])
+            for (moment, path), scores in zip(batch, notes):
+                words = count_large_words(read_words(path), Image.open(path).size[1]) if use_ocr else 0
+                kind, scores = decide(scores, words, has_face(path))
+                found.append(Frame(moment, kind, words, scores))
+    return found
 
 
-def cuts_per_minute(file, start, end):
-    """Taxa de cortes de cena (ffmpeg scene>0.35). Vídeo SUPER EDITADO (muitos cortes, zooms, memes) não serve como B-roll de tela."""
-    result = subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "info",
-            "-ss",
-            str(start),
-            "-t",
-            str(max(1.0, end - start)),
-            "-i",
-            file,
-            "-vf",
-            "select='gt(scene,0.35)',showinfo",
-            "-an",
-            "-f",
-            "null",
-            "-",
-        ],
-        capture_output=True,
-        text=True,
-    )
-    count = result.stderr.count("pts_time")
-    return count * 60.0 / max(1.0, end - start)
+def fractions_of(frames):
+    """Fração dos quadros em cada categoria."""
+    return {name: sum(frame.cat == name for frame in frames) / max(1, len(frames)) for name in PROMPTS}
 
 
-def _allowed():
-    """Categorias liberadas pelo plano: `BROLL_ALLOW = ("game", "text_edited")` no plan_data.py (webdoc de JOGOS/BENCHMARKS: gameplay e overlays
-    de FPS/tabelas SÃO o conteúdo; pessoa/preto/câmera-filmando-monitor continuam reprovando)."""
-    import re
-
-    try:
-        m = re.search(r"^BROLL_ALLOW\s*=\s*[\(\[]([^\)\]]*)[\)\]]", open("plan_data.py", encoding="utf8").read(), re.M)
-        return {x.strip(" \"'") for x in m.group(1).split(",") if x.strip()} if m else set()
-    except OSError:
-        return set()
+def cuts_per_minute(video, start, end):
+    """Cortes de cena por minuto."""
+    length = max(1.0, end - start)
+    log = subprocess.run(["ffmpeg", "-v", "info", "-ss", str(start), "-t", str(length), "-i", str(video), "-vf", f"select='gt(scene,{SCENE_CUT})',showinfo", "-an", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return log.count("pts_time") * 60.0 / length
 
 
-ALLOW = _allowed()
+def media_duration(video):
+    """Duração do vídeo em segundos."""
+    return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(video)], capture_output=True, text=True).stdout.strip())
 
 
-def should_reject(fractions, cpm=0.0):
-    """Regra de reprovação: jogo/pessoa > 15%, texto editado > 25%, câmera filmando monitor > 40%, preto > 30% ou > 14 cortes/min (BROLL_ALLOW libera categorias)."""
-    return (
-        (fractions["game"] > 0.15 and "game" not in ALLOW)
-        or fractions["person"] > 0.15
-        or (fractions["text_edited"] > 0.25 and "text_edited" not in ALLOW)
-        or fractions["camera_monitor"] > 0.40
-        or fractions["black"] > 0.3
-        or cpm > 14  # mais de ~14 cortes/min = vídeo super editado
-    )
+# ---------- decisão ----------
+def allowed_categories(path="plan_data.py"):
+    """Categorias liberadas pelo BROLL_ALLOW do plan_data.py, lido como texto."""
+    source = Path(path).read_text(encoding="utf8") if Path(path).exists() else ""
+    match = re.search(r"^BROLL_ALLOW\s*=\s*[\(\[]([^\)\]]*)[\)\]]", source, re.M)
+    names = {name.strip(" \"'") for name in match.group(1).split(",")} if match else set()
+    return names.intersection(ALLOWABLE)
 
 
-rejected_count = 0
-report = []
-if args.clips:
-    broll = json.load(open("src/scenes/broll.json"))
-    for k, entry in enumerate(broll, 1):
-        proxy_path = f"src/videos/clip_{k:02d}.mp4"
-        if not os.path.exists(proxy_path):
-            continue
-        frames = analyze(proxy_path, 0, max(2, entry["t_end"] - entry["t_start"]), 2.0)
-        fractions = summarize(frames)
-        cpm = cuts_per_minute(proxy_path, 0, max(2, entry["t_end"] - entry["t_start"]) / 1.0)
-        rejected = should_reject(fractions, cpm)
-        rejected_count += rejected
-        status_label = "FAILS" if rejected else "ok     "
-        name = os.path.basename(entry["file"])[:34]
-        print(
-            f"{status_label} clip {k:02d} {name:34s} fonte {entry['in']:.0f}-{entry['out']:.0f}s  "
-            + " ".join(f"{c}={fractions[c]*100:.0f}%" for c in names if fractions[c] > 0)
-            + f" cortes/min={cpm:.0f}"
-        )
-        report.append(dict(clip=k, file=entry["file"], **fractions))
-if args.video:
-    duration = float(
-        subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", args.video],
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-    )
-    frames = analyze(args.video, args.start, args.end or duration, args.step)
-    clean_runs = []
-    start = None
-    last = None
+def should_reject(fractions, cuts, allowed=frozenset()):
+    """O clipe não serve?"""
+    return cuts > MAX_CUTS or any(fractions[name] > limit for name, limit in MAX_FRACTIONS.items() if name not in allowed)
+
+
+def clean_stretches(frames, min_length):
+    """Trechos seguidos só com tela de sistema, sem texto de edição: [(início, fim)]."""
+    found, start = [], None
     for frame in frames:
-        is_clean = frame["cat"] == "desktop" and frame["ocr"] < 3
+        is_clean = frame.cat == "desktop" and frame.ocr < MANY_WORDS
         if is_clean and start is None:
-            start = frame["t"]
-        if not is_clean and start is not None:
-            if frame["t"] - start >= args.min_clean:
-                clean_runs.append((start, frame["t"]))
+            start = frame.t
+        elif not is_clean and start is not None:
+            found.append((start, frame.t))
             start = None
-        last = frame["t"]
-    if start is not None and last - start >= args.min_clean:
-        clean_runs.append((start, last))
-    print(
-        f"TRECHOS LIMPOS em {os.path.basename(args.video)} (desktop, sem jogo/pessoa/texto editado; >= {args.min_clean:.0f}s):"
-    )
-    for x, y in clean_runs:
-        print(f"   {x:7.0f}-{y:7.0f}s  ({y - x:.0f}s)  cortes/min={cuts_per_minute(args.video, x, y):.0f}")
-    report = dict(clean=clean_runs, frames=frames)
-if args.json:
-    json.dump(report, open(args.json, "w"), ensure_ascii=False, indent=1)
-sys.exit(1 if rejected_count else 0)
+    if start is not None:
+        found.append((start, frames[-1].t))
+    return [(first, last) for first, last in found if last - first >= min_length]
+
+
+def check_clips(classify, use_ocr):
+    """Confere os clipes do plano. Devolve (relatório, quantos reprovaram)."""
+    report, rejected, allowed = [], 0, allowed_categories()
+    for number, clip in enumerate(json.loads(Path("src/scenes/broll.json").read_text(encoding="utf8")), 1):
+        proxy = Path(f"src/videos/clip_{number:02d}.mp4")
+        if not proxy.exists():
+            continue
+        length = max(2, clip["t_end"] - clip["t_start"])
+        fractions, cuts = fractions_of(analyze(proxy, 0, length, CLIP_STEP, classify, use_ocr)), cuts_per_minute(proxy, 0, length)
+        failed = should_reject(fractions, cuts, allowed)
+        rejected += failed
+        shares = " ".join(f"{name}={value * 100:.0f}%" for name, value in fractions.items() if value)
+        print(f"{'REPROVA' if failed else 'ok     '} clip {number:02d} {os.path.basename(clip['file'])[:34]:34s} fonte {clip['in']:.0f}-{clip['out']:.0f}s  {shares} cortes/min={cuts:.0f}")
+        report.append({"clip": number, "file": clip["file"], **fractions})
+    return report, rejected
+
+
+def scan_video(options, classify):
+    """Lista os trechos limpos de um vídeo."""
+    frames = analyze(options.video, options.start, options.end or media_duration(options.video), options.step, classify, not options.skip_ocr)
+    clean = clean_stretches(frames, options.min_clean)
+    print(f"TRECHOS LIMPOS em {os.path.basename(options.video)} (desktop, sem jogo/pessoa/texto editado; >= {options.min_clean:.0f}s):")
+    for start, end in clean:
+        print(f"   {start:7.0f}-{end:7.0f}s  ({end - start:.0f}s)  cortes/min={cuts_per_minute(options.video, start, end):.0f}")
+    return {"clean": clean, "frames": [frame.as_dict() for frame in frames]}
+
+
+def main(arguments=None):
+    """Confere os clipes, um vídeo ou os dois; devolve 1 se algum clipe reprovar."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--clips", action="store_true", help="confere os clipes do plano")
+    parser.add_argument("--video", help="vídeo a varrer")
+    parser.add_argument("--start", type=float, default=0)
+    parser.add_argument("--end", type=float, default=0, help="0 = até o fim")
+    parser.add_argument("--step", type=float, default=6, help="segundos entre os quadros")
+    parser.add_argument("--min-clean", type=float, default=30, help="menor trecho limpo que interessa")
+    parser.add_argument("--skip-ocr", action="store_true", help="não procura texto grande")
+    parser.add_argument("--json", help="grava o relatório neste arquivo")
+    options = parser.parse_args(arguments)
+    if not options.clips and not options.video:
+        parser.error("use --clips ou --video")
+    classify, report, rejected = Classifier(), [], 0
+    if options.clips:
+        report, rejected = check_clips(classify, not options.skip_ocr)
+    if options.video:
+        report = scan_video(options, classify)
+    if options.json:
+        Path(options.json).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf8")
+    return 1 if rejected else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -11,6 +11,12 @@ from pathlib import Path
 
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".mkv", ".webm", ".avi"}
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+# Volume, em dB, de um vídeo sem som, e a partir do qual vale procurar fala
+SILENCE, MIN_SPEECH_VOLUME = -91.0, -42
+# Letras transcritas a partir das quais o clipe tem fala de verdade
+MIN_SPEECH_LETTERS = 25
+# Movimento médio abaixo do qual o vídeo é quase parado
+SLOW_MOTION = 0.012
 
 
 def run(cmd, **kw):
@@ -83,7 +89,7 @@ def mean_volume(path):
     """Volume médio em dB (volumedetect); −91 se não houver áudio."""
     r = run(["ffmpeg", "-nostats", "-i", str(path), "-af", "volumedetect", "-vn", "-f", "null", "-"])
     m = re.search(r"mean_volume: (-?[\d.]+) dB", r.stderr)
-    return float(m.group(1)) if m else -91.0
+    return float(m.group(1)) if m else SILENCE
 
 
 def _db():
@@ -237,59 +243,46 @@ def suggested_speed(motion, has_speech):
     """Velocidade sugerida no CapCut: 1x se há fala, 2x se quase não há movimento, senão 1,5x."""
     if has_speech:
         return 1.0
-    return 2.0 if motion < 0.012 else 1.5
+    return 2.0 if motion < SLOW_MOTION else 1.5
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("folder")
+def analyze_video(file, sheets_folder, with_speech):
+    """Análise completa de um vídeo, com as folhas de contato."""
+    info = ffprobe(file)
+    cuts, blacks, frozen, motion = single_pass(file)
+    volume = mean_volume(file) if info["has_audio"] else SILENCE
+    speech = transcribe(file) if with_speech and volume >= MIN_SPEECH_VOLUME else None
+    has_speech = bool(speech) and sum(len(segment["text"]) for segment in speech["segments"]) > MIN_SPEECH_LETTERS
+    spans = build_segments(info["duration"], cuts, blacks, frozen, motion)
+    for span in spans:
+        # item, score e warnings_visual são preenchidos depois, olhando as folhas
+        span.update(item=None, score=None, warnings_visual=[], rhythm="slow" if motion < SLOW_MOTION else "busy", speed_suggested=suggested_speed(motion, has_speech))
+    return dict(
+        file=str(file), kind="video", **info, cortes=cuts, blacks=blacks, frozen=frozen, motion=motion, volume_medio_db=volume, speech=speech,
+        sheets=contact_sheet(file, info["duration"], cuts, sheets_folder, file.stem), spans=spans,
+    )
+
+
+def main(arguments=None):
+    """Analisa todos os vídeos e imagens da pasta."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", help="pasta com os vídeos")
     parser.add_argument("--output", default="broll_analysis.json")
-    parser.add_argument("--contact-sheets", default="sheets_broll")
-    parser.add_argument("--no-speech", action="store_true")
-    args = parser.parse_args()
-    folder = Path(args.folder)
+    parser.add_argument("--contact-sheets", default="sheets_broll", help="pasta das folhas de contato")
+    parser.add_argument("--no-speech", action="store_true", help="não transcreve a fala dos clipes")
+    options = parser.parse_args(arguments)
     results = []
-    for file in sorted(folder.rglob("*")):
+    for file in sorted(Path(options.folder).rglob("*")):
         if file.name.startswith(".") or file.suffix.lower() not in VIDEO_EXTS | IMAGE_EXTS:
             continue
         print("analyzing", file.name, flush=True)
         if file.suffix.lower() in IMAGE_EXTS:
-            results.append(
-                dict(
-                    file=str(file),
-                    kind="image",
-                    scores="imagem estática: usar só como still (≥3 s), sem velocidade",
-                )
-            )
-            continue
-        info = ffprobe(file)
-        cuts, blacks, frozen, motion = single_pass(file)
-        volume = mean_volume(file) if info["has_audio"] else -91.0
-        speech = None if (args.no_speech or volume < -42) else transcribe(file)
-        has_speech = bool(speech and sum(len(s["text"]) for s in speech["segments"]) > 25)
-        segments = build_segments(info["duration"], cuts, blacks, frozen, motion)
-        for segment in segments:
-            segment.update(
-                item=None,
-                score=None,
-                warnings_visual=[],
-                rhythm=("slow" if motion < 0.012 else "busy"),
-                speed_suggested=suggested_speed(motion, has_speech),
-            )
-        results.append(
-            dict(
-                file=str(file),
-                kind="video",
-                **info,
-                cortes=cuts,
-                blacks=blacks,
-                frozen=frozen,
-                motion=motion,
-                volume_medio_db=volume,
-                speech=speech,
-                sheets=contact_sheet(file, info["duration"], cuts, Path(args.contact_sheets), file.stem),
-                spans=segments,
-            )
-        )
-    json.dump(results, open(args.output, "w"), ensure_ascii=False, indent=1)
-    print(f"{len(results)} arquivo(s) -> {args.output}; folhas em {args.contact_sheets}/")
+            results.append(dict(file=str(file), kind="image", scores="imagem estática: usar só como still (≥3 s), sem velocidade"))
+        else:
+            results.append(analyze_video(file, Path(options.contact_sheets), not options.no_speech))
+    Path(options.output).write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf8")
+    print(f"{len(results)} arquivo(s) -> {options.output}; folhas em {options.contact_sheets}/")
+
+
+if __name__ == "__main__":
+    main()

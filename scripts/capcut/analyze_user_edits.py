@@ -1,241 +1,253 @@
 #!/usr/bin/env python3
-"""Lê (SEM EDITAR) o draft do CapCut depois que o usuário mexeu e compara com o que o skill gerou (capcut_spec.json).
-Objetivo: aprender o gosto do usuário — o que ele CORTOU (animações removidas), ESTICOU (B-roll estendido/lentidão), TROCOU (outra fonte),
-ACRESCENTOU (logos/fotos/vídeos novos, posição/escala), AMPLIOU (zoom no overlay) — para refinar regras e planos futuros.
-Uso:  python analyze_user_edits.py <pasta_do_draft | draft_info.json> [--spec animacao/capcut_spec.json] [--md output.md] [--json output.json]
-Dica: copie o draft para /tmp antes (o CapCut regrava os arquivos); o script só abre arquivos para leitura.
-Tempo: tudo é convertido para o TEMPO ORIGINAL do plano (descontando vinhetas/inserções do usuário) usando os trechos da narração.
+"""Compara o rascunho do CapCut editado pelo usuário com o que a skill gerou, para aprender o gosto dele. Só lê; nunca altera o rascunho.
+
+Uso:  python analyze_user_edits.py <pasta do rascunho ou draft_info.json> [--spec capcut_spec.json] [--md saida.md] [--json saida.json]
+
+Mostra animações cortadas ou ampliadas, clipes esticados ou trocados, e logos, vídeos e faixas que ele acrescentou.
+Os tempos saem na linha do tempo original do plano, descontando o que ele inseriu. O CapCut regrava os arquivos: analise uma cópia.
 """
 
-import argparse, json, os
+import argparse
+import json
+import os
+from dataclasses import dataclass, field
 from pathlib import Path
 
-ap = argparse.ArgumentParser()
-ap.add_argument("draft")
-ap.add_argument("--spec", default="capcut_spec.json")
-ap.add_argument("--md")
-ap.add_argument("--json")
-a = ap.parse_args()
-p = Path(a.draft)
-p = p / "draft_info.json" if p.is_dir() else p
-j = json.load(open(p))
-spec = json.load(open(a.spec)) if os.path.exists(a.spec) else {}
-us_to_s = lambda us: us / 1e6
-materials = {m["id"]: m for k in ("videos", "audios") for m in j["materials"].get(k, [])}
-basename_of = (
-    lambda m: os.path.basename((m.get("path") or "").replace("\\", "/"))
-    or m.get("material_name")
-    or m.get("name")
-    or "?"
-)
-tracks = [(t.get("name") or "", t["type"], t["segments"]) for t in j["tracks"]]
-# --- mapa de tempo usuário -> original, pela narração (voice_narration.wav) ---
-narration = [
-    (
-        us_to_s(s["target_timerange"]["start"]),
-        us_to_s(s["target_timerange"]["start"] + s["target_timerange"]["duration"]),
-        us_to_s(s["source_timerange"]["start"]),
-    )
-    for n, ty, segs in tracks
-    if ty == "audio"
-    for s in segs
-    if "voice_narration" in basename_of(materials.get(s["material_id"], {}))
-]
-narration.sort()
+MICROSECONDS = 1e6
+PHOTO_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".svg")
+# Diferença, em segundos, para reconhecer o mesmo trecho e a mesma duração de um clipe planejado
+SAME_SOURCE, SAME_DURATION = 0.6, 0.3
+SAME_SPEED = 0.05
+# Escala da animação que conta como zoom manual
+MIN_ZOOM_CHANGE = 0.02
+# Vão entre trechos da narração que conta como inserção, e vão na animação que conta como corte
+MIN_INSERTION, MIN_REMOVAL = 0.5, 0.3
 
 
-def to_original(t):
-    """Converte um tempo da timeline editada pelo usuário para o tempo original da narração (`None` se cair numa inserção dele)."""
-    for start, t1, s0 in narration:
-        if start - 1e-3 <= t <= t1 + 1e-3:
-            return round(s0 + (t - start), 3)
-    return None
+@dataclass
+class Segment:
+    """Um pedaço de mídia na linha do tempo do rascunho. Tempos em segundos."""
+
+    track: str
+    kind: str
+    file: str
+    is_photo: bool
+    start: float
+    end: float
+    source: tuple
+    speed: float
+    scale: float
+    position: tuple
+
+    @property
+    def duration(self):
+        """Duração na tela."""
+        return self.end - self.start
 
 
-insertions = []  # inserções do usuário (vãos entre trechos da narração)
-for (a0, a1, s0), (b0, b1, s1) in zip(narration, narration[1:]):
-    if b0 - a1 > 0.5 or abs((b0 - s1) - (a0 - s0)) > 0.5:
-        insertions.append(
-            dict(
-                in_user_time=[round(a1, 2), round(b0, 2)],
-                duration=round(b0 - a1, 2),
-                narration_skipped=round(s1 - (s0 + a1 - a0), 2),
-            )
+def file_name(material):
+    """Nome do arquivo de um material, ou o nome que o CapCut deu."""
+    return os.path.basename((material.get("path") or "").replace("\\", "/")) or material.get("material_name") or material.get("name") or "?"
+
+
+def seconds(time_range):
+    """(início, fim) em segundos de um intervalo do CapCut."""
+    start = (time_range or {}).get("start", 0)
+    return start / MICROSECONDS, (start + (time_range or {}).get("duration", 0)) / MICROSECONDS
+
+
+def read_tracks(draft):
+    """Faixas do rascunho: [(nome, tipo, [Segment])]."""
+    materials = {material["id"]: material for kind in ("videos", "audios") for material in draft["materials"].get(kind, [])}
+    tracks = []
+    for track in draft["tracks"]:
+        name, segments = track.get("name") or "", []
+        for raw in track["segments"]:
+            material, clip = materials.get(raw["material_id"], {}), raw.get("clip") or {}
+            file, transform = file_name(material), clip.get("transform") or {}
+            start, end = seconds(raw["target_timerange"])
+            segments.append(Segment(
+                name, track["type"], file, material.get("type") == "photo" or file.lower().endswith(PHOTO_EXTENSIONS), start, end,
+                seconds(raw.get("source_timerange")), raw.get("speed") or 1, (clip.get("scale") or {}).get("x") or 1, (transform.get("x", 0), transform.get("y", 0)),
+            ))
+        tracks.append((name, track["type"], segments))
+    return tracks
+
+
+# ---------- tempo original ----------
+class NarrationClock:
+    """Converte o tempo do rascunho editado para o tempo original, seguindo os trechos da narração."""
+
+    def __init__(self, tracks):
+        """Guarda (início, fim, início na fonte) de cada trecho da narração."""
+        self.pieces = sorted(
+            (segment.start, segment.end, segment.source[0]) for _, kind, segments in tracks if kind == "audio" for segment in segments if "voice_narration" in segment.file
         )
-expected_clips = {}  # (arquivo, in, out) planejados
-for c in spec.get("clips", []):
-    expected_clips.setdefault(os.path.basename(c["file"]), []).append(c)
-report = dict(
-    insertions=insertions,
-    clips=[],
-    logos_photos=[],
-    overlay_kept=[],
-    overlay_removed=[],
-    overlay_zoom=[],
-    tracks_extras=[],
-    videos_new=[],
-)
-for name, ty, segs in tracks:
-    if ty != "video":
-        if name not in ("narration", "") or len(segs):
-            report["tracks_extras"].append(
-                dict(
-                    kind=ty,
-                    name=name,
-                    segments=len(segs),
-                    files=sorted({basename_of(materials.get(s["material_id"], {})) for s in segs})[:4],
-                )
-            )
-        continue
-    for s in segs:
-        m = materials.get(s["material_id"], {})
-        basename = basename_of(m)
-        start = us_to_s(s["target_timerange"]["start"])
-        duration = us_to_s(s["target_timerange"]["duration"])
-        orig_start = to_original(start)
-        orig_end = to_original(start + duration - 1e-3)
-        clip_info = s.get("clip") or {}
-        scale = (clip_info.get("scale") or {}).get("x")
-        transform = clip_info.get("transform") or {}
-        src_range = s.get("source_timerange") or {}
-        speed = s.get("speed")
-        if name == "overlay" or "project.mov" in basename:
-            src_start = us_to_s(src_range.get("start", 0))
-            report["overlay_kept"].append([round(src_start, 2), round(src_start + duration, 2)])
-            if scale and abs(scale - 1) > 0.02:
-                report["overlay_zoom"].append(
-                    dict(
-                        overlay=[round(src_start, 2), round(src_start + duration, 2)],
-                        scale=round(scale, 2),
-                        pos=[round(transform.get("x", 0), 3), round(transform.get("y", 0), 3)],
-                    )
-                )
+
+    def original(self, moment):
+        """Tempo original, ou None quando o instante cai numa inserção do usuário."""
+        for start, end, source in self.pieces:
+            if start - 1e-3 <= moment <= end + 1e-3:
+                return round(source + moment - start, 3)
+        return None
+
+    def insertions(self):
+        """Pontos em que o usuário abriu espaço ou pulou narração."""
+        found = []
+        for (start, end, source), (next_start, _, next_source) in zip(self.pieces, self.pieces[1:]):
+            if next_start - end > MIN_INSERTION or abs((next_start - next_source) - (start - source)) > MIN_INSERTION:
+                found.append({"in_user_time": [round(end, 2), round(next_start, 2)], "duration": round(next_start - end, 2), "narration_skipped": round(next_source - (source + end - start), 2)})
+        return found
+
+
+# ---------- comparação ----------
+@dataclass
+class Comparison:
+    """O que mudou entre o plano e o rascunho editado."""
+
+    insertions: list = field(default_factory=list)
+    clips: list = field(default_factory=list)
+    logos_photos: list = field(default_factory=list)
+    overlay_kept: list = field(default_factory=list)
+    overlay_removed: list = field(default_factory=list)
+    overlay_zoom: list = field(default_factory=list)
+    tracks_extras: list = field(default_factory=list)
+    videos_new: list = field(default_factory=list)
+
+
+def rounded(values, digits=2):
+    """Lista arredondada."""
+    return [round(value, digits) for value in values]
+
+
+def planned_duration(clip):
+    """Duração do clipe no plano."""
+    return (clip["out"] - clip["in"]) / clip["speed"]
+
+
+def compare_clip(segment, original, planned):
+    """Diferença entre um clipe do rascunho e os planejados da mesma fonte."""
+    match = next((clip for clip in planned if abs(clip["in"] - segment.source[0]) < SAME_SOURCE), None)
+    row = {"file": segment.file, "time_original": [original, round(original + segment.duration, 2)], "source": rounded(segment.source), "speed": round(segment.speed, 2), "planned": None, "change": "TROCA DE TRECHO/NOVO"}
+    if match:
+        length = planned_duration(match)
+        same = abs(segment.duration - length) < SAME_DURATION and abs(segment.speed - match["speed"]) < SAME_SPEED
+        row["planned"] = {"t": rounded((match["t_start"], match["t_start"] + length), 1), "speed": match["speed"]}
+        row["change"] = "equal" if same else "ESTICADO/ENCURTADO"
+    return row
+
+
+def add_overlay(report, segment):
+    """Anota um pedaço da animação que ficou, e o zoom que ele recebeu."""
+    window = rounded((segment.source[0], segment.source[0] + segment.duration))
+    report.overlay_kept.append(window)
+    if abs(segment.scale - 1) > MIN_ZOOM_CHANGE:
+        report.overlay_zoom.append({"overlay": window, "scale": round(segment.scale, 2), "pos": rounded(segment.position, 3)})
+
+
+def add_video(report, segment, clock, planned):
+    """Classifica um pedaço de vídeo ou foto."""
+    if segment.track == "overlay" or "project.mov" in segment.file:
+        add_overlay(report, segment)
+        return
+    if segment.track == "filler" or "background_fill" in segment.file:
+        return
+    original = clock.original(segment.start)
+    if segment.is_photo:
+        window = [original, clock.original(segment.end - 1e-3)] if original is not None else None
+        report.logos_photos.append({"file": segment.file, "time_original": window, "duration": round(segment.duration, 2), "scale": round(segment.scale, 3), "pos": rounded(segment.position, 3)})
+    elif segment.file.startswith("Minhas ") or "predefini" in segment.file or original is None:
+        report.tracks_extras.append({"kind": "video", "name": segment.track or "(sem nome)", "file": segment.file, "in_user_time": rounded((segment.start, segment.end), 1), "scale": round(segment.scale, 2), "pos": rounded(segment.position)})
+    elif segment.file not in planned:
+        report.videos_new.append({"file": segment.file, "time_original": [original, round(original + segment.duration, 2)], "source": rounded(segment.source, 1), "speed": round(segment.speed, 2)})
+    else:
+        report.clips.append(compare_clip(segment, original, planned[segment.file]))
+
+
+def removed_windows(kept, planned):
+    """Trechos da animação que sumiram. Com `planned`, só conta o que existia no plano."""
+    removed, cursor = [], 0.0
+    for start, end in kept:
+        if start - cursor > MIN_REMOVAL:
+            removed.append([round(cursor, 2), round(start, 2)])
+        cursor = max(cursor, end)
+    if not planned:
+        return removed, None
+    overlaps = [(max(start, first), min(end, last)) for start, end in removed for first, last in planned]
+    return removed, [rounded(window) for window in overlaps if window[1] - window[0] > MIN_REMOVAL]
+
+
+def compare(draft, spec):
+    """Compara o rascunho com o spec. Devolve o relatório como dicionário."""
+    tracks, planned = read_tracks(draft), {}
+    clock = NarrationClock(tracks)
+    for clip in spec.get("clips", []):
+        planned.setdefault(os.path.basename(clip["file"]), []).append(clip)
+    report = Comparison(insertions=clock.insertions())
+    for name, kind, segments in tracks:
+        if kind != "video":
+            if name not in ("narration", "") or segments:
+                report.tracks_extras.append({"kind": kind, "name": name, "segments": len(segments), "files": sorted({segment.file for segment in segments})[:4]})
             continue
-        if name == "filler" or "background_fill" in basename:
-            continue
-        if m.get("type") == "photo" or basename.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".svg")):
-            report["logos_photos"].append(
-                dict(
-                    file=basename,
-                    time_original=[orig_start, orig_end] if orig_start is not None else None,
-                    duration=round(duration, 2),
-                    scale=round(scale or 1, 3),
-                    pos=[round(transform.get("x", 0), 3), round(transform.get("y", 0), 3)],
-                )
-            )
-            continue
-        if basename.startswith("Minhas ") or "predefini" in basename or orig_start is None:
-            report["tracks_extras"].append(
-                dict(
-                    kind="video",
-                    name=name or "(sem nome)",
-                    file=basename,
-                    in_user_time=[round(start, 1), round(start + duration, 1)],
-                    scale=round(scale or 1, 2),
-                    pos=[round(transform.get("x", 0), 2), round(transform.get("y", 0), 2)],
-                )
-            )
-            continue
-        expected = expected_clips.get(basename, [])
-        matched = next((c for c in expected if abs(c["in"] - us_to_s(src_range.get("start", 0))) < 0.6), None)
-        if not expected:
-            report["videos_new"].append(
-                dict(
-                    file=basename,
-                    time_original=[orig_start, round(orig_start + duration, 2)],
-                    source=[
-                        round(us_to_s(src_range.get("start", 0)), 1),
-                        round(us_to_s(src_range.get("start", 0) + src_range.get("duration", 0)), 1),
-                    ],
-                    speed=round(speed or 1, 2),
-                )
-            )
-            continue
-        report["clips"].append(
-            dict(
-                file=basename,
-                time_original=[orig_start, round(orig_start + duration, 2)],
-                source=[
-                    round(us_to_s(src_range.get("start", 0)), 2),
-                    round(us_to_s(src_range.get("start", 0) + src_range.get("duration", 0)), 2),
-                ],
-                speed=round(speed or 1, 2),
-                planned=(
-                    dict(
-                        t=[
-                            round(matched["t_start"], 1),
-                            round(matched["t_start"] + (matched["out"] - matched["in"]) / matched["speed"], 1),
-                        ],
-                        speed=matched["speed"],
-                    )
-                    if matched
-                    else None
-                ),
-                change=(
-                    "equal"
-                    if matched
-                    and abs(duration - (matched["out"] - matched["in"]) / matched["speed"]) < 0.3
-                    and abs((speed or 1) - matched["speed"]) < 0.05
-                    else ("ESTICADO/ENCURTADO" if matched else "TROCA DE TRECHO/NOVO")
-                ),
-            )
-        )
-report["overlay_kept"].sort()
-cursor = 0.0
-overlay_duration = max((x[1] for x in report["overlay_kept"]), default=0)
-for x0, x1 in report["overlay_kept"]:
-    if x0 - cursor > 0.3:
-        report["overlay_removed"].append([round(cursor, 2), round(x0, 2)])
-    cursor = max(cursor, x1)
-# overlay_removed que o spec já deixava sem overlay (janelas de clipe) não é "corte do usuário": filtra pelos segmentos planejados
-plan = spec.get("overlay_segments")
-if plan:
-    filtered = []
-    for x0, x1 in report["overlay_removed"]:
-        for p0, p1 in plan:  # só o que cai em janela que EXISTIA no plano
-            lo, hi = max(x0, p0), min(x1, p1)
-            if hi - lo > 0.3:
-                filtered.append([round(lo, 2), round(hi, 2)])
-    report["overlay_removed_vs_plan"] = filtered
-# --- relatório ---
-L = [
-    f"# Edição do usuário — {j.get('name')}",
-    "",
-    (
-        f"- duração no CapCut: {us_to_s(j['duration']):.1f}s · narração planejada: {spec.get('windows') and max(v[1] for v in spec['windows'].values()):.1f}s"
-        if spec.get("windows")
-        else f"- duração no CapCut: {us_to_s(j['duration']):.1f}s"
-    ),
-]
-for i_ in insertions:
-    L.append(
-        f"- INSERÇÃO do usuário em {i_['in_user_time']} ({i_['duration']}s; narração pulada {i_['narration_skipped']}s) — todos os tempos abaixo já descontam isso"
-    )
-L += ["", "## Overlay (animações) — CORTADO pelo usuário (tempo original)", ""]
-for x in report.get("overlay_removed_vs_plan", report["overlay_removed"]):
-    item_name = next((k for k, v in (spec.get("windows") or {}).items() if v[0] <= x[0] < v[1]), "")
-    L.append(f"- {x[0]}–{x[1]}s ({x[1]-x[0]:.1f}s) {item_name}")
-L += ["", "## Overlay AMPLIADO (zoom manual)", ""] + [
-    f"- {z['overlay']} escala {z['scale']}× pos {z['pos']}" for z in report["overlay_zoom"]
-]
-L += ["", "## Logos/fotos que o usuário acrescentou na trilha de clipes", ""] + [
-    f"- {l['file']} em {l['time_original']} ({l['duration']}s) escala {l['scale']} pos {l['pos']}"
-    for l in report["logos_photos"]
-]
-L += ["", "## B-roll alterado", ""] + [
-    f"- {c['change']}: {c['file'][:50]} {c['time_original']} fonte {c['source']} {c['speed']}x"
-    + (f" (plano {c['planned']['t']} {c['planned']['speed']}x)" if c["planned"] else "")
-    for c in report["clips"]
-    if c["change"] != "equal"
-]
-L += ["", "## Vídeos novos (fora do plano)", ""] + [
-    f"- {v['file']} em {v['time_original']} fonte {v['source']} {v['speed']}x"
-    for v in report["videos_new"]
-]
-L += ["", "## Faixas/vinhetas extras do usuário", ""] + [f"- {f}" for f in report["tracks_extras"]]
-md = "\n".join(L)
-if a.md:
-    open(a.md, "w").write(md)
-if a.json:
-    json.dump(report, open(a.json, "w"), ensure_ascii=False, indent=1)
-print(md)
+        for segment in segments:
+            add_video(report, segment, clock, planned)
+    report.overlay_kept.sort()
+    report.overlay_removed, in_plan = removed_windows(report.overlay_kept, spec.get("overlay_segments"))
+    return {**vars(report), **({"overlay_removed_vs_plan": in_plan} if in_plan is not None else {})}
+
+
+# ---------- relatório ----------
+def section(title, lines):
+    """Um bloco do relatório."""
+    return ["", f"## {title}", "", *lines]
+
+
+def describe_clip(clip):
+    """Linha de um clipe alterado."""
+    plan = f" (plano {clip['planned']['t']} {clip['planned']['speed']}x)" if clip["planned"] else ""
+    return f"- {clip['change']}: {clip['file'][:50]} {clip['time_original']} fonte {clip['source']} {clip['speed']}x{plan}"
+
+
+def to_markdown(draft, spec, report):
+    """Relatório para ler."""
+    windows = spec.get("windows") or {}
+    length = f"- duração no CapCut: {draft['duration'] / MICROSECONDS:.1f}s"
+    if windows:
+        length += f" · narração planejada: {max(window[1] for window in windows.values()):.1f}s"
+    removed = []
+    for start, end in report.get("overlay_removed_vs_plan", report["overlay_removed"]):
+        item = next((name for name, window in windows.items() if window[0] <= start < window[1]), "")
+        removed.append(f"- {start}–{end}s ({end - start:.1f}s) {item}")
+    lines = [f"# Edição do usuário — {draft.get('name')}", "", length]
+    lines += [f"- INSERÇÃO do usuário em {row['in_user_time']} ({row['duration']}s; narração pulada {row['narration_skipped']}s) — todos os tempos abaixo já descontam isso" for row in report["insertions"]]
+    lines += section("Overlay (animações) — CORTADO pelo usuário (tempo original)", removed)
+    lines += section("Overlay AMPLIADO (zoom manual)", [f"- {row['overlay']} escala {row['scale']}× pos {row['pos']}" for row in report["overlay_zoom"]])
+    lines += section("Logos/fotos que o usuário acrescentou na trilha de clipes", [f"- {row['file']} em {row['time_original']} ({row['duration']}s) escala {row['scale']} pos {row['pos']}" for row in report["logos_photos"]])
+    lines += section("B-roll alterado", [describe_clip(clip) for clip in report["clips"] if clip["change"] != "equal"])
+    lines += section("Vídeos novos (fora do plano)", [f"- {row['file']} em {row['time_original']} fonte {row['source']} {row['speed']}x" for row in report["videos_new"]])
+    lines += section("Faixas/vinhetas extras do usuário", [f"- {row}" for row in report["tracks_extras"]])
+    return "\n".join(lines)
+
+
+def main(arguments=None):
+    """Lê o rascunho, compara e mostra o relatório."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("draft", help="pasta do rascunho ou o draft_info.json")
+    parser.add_argument("--spec", default="capcut_spec.json", help="spec que gerou o rascunho")
+    parser.add_argument("--md", help="grava o relatório neste arquivo")
+    parser.add_argument("--json", help="grava os dados neste arquivo")
+    options = parser.parse_args(arguments)
+    path, spec_path = Path(options.draft), Path(options.spec)
+    draft = json.loads((path / "draft_info.json" if path.is_dir() else path).read_text(encoding="utf8"))
+    spec = json.loads(spec_path.read_text(encoding="utf8")) if spec_path.exists() else {}
+    report = compare(draft, spec)
+    text = to_markdown(draft, spec, report)
+    if options.md:
+        Path(options.md).write_text(text, encoding="utf8")
+    if options.json:
+        Path(options.json).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf8")
+    print(text)
+
+
+if __name__ == "__main__":
+    main()

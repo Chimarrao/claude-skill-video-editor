@@ -1,164 +1,220 @@
 #!/usr/bin/env python3
-"""Gera o spec.json do build_draft.py a partir do projeto Motion Canvas (plan_data.py BROLL) + voz + overlay.
-Uso (na pasta animacao/): python spec_from_plan.py --name "Título do vídeo" --voice ../pronto.wav --overlay output/project.mov [--cover frame.png] [--output capcut_spec.json]
-Depois: python build_draft.py capcut_spec.json"""
+"""Gera o spec do build_draft.py a partir do plano (plan.json e plan_data.py), da voz e da animação renderizada.
 
-import argparse, importlib, json, os, sys
+Uso, dentro de animacao/:
+    python spec_from_plan.py --name "Título do vídeo" --voice ../pronto.wav --overlay output/project.mov
+    python build_draft.py capcut_spec.json
+
+A animação só entra nas janelas sem B-roll, então nada vaza sobre os clipes e cada janela é um bloco fácil de apagar.
+ALTERNATIVES_BROLL.md diz, para cada animação, qual clipe esticar se ela for apagada.
+"""
+
+import argparse
+import importlib
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
-ap = argparse.ArgumentParser()
-ap.add_argument("--name", required=True)
-ap.add_argument("--voice", required=True)
-ap.add_argument("--overlay", default=None)
-ap.add_argument("--cover", default=None)
-ap.add_argument("--output", default="capcut_spec.json")
-ap.add_argument("--filler", default=None)
-ap.add_argument("--overlay-parts", nargs="*", default=None, help="partes contíguas do overlay (em ordem); evita concatenar GBs. Início de cada uma = soma das durações")
-ap.add_argument("--custom-promo-video", default=None, help="vídeo (mudo) que entra NO LUGAR da propaganda da marca (ex.: anúncio do curso)")
-ap.add_argument("--custom-promo-audio", default=None, help="áudio do anúncio próprio")
-ap.add_argument("--with-promo", action="store_true", help="LIGA a propaganda no meio (padrão desde 2026-12-09: SEM propaganda; curso só na descrição)")
-ap.add_argument("--no-sfx", action="store_true", help="não gera/coloca a trilha SFX separada")
-ap.add_argument("--no-branding", action="store_true", help="não injeta música/avatar/propaganda/vinheta final")
-a = ap.parse_args()
-sys.path.insert(0, os.getcwd())
-plan_data = importlib.import_module("plan_data")
-broll = getattr(plan_data, "BROLL", [])
-spec = dict(
-    name=a.name,
-    voice=os.path.abspath(a.voice),
-    overlay=os.path.abspath(a.overlay) if a.overlay else None,
-    cover_frame=os.path.abspath(a.cover) if a.cover else None,
-    clips=[
-        dict(file=os.path.abspath(f), **{"in": i0, "out": i1}, speed=v, t_start=t, item=it)
-        for it, f, i0, i1, v, t in sorted(broll, key=lambda b: b[5])
-    ],
-)
-if os.path.exists("plan.json"):
-    pj = json.load(open("plan.json"))
-    spec["windows"] = pj.get("windows")
-    spec["menu_duration"] = pj.get("menu_duration", 3.7)
-# OVERLAY RECORTADO: o overlay só existe nas janelas SEM B-roll (o que o usuário fazia à mão: cortar o overlay em cima dos clipes).
-# Assim nenhuma animação vaza sobre o B-roll mesmo com erro de alguns milissegundos, e cada janela é um bloco fácil de apagar.
-duration = (json.load(open("plan.json")).get("duration") if os.path.exists("plan.json") else None) or max(
-    (clip["t_start"] + (clip["out"] - clip["in"]) / clip["speed"] for clip in spec["clips"]), default=0
-)
-occupied = sorted((clip["t_start"], clip["t_start"] + (clip["out"] - clip["in"]) / clip["speed"]) for clip in spec["clips"])
-segments, cursor = [], 0.0
-for a_, b_ in occupied:
-    if a_ - cursor > 0.05:
-        segments.append([round(cursor, 3), round(a_, 3)])
-    cursor = max(cursor, b_)
-if duration - cursor > 0.05:
-    segments.append([round(cursor, 3), round(duration, 3)])
-# Webdoc com B-roll: rótulos LEVES sobre o vídeo (plan.json "overlay_light") também ficam no overlay (união com as janelas sem clipe)
-light_overlay = (json.load(open("plan.json")).get("overlay_light") if os.path.exists("plan.json") else None) or []
-if light_overlay:
-    spec["overlay_light"] = light_overlay
-    union = sorted([list(x) for x in segments] + [list(x) for x in light_overlay])
-    merged = []
-    for x0, x1 in union:
-        if merged and x0 <= merged[-1][1] + 0.05:
-            merged[-1][1] = max(merged[-1][1], x1)
-        else:
-            merged.append([x0, x1])
-    segments = merged
-# SEM FLASHES: pedaço de overlay muito curto (sobra entre dois clipes, cauda de entrada/saída de uma animação) aparece como um "piscar" na tela.
-# O usuário sempre apaga esses takes à mão: não os gere. Mínimo 1,5 s (os rótulos leves sobre B-roll duram >= 3 s).
+SFX_SCRIPT = Path(__file__).resolve().parent.parent / "sfx" / "make_sfx_track.py"
+SFX_TRACK = Path("output/sfx_track.wav")
+SFX_VOLUME = 0.5
+# Pedaço de animação mais curto que isto, em segundos, só pisca na tela
 MIN_OVERLAY_SEGMENT = 1.5
-dropped = [x for x in segments if x[1] - x[0] < MIN_OVERLAY_SEGMENT]
-segments = [x for x in segments if x[1] - x[0] >= MIN_OVERLAY_SEGMENT]
-if dropped:
-    print(f"overlay: {len(dropped)} pedaço(s) < {MIN_OVERLAY_SEGMENT}s descartado(s) (piscar): " + ", ".join(f"{x[0]:.1f}-{x[1]:.1f}" for x in dropped))
-spec["overlay_segments"] = segments
-# ALTERNATIVAS: se o usuário apagar uma animação, estende-se o clipe anterior (o que ele fazia à mão); tabela em ALTERNATIVES_BROLL.md
-alternatives = []
-import subprocess
+# Vão que conta como contínuo
+TOLERANCE = 0.05
+# Menor animação que vale uma alternativa em B-roll
+MIN_ALTERNATIVE = 2.0
+MENU_DURATION = 3.7
+FINAL_DURATION = 6.9
 
 
-def file_duration(f):
-    """Duração do arquivo em segundos (0 se o ffprobe não responder)."""
-    r = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f],
-        capture_output=True,
-        text=True,
-    )
+def absolute(path):
+    """Caminho completo, ou None."""
+    return os.path.abspath(path) if path else None
+
+
+def media_duration(path):
+    """Duração do arquivo em segundos; 0 se não der para ler."""
+    command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]
     try:
-        return float(r.stdout.strip())
+        return float(subprocess.run(command, capture_output=True, text=True).stdout.strip())
     except ValueError:
         return 0.0
 
 
-windows = spec.get("windows") or {}
-for key, (start, end, type) in sorted(windows.items(), key=lambda kv: kv[1][0]):
-    if type != "item":
-        continue
-    start = start + spec.get("menu_duration", 3.7)
-    for gap_start, gap_end in segments:
-        a_, b_ = max(gap_start, start), min(gap_end, end)
-        if b_ - a_ < 2.0:
-            continue
-        prev = [
-            clip
-            for clip in spec["clips"]
-            if clip["item"] == key and clip["t_start"] + (clip["out"] - clip["in"]) / clip["speed"] <= a_ + 0.05
-        ]
-        if not prev:
-            continue
-        clip = max(prev, key=lambda clip: clip["t_start"])
-        src_end = clip["out"] + (b_ - a_) * clip["speed"]
-        fits = src_end <= file_duration(clip["file"]) + 0.05
-        alternatives.append(
-            dict(
-                item=key,
-                window=[round(a_, 1), round(b_, 1)],
-                extend=os.path.basename(clip["file"]),
-                src_from=clip["out"],
-                src_until=round(src_end, 1),
-                speed=clip["speed"],
-                fits=fits,
-            )
-        )
-spec["alternatives"] = alternatives
-if alternatives:
+def clip_end(clip):
+    """Fim do clipe na linha do tempo."""
+    return clip["t_start"] + (clip["out"] - clip["in"]) / clip["speed"]
+
+
+def clips_from(broll):
+    """Clipes do BROLL do plan_data.py, em ordem de entrada."""
+    return [
+        {"file": absolute(file), "in": clip_in, "out": clip_out, "speed": speed, "t_start": start, "item": item}
+        for item, file, clip_in, clip_out, speed, start in sorted(broll, key=lambda clip: clip[5])
+    ]
+
+
+# ---------- janelas da animação ----------
+def gaps_between(clips, duration):
+    """Janelas sem clipe: [início, fim]."""
+    gaps, cursor = [], 0.0
+    for start, end in [*sorted((clip["t_start"], clip_end(clip)) for clip in clips), (duration, duration)]:
+        if start - cursor > TOLERANCE:
+            gaps.append([round(cursor, 3), round(start, 3)])
+        cursor = max(cursor, end)
+    return gaps
+
+
+def merge(windows):
+    """Junta janelas que se tocam."""
+    merged = []
+    for start, end in sorted(map(list, windows)):
+        if merged and start <= merged[-1][1] + TOLERANCE:
+            merged[-1][1] = max(merged[-1][1], end)
+        else:
+            merged.append([start, end])
+    return merged
+
+
+def overlay_segments(clips, duration, light):
+    """Janelas em que a animação aparece: fora dos clipes e nos rótulos leves. As curtas demais saem."""
+    segments = gaps_between(clips, duration)
+    if light:
+        segments = merge(segments + light)
+    dropped = [segment for segment in segments if segment[1] - segment[0] < MIN_OVERLAY_SEGMENT]
+    if dropped:
+        print(f"overlay: {len(dropped)} pedaço(s) < {MIN_OVERLAY_SEGMENT}s descartado(s) (piscar): " + ", ".join(f"{start:.1f}-{end:.1f}" for start, end in dropped))
+    return [segment for segment in segments if segment not in dropped]
+
+
+# ---------- alternativas ----------
+def find_alternatives(clips, segments, windows, menu_duration):
+    """Para cada animação de um item, até onde esticar o clipe anterior se ela for apagada."""
+    found = []
+    for item, (start, end, kind) in sorted(windows.items(), key=lambda window: window[1][0]):
+        for gap_start, gap_end in segments if kind == "item" else []:
+            first, last = max(gap_start, start + menu_duration), min(gap_end, end)
+            before = [clip for clip in clips if clip["item"] == item and clip_end(clip) <= first + TOLERANCE]
+            if last - first < MIN_ALTERNATIVE or not before:
+                continue
+            clip = max(before, key=lambda clip: clip["t_start"])
+            source_end = clip["out"] + (last - first) * clip["speed"]
+            found.append({
+                "item": item,
+                "window": [round(first, 1), round(last, 1)],
+                "extend": os.path.basename(clip["file"]),
+                "src_from": clip["out"],
+                "src_until": round(source_end, 1),
+                "speed": clip["speed"],
+                "fits": source_end <= media_duration(clip["file"]) + TOLERANCE,
+            })
+    return found
+
+
+def write_alternatives(alternatives, path="ALTERNATIVES_BROLL.md"):
+    """Tabela das alternativas."""
     lines = [
         "# Se apagar a animação, estenda o B-roll (corte o overlay na janela e puxe a borda do clipe anterior)",
         "",
         "| item | janela (s) | estender clipe | fonte (s) | vel. | cabe no arquivo |",
         "|---|---|---|---|---|---|",
     ]
-    lines += [
-        f"| {x['item']} | {x['window'][0]}–{x['window'][1]} | {x['extend']} | {x['src_from']}→{x['src_until']} | {x['speed']}x | {'sim' if x['fits'] else 'NÃO (trocar fonte)'} |"
-        for x in alternatives
-    ]
-    open("ALTERNATIVES_BROLL.md", "w").write("\n".join(lines) + "\n")
-if a.overlay_parts:
-    _parts, _t = [], 0.0
-    for _f in a.overlay_parts:
-        _d = file_duration(_f)
-        _parts.append(dict(file=os.path.abspath(_f), start=round(_t, 4), duration=round(_d, 4)))
-        _t += _d
-    spec["overlay_parts"] = _parts
-if a.filler:
-    spec["filler"] = os.path.abspath(a.filler)
-# Marca (música, avatar, propaganda, vinheta final): ligada quando o plano define PROMO_AFTER e o pacote privado existe
-if os.path.exists("plan.json"):
-    _pj = json.load(open("plan.json"))
-    if not a.no_branding:
-        _with = a.with_promo and _pj.get("promo_t") is not None
-        spec["brand"] = dict(
-            promo_t=_pj["promo_t"] if _with else None,
-            promo_resume=_pj.get("promo_resume", _pj["promo_t"]) if _with else None,
-            final_before_end=_pj.get("final_before_end", 6.9),
-        )
-        if _with and a.custom_promo_video and a.custom_promo_audio:
-            spec["brand"]["custom_promo"] = dict(video=os.path.abspath(a.custom_promo_video), audio=os.path.abspath(a.custom_promo_audio))
-    if not a.no_sfx and _pj.get("events"):  # efeitos sonoros: trilha SEPARADA (usuário ajusta o volume à mão)
-        import subprocess as _sp
-        _gen = Path(__file__).resolve().parent.parent / "sfx" / "make_sfx_track.py"
-        os.makedirs("output", exist_ok=True)
-        _sp.run([sys.executable, str(_gen), "--out", "output/sfx_track.wav"], check=True)
-        spec["sfx"] = dict(file=os.path.abspath("output/sfx_track.wav"), volume=0.5)
-# zoom extra por fonte (corta faixas escuras/bordas do clipe): plan_data.CLIP_ZOOM = {"KMX_": 1.12} (trecho do nome do arquivo -> fator)
-spec["clip_zoom"] = getattr(plan_data, "CLIP_ZOOM", {})
-json.dump(spec, open(a.output, "w"), ensure_ascii=False, indent=1)
-print(f"{len(spec['clips'])} clipes -> {a.output}")
+    for row in alternatives:
+        fits = "sim" if row["fits"] else "NÃO (trocar fonte)"
+        lines.append(f"| {row['item']} | {row['window'][0]}–{row['window'][1]} | {row['extend']} | {row['src_from']}→{row['src_until']} | {row['speed']}x | {fits} |")
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf8")
+
+
+# ---------- marca e efeitos ----------
+def overlay_parts(files):
+    """Partes da animação em sequência, para não precisar juntar arquivos de vários GB."""
+    parts, start = [], 0.0
+    for file in files:
+        duration = media_duration(file)
+        parts.append({"file": absolute(file), "start": round(start, 4), "duration": round(duration, 4)})
+        start += duration
+    return parts
+
+
+def brand_settings(plan, options):
+    """Música, avatar e vinheta; a propaganda só entra com --with-promo e com o ponto dela no plano."""
+    promo = plan.get("promo_t") if options.with_promo else None
+    brand = {
+        "promo_t": promo,
+        "promo_resume": plan.get("promo_resume", promo) if promo is not None else None,
+        "final_before_end": plan.get("final_before_end", FINAL_DURATION),
+    }
+    if promo is not None and options.custom_promo_video and options.custom_promo_audio:
+        brand["custom_promo"] = {"video": absolute(options.custom_promo_video), "audio": absolute(options.custom_promo_audio)}
+    return brand
+
+
+def make_sfx():
+    """Gera a trilha de efeitos, separada para o usuário ajustar o volume."""
+    SFX_TRACK.parent.mkdir(exist_ok=True)
+    subprocess.run([sys.executable, str(SFX_SCRIPT), "--out", str(SFX_TRACK)], check=True)
+    return {"file": absolute(SFX_TRACK), "volume": SFX_VOLUME}
+
+
+def build_spec(options, plan_data, plan):
+    """Monta o spec completo. `plan` é None quando não há plan.json."""
+    clips = clips_from(getattr(plan_data, "BROLL", []))
+    spec = {"name": options.name, "voice": absolute(options.voice), "overlay": absolute(options.overlay), "cover_frame": absolute(options.cover), "clips": clips}
+    if plan is not None:
+        spec["windows"] = plan.get("windows")
+        spec["menu_duration"] = plan.get("menu_duration", MENU_DURATION)
+    details = plan or {}
+    if details.get("overlay_light"):
+        spec["overlay_light"] = details["overlay_light"]
+    duration = details.get("duration") or max(map(clip_end, clips), default=0)
+    spec["overlay_segments"] = overlay_segments(clips, duration, details.get("overlay_light") or [])
+    spec["alternatives"] = find_alternatives(clips, spec["overlay_segments"], spec.get("windows") or {}, spec.get("menu_duration", MENU_DURATION))
+    if options.overlay_parts:
+        spec["overlay_parts"] = overlay_parts(options.overlay_parts)
+    if options.filler:
+        spec["filler"] = absolute(options.filler)
+    if plan is not None and not options.no_branding:
+        spec["brand"] = brand_settings(plan, options)
+    if details.get("events") and not options.no_sfx:
+        spec["sfx"] = make_sfx()
+    # ampliação por fonte, para esconder bordas do clipe: {"trecho do nome": fator}
+    spec["clip_zoom"] = getattr(plan_data, "CLIP_ZOOM", {})
+    return spec
+
+
+def parse_options(arguments):
+    """Opções da linha de comando."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--name", required=True, help="nome do projeto no CapCut")
+    parser.add_argument("--voice", required=True, help="narração")
+    parser.add_argument("--overlay", help="animação renderizada, com transparência")
+    parser.add_argument("--overlay-parts", nargs="*", help="partes da animação, em ordem, no lugar de --overlay")
+    parser.add_argument("--cover", help="quadro da capa")
+    parser.add_argument("--filler", help="vídeo de fundo")
+    parser.add_argument("--output", default="capcut_spec.json")
+    parser.add_argument("--with-promo", action="store_true", help="liga a propaganda no meio do vídeo")
+    parser.add_argument("--custom-promo-video", help="vídeo da propaganda própria, sem som")
+    parser.add_argument("--custom-promo-audio", help="áudio da propaganda própria")
+    parser.add_argument("--no-sfx", action="store_true", help="sem a trilha de efeitos")
+    parser.add_argument("--no-branding", action="store_true", help="sem música, avatar, propaganda e vinheta")
+    return parser.parse_args(arguments)
+
+
+def main(arguments=None):
+    """Lê o projeto da pasta atual e grava o spec."""
+    options = parse_options(arguments)
+    sys.path.insert(0, os.getcwd())
+    plan_file = Path("plan.json")
+    plan = json.loads(plan_file.read_text(encoding="utf8")) if plan_file.exists() else None
+    spec = build_spec(options, importlib.import_module("plan_data"), plan)
+    if spec["alternatives"]:
+        write_alternatives(spec["alternatives"])
+    Path(options.output).write_text(json.dumps(spec, ensure_ascii=False, indent=1), encoding="utf8")
+    print(f"{len(spec['clips'])} clipes -> {options.output}")
+
+
+if __name__ == "__main__":
+    main()

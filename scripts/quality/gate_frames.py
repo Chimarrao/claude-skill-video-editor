@@ -1,253 +1,343 @@
 #!/usr/bin/env python3
-"""QUALITY GATE 2 (frames reais): extrai quadros do overlay RENDERIZADO, compõe sobre o B-roll/preenchimento como ficará no CapCut,
-mede cada quadro e monta folhas de contato para OLHAR antes de entregar.
+"""Gate dos quadros: extrai quadros da animação renderizada, compõe sobre o B-roll como ficará no CapCut, mede e monta folhas para olhar.
 
-Roda em animacao/ depois do render (output/project.mov) e do spec_from_plan.py (capcut_spec.json).
-Amostras: 1,3 s depois de cada entrada de item (eventos *-g*, *-b*), meio de cada clipe, entrada/saída de cada cena e a cada 20 s.
-Verificações automáticas por quadro:
- F1 corte na borda     conteúdo do overlay encostando na borda do quadro (item cortado)
- F2 gigante            componente do overlay > 70% da largura ou > 60% da altura (fora de título/seção)
- F3 zona do avatar     conteúdo > 200 px no canto inferior direito (reservado ao avatar)
- F4 animação sobre clipe  overlay visível (> 0,5%) dentro de um clipe de B-roll (salvo rótulo leve)
- F5 janela vazia       sem overlay e sem clipe onde o plano diz que há animação
- F6 base preta/lisa    clipe de B-roll preto ou sem informação (interface escura COM texto passa; ver frame_rules.py)
- F7 entrada brusca     item que já está 100% visível 0,04 s depois do evento (pop-in sem animação)
- F8 último item        o ÚLTIMO item de cada grafo precisa realmente aparecer (bug do Motion Canvas: filho cancelado quando enter() termina)
-Saída: qa/frames/*.png (composites 1280x720), qa/sheet_NN.png (folhas 4x3 com o tempo), qa/gate_frames.json. Sai com 1 se houver ERRO.
-AGORA OLHE AS FOLHAS (Read nas PNGs): os números não substituem os olhos — recomece do zero se a edição estiver ruim.
-Uso: python gate_frames.py [--overlay output/project.mov] [--spec capcut_spec.json] [--step 20] [--max-frames 400]
+Uso, dentro de animacao/, depois do render e do spec_from_plan.py:
+    python gate_frames.py [--overlay output/project.mov] [--spec capcut_spec.json] [--step 20] [--max-frames 400]
+
+Amostras: logo depois de cada entrada, no meio de cada clipe, na entrada e na saída de cada cena, e a cada --step segundos.
+
+ F1 borda           conteúdo encostando na borda do quadro
+ F2 gigante         um elemento que ocupa boa parte do quadro
+ F3 avatar          conteúdo no canto reservado ao avatar
+ F4 sobre o clipe   animação aparecendo por cima do B-roll (rótulo leve pode)
+ F5 janela vazia    nada na tela onde o plano diz que há animação
+ F6 clipe vazio     B-roll preto ou liso
+ F7 pop-in          item que já nasce pronto, sem animação de entrada
+ F8 último item     o último item de cada grafo aparece mesmo
+
+Grava qa/frames/*.png, qa/sheet_NN.png e qa/gate_frames.json, e sai com 1 se houver erro.
+Os números não substituem os olhos: abra as folhas antes de entregar.
 """
 
-import argparse, json, os, re, subprocess, sys, tempfile
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
 from pathlib import Path
 
+import cv2
 import numpy as np
+from frame_rules import is_empty_footage, is_item_card
 from PIL import Image, ImageDraw
 
-cwd = Path.cwd()
-ROOT = Path(__file__).resolve().parents[2]
-ap = argparse.ArgumentParser()
-ap.add_argument("--overlay", default="output/project.mov")
-ap.add_argument("--spec", default="capcut_spec.json")
-ap.add_argument("--step", type=float, default=20.0)
-ap.add_argument("--max-frames", type=int, default=400)
-ap.add_argument("--delay", type=float, default=1.3, help="segundos depois do evento para amostrar")
-args = ap.parse_args()
-W, H = 1920, 1080
-OUT = cwd / "qa"
-(OUT / "frames").mkdir(parents=True, exist_ok=True)
-for f in (OUT / "frames").glob("*.png"):
-    f.unlink()
-plan = json.load(open(cwd / "plan.json"))
-meta = json.load(open(cwd / "src/scenes/scene1.meta"))
-scenes = {c["id"]: c for c in json.load(open(cwd / "src/scenes/scenes.json"))}
-spec = json.load(open(cwd / args.spec))
-clips = sorted(spec.get("clips", []), key=lambda c: c["t_start"])
-filler = Path(spec.get("filler") or ROOT / "assets" / "brand" / "background_filler.mp4")
-events = {e["name"]: e["targetTime"] for e in meta["timeEvents"]}
-light = [tuple(x) for x in plan.get("overlay_light", [])]
+WIDTH, HEIGHT = 1920, 1080
+# Canto do avatar: a partir deste ponto até a borda
+AVATAR_LEFT, AVATAR_TOP = 1680, 840
+# Transparência a partir da qual um pixel conta como visível
+VISIBLE_ALPHA = 16
+# Distância da borda, em pixels, que conta como encostado
+EDGE = 6
+# Fração do quadro a partir da qual um elemento é gigante
+MAX_COMPONENT = 0.22
+MAX_AVATAR_PIXELS = 200
+# Fração visível: abaixo da primeira a cena está vazia; acima da segunda há animação sobre o clipe
+EMPTY_COVER, CLIP_COVER = 0.003, 0.005
+# Cenas que ocupam a tela inteira de propósito
+FULL_KINDS = ("impact", "section", "broll")
+# Segundos mínimos entre duas amostras
+MIN_SPACING = 0.8
+# Itens conferidos na busca por pop-in, e quantos reprovam
+MAX_POP_CHECKS, MAX_POPS = 60, 6
+# Pixels novos para considerar que um item apareceu
+MIN_ITEM_PIXELS, MIN_POP_PIXELS = 600, 3000
+# Fundo usado quando não há vídeo de preenchimento
+PLAIN_BACKGROUND = (8, 20, 12)
+# Folha de contato: colunas, linhas e tamanho de cada quadro
+SHEET_COLUMNS, SHEET_ROWS, CELL = 3, 4, (640, 360)
 
 
-def clip_length(c):
-    """Duração do clipe na linha do tempo, já com a velocidade."""
-    return (c["out"] - c["in"]) / c["speed"]
+@dataclass
+class Render:
+    """A animação renderizada e o que o plano diz sobre ela."""
+
+    overlay: str
+    plan: dict
+    scenes: list
+    events: dict
+    clips: list
+    filler: str = None
+    errors: list = field(default_factory=list)
+    warnings: list = field(default_factory=list)
+
+    def fail(self, moment, message):
+        """Anota um erro."""
+        self.errors.append(f"{moment:7.1f}s  {message}")
+
+    def warn(self, moment, message):
+        """Anota um aviso."""
+        self.warnings.append(f"{moment:7.1f}s  {message}")
+
+    def clip_at(self, moment):
+        """Clipe na tela neste instante, ou None."""
+        return next((clip for clip in self.clips if clip["t_start"] <= moment < clip["t_start"] + clip_length(clip)), None)
+
+    def scene_at(self, moment):
+        """(id, tipo) da cena neste instante."""
+        return next(((name, window[2]) for name, window in self.plan["windows"].items() if window[0] <= moment < window[1] + 0.3), (None, None))
+
+    def in_item_card(self, moment, kind):
+        """O instante cai na cartela de abertura de um item?"""
+        windows = [window for window in self.plan["windows"].values() if window[0] <= moment < window[1] + 0.3]
+        return any(is_item_card(moment, window, kind, self.plan.get("menu_duration", 3.7)) for window in windows)
+
+    def visible(self, moment):
+        """Máscara do que está visível na animação, ou None quando não há quadro."""
+        frame = read_frame(self.overlay, moment, alpha=True)
+        return None if frame is None else np.asarray(frame)[:, :, 3] > VISIBLE_ALPHA
+
+    def visible_pixels(self, moment):
+        """Quantidade de pixels visíveis, ou None."""
+        mask = self.visible(moment)
+        return None if mask is None else int(mask.sum())
 
 
-def clip_at(t):
-    """Clipe de B-roll que está na tela no instante dado, ou None."""
-    for c in clips:
-        if c["t_start"] <= t < c["t_start"] + clip_length(c):
-            return c
-    return None
+# ---------- leitura ----------
+def clip_length(clip):
+    """Duração do clipe na linha do tempo."""
+    return (clip["out"] - clip["in"]) / clip["speed"]
 
 
-def ff_frame(path, t, scale=None, rgba=False):
-    """Um quadro do arquivo no instante t (s) como imagem PIL."""
-    with tempfile.TemporaryDirectory() as d:
-        out = Path(d) / "f.png"
-        vf = f"scale={scale}" if scale else "null"
-        cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{max(t, 0):.3f}", "-i", str(path), "-frames:v", "1", "-vf", vf]
-        if rgba:
-            cmd += ["-pix_fmt", "rgba"]
-        subprocess.run(cmd + [str(out)], check=False)
-        return Image.open(out).convert("RGBA" if rgba else "RGB").copy() if out.exists() else None
+def read_frame(path, moment, scale=None, alpha=False):
+    """Um quadro do arquivo no instante dado, ou None."""
+    mode = "RGBA" if alpha else "RGB"
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / "frame.png"
+        command = ["ffmpeg", "-y", "-v", "error", "-ss", f"{max(moment, 0):.3f}", "-i", str(path), "-frames:v", "1", "-vf", f"scale={scale}" if scale else "null"]
+        subprocess.run([*command, *(["-pix_fmt", "rgba"] if alpha else []), str(output)], check=False)
+        return Image.open(output).convert(mode) if output.exists() else None
 
 
-# ---------- instantes de amostra ----------
-samples = {}
-for n, t in events.items():
-    if re.search(r"-g\d+_|-b\d+$", n):
-        samples[round(t + args.delay, 2)] = f"ev {n}"
-    elif n.endswith("-in") or n.endswith("-out"):
-        samples[round(t + (0.8 if n.endswith("-in") else -0.5), 2)] = f"ev {n}"
-for c in clips:
-    samples[round(c["t_start"] + clip_length(c) / 2, 2)] = f"clip {os.path.basename(c['file'])[:24]}"
-t = 5.0
-while t < plan["duration"]:
-    samples.setdefault(round(t, 2), "regular")
-    t += args.step
-ts = sorted(x for x in samples if 0 < x < plan["duration"] - 0.1)
-fil = []
-for x in ts:  # no máximo 1 amostra a cada 0,8 s
-    if not fil or x - fil[-1] >= 0.8:
-        fil.append(x)
-ts = fil
-if len(ts) > args.max_frames:
-    step_s = len(ts) / args.max_frames
-    ts = [ts[int(i * step_s)] for i in range(args.max_frames)]
-print(f"{len(ts)} quadros para analisar…", flush=True)
+def load_render(folder, overlay, spec_name):
+    """Junta os arquivos do projeto."""
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from frame_rules import is_empty_footage, is_item_card  # noqa: E402
+    def read(name):
+        """Um JSON do projeto."""
+        return json.loads((folder / name).read_text(encoding="utf8"))
 
-errors, warns, rows = [], [], []
-fail_check = lambda t, m: errors.append(f"{t:7.1f}s  {m}")
-warn = lambda t, m: warns.append(f"{t:7.1f}s  {m}")
-AV = (1680, 840, W, H)  # zona do avatar (px) = AVATAR_ZONE do plan.py (x > 960+720, y > 540+300)
+    spec, events = read(spec_name), read("src/scenes/scene1.meta")["timeEvents"]
+    return Render(
+        overlay=overlay,
+        plan=read("plan.json"),
+        scenes=read("src/scenes/scenes.json"),
+        events={event["name"]: event["targetTime"] for event in events},
+        clips=sorted(spec.get("clips", []), key=lambda clip: clip["t_start"]),
+        filler=spec.get("filler"),
+    )
 
 
-def comps(mask):
-    """Maior componente conexa da máscara: (largura da bbox, altura da bbox, fração de área preenchida do quadro)."""
-    try:
-        import cv2
-
-        m = cv2.resize(mask.astype(np.uint8), (W // 4, H // 4), interpolation=cv2.INTER_AREA)
-        n, lab, st, _ = cv2.connectedComponentsWithStats((m > 0).astype(np.uint8), connectivity=8)
-        if n <= 1:
-            return 0, 0, 0.0
-        big = max(range(1, n), key=lambda i: st[i, 4])
-        return st[big, 2] * 4, st[big, 3] * 4, st[big, 4] / float(m.shape[0] * m.shape[1])
-    except Exception:
-        ys, xs = np.where(mask)
-        return (xs.max() - xs.min(), ys.max() - ys.min(), float(mask.mean())) if len(xs) else (0, 0, 0.0)
-
-
-def kind_at(t):
-    """(cena, tipo) no instante dado; (None, None) fora de qualquer janela."""
-    for i, w in plan["windows"].items():
-        if w[0] <= t < w[1] + 0.3:
-            return i, w[2]
-    return None, None
-
-
-def in_item_card(t, scene_kind):
-    """Instante dentro da cartela de abertura de um item (F2 não vale ali)."""
-    return any(is_item_card(t, w, scene_kind, plan.get("menu_duration", 3.7)) for w in plan["windows"].values() if w[0] <= t < w[1] + 0.3)
+# ---------- amostras ----------
+def sample_moments(render, step, delay, max_frames):
+    """Instantes a conferir e o motivo de cada um: {segundo: motivo}."""
+    samples = {}
+    for name, moment in render.events.items():
+        if re.search(r"-g\d+_|-b\d+$", name):
+            samples[round(moment + delay, 2)] = f"ev {name}"
+        elif name.endswith("-in"):
+            samples[round(moment + 0.8, 2)] = f"ev {name}"
+        elif name.endswith("-out"):
+            samples[round(moment - 0.5, 2)] = f"ev {name}"
+    for clip in render.clips:
+        samples[round(clip["t_start"] + clip_length(clip) / 2, 2)] = f"clip {os.path.basename(clip['file'])[:24]}"
+    duration = render.plan["duration"]
+    for number in range(int(duration // step) + 1):
+        moment = 5.0 + number * step
+        if moment < duration:
+            samples.setdefault(round(moment, 2), "regular")
+    chosen = []
+    for moment in sorted(moment for moment in samples if 0 < moment < duration - 0.1):
+        if not chosen or moment - chosen[-1] >= MIN_SPACING:
+            chosen.append(moment)
+    if len(chosen) > max_frames:
+        chosen = [chosen[int(index * len(chosen) / max_frames)] for index in range(max_frames)]
+    return {moment: samples[moment] for moment in chosen}
 
 
-for k, t in enumerate(ts):
-    ov = ff_frame(args.overlay, t, rgba=True)
-    if ov is None:
-        warn(t, "overlay sem quadro neste instante")
-        continue
-    a = np.asarray(ov)[:, :, 3]
-    vis = a > 16
-    cover = float(vis.mean())
-    scene_id, scene_kind = kind_at(t)
-    clip = clip_at(t)
-    is_light = any(x0 <= t <= x1 for x0, x1 in light)
-    base = None
+# ---------- conferência de um quadro ----------
+def largest_component(mask):
+    """Maior elemento contínuo da máscara: (largura, altura, fração do quadro)."""
+    small = cv2.resize(mask.astype(np.uint8), (WIDTH // 4, HEIGHT // 4), interpolation=cv2.INTER_AREA)
+    count, _, stats, _ = cv2.connectedComponentsWithStats((small > 0).astype(np.uint8), connectivity=8)
+    if count <= 1:
+        return 0, 0, 0.0
+    big = stats[1:][stats[1:, cv2.CC_STAT_AREA].argmax()]
+    return int(big[cv2.CC_STAT_WIDTH]) * 4, int(big[cv2.CC_STAT_HEIGHT]) * 4, big[cv2.CC_STAT_AREA] / small.size
+
+
+def check_placement(render, moment, mask, cover):
+    """F1, F2 e F3: nada cortado, gigante ou no canto do avatar."""
+    scene, kind = render.scene_at(moment)
+    rows, columns = np.where(mask)
+    left, right, top, bottom = columns.min(), columns.max(), rows.min(), rows.max()
+    touches = left < EDGE or top < EDGE or right > WIDTH - 1 - EDGE or bottom > HEIGHT - 1 - EDGE
+    if kind not in FULL_KINDS and touches and cover < 0.6:
+        render.fail(moment, f"F1 conteúdo encostando/cortado na borda do quadro (cena {scene}, bbox {left},{top}-{right},{bottom})")
+    width, height, area = largest_component(mask)
+    if kind not in FULL_KINDS and area > MAX_COMPONENT and not render.in_item_card(moment, kind):
+        render.fail(moment, f"F2 componente gigante: um elemento ocupa {area * 100:.0f}% do quadro ({width}x{height}px; cena {scene})")
+    in_corner = int(mask[AVATAR_TOP:, AVATAR_LEFT:].sum())
+    if in_corner > MAX_AVATAR_PIXELS:
+        render.fail(moment, f"F3 conteúdo na zona do avatar ({in_corner}px; cena {scene})")
+
+
+def check_presence(render, moment, cover, clip):
+    """F4 e F5: animação só fora dos clipes, e sempre que o plano promete."""
+    scene, kind = render.scene_at(moment)
     if clip:
-        base = ff_frame(clip["file"], clip["in"] + (t - clip["t_start"]) * clip["speed"], scale=f"{W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}")
-    elif filler.exists():
-        base = ff_frame(filler, t % 18.0, scale=f"{W}:{H}")
-    if base is None:
-        base = Image.new("RGB", (W, H), (8, 20, 12))
-    comp = base.convert("RGBA")
-    comp.alpha_composite(ov)
-    comp = comp.convert("RGB")
-    # F1 borda / F2 gigante / F3 avatar
+        light = any(start <= moment <= end for start, end in render.plan.get("overlay_light", []))
+        if cover > CLIP_COVER and not light:
+            render.fail(moment, f"F4 animação sobre o clipe de B-roll ({cover * 100:.1f}% do quadro; cena {scene})")
+        return
+    promised = any(start + 0.2 <= moment <= end - 0.2 for start, end in render.plan.get("life", {}).get(scene, []))
+    if promised and kind not in ("empty", "broll") and cover < EMPTY_COVER:
+        render.fail(moment, f"F5 janela vazia: o plano diz que há animação em {scene}, mas o quadro está sem overlay")
+
+
+def background_at(render, moment, clip):
+    """O que aparece atrás da animação: o clipe, o preenchimento ou uma cor lisa."""
+    frame = None
+    if clip:
+        frame = read_frame(clip["file"], clip["in"] + (moment - clip["t_start"]) * clip["speed"], f"{WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT}")
+    elif render.filler and Path(render.filler).exists():
+        frame = read_frame(render.filler, moment % 18.0, f"{WIDTH}:{HEIGHT}")
+    return frame or Image.new("RGB", (WIDTH, HEIGHT), PLAIN_BACKGROUND)
+
+
+def check_frame(render, moment, output):
+    """Confere um instante, grava o quadro composto e devolve a fração visível da animação (None sem quadro)."""
+    overlay = read_frame(render.overlay, moment, alpha=True)
+    if overlay is None:
+        render.warn(moment, "overlay sem quadro neste instante")
+        return None
+    mask, clip = np.asarray(overlay)[:, :, 3] > VISIBLE_ALPHA, render.clip_at(moment)
+    cover, background = float(mask.mean()), background_at(render, moment, clip)
     if cover > 0.0005:
-        ys, xs = np.where(vis)
-        x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
-        if scene_kind not in ("impact", "section", "broll") and (x0 < 6 or y0 < 6 or x1 > W - 7 or y1 > H - 7) and cover < 0.6:
-            fail_check(t, f"F1 conteúdo encostando/cortado na borda do quadro (cena {scene_id}, bbox {x0},{y0}-{x1},{y1})")
-        cw, ch, area = comps(vis)
-        if scene_kind not in ("impact", "section", "broll") and area > 0.22 and not in_item_card(t, scene_kind):
-            fail_check(t, f"F2 componente gigante: um elemento ocupa {area * 100:.0f}% do quadro ({cw}x{ch}px; cena {scene_id})")
-        n_av = int(vis[AV[1] : AV[3], AV[0] : AV[2]].sum())
-        if n_av > 200:
-            fail_check(t, f"F3 conteúdo na zona do avatar ({n_av}px; cena {scene_id})")
-    # F4 animação sobre clipe
-    if clip and cover > 0.005 and not is_light:
-        fail_check(t, f"F4 animação sobre o clipe de B-roll ({cover * 100:.1f}% do quadro; cena {scene_id})")
-    # F5 janela vazia
-    life = plan.get("life", {}).get(scene_id or "", [])
-    if not clip and scene_id and scene_kind not in ("empty", "broll") and cover < 0.003 and any(a0 + 0.2 <= t <= b0 - 0.2 for a0, b0 in life):
-        fail_check(t, f"F5 janela vazia: o plano diz que há animação em {scene_id}, mas o quadro está sem overlay")
-    # F6 base preta/lisa em clipe
+        check_placement(render, moment, mask, cover)
+    check_presence(render, moment, cover, clip)
     if clip:
-        g = np.asarray(base.convert("L").resize((192, 108)), dtype=np.float32)
-        if is_empty_footage(g):
-            fail_check(t, f"F6 clipe com quadro preto/liso ({os.path.basename(clip['file'])[:30]}, média {g.mean():.0f}, desvio {g.std():.1f})")
-    rows.append(dict(t=t, why=samples.get(t, ""), cover=round(cover, 4), cena=scene_id, clip=bool(clip)))
-    comp.resize((1280, 720)).save(OUT / "frames" / f"f_{t:08.2f}.png")
-    if (k + 1) % 25 == 0:
-        print(f"  {k + 1}/{len(ts)}", flush=True)
-
-# F7 entrada brusca: item já 100% visível 0,04 s depois do evento do item
-pops = 0
-sample_event = [(n, t) for n, t in events.items() if re.search(r"-g\d+_", n)][:60]
-for n, t in sample_event:
-    o1, o2 = ff_frame(args.overlay, t + 0.04, rgba=True), ff_frame(args.overlay, t + 0.7, rgba=True)
-    if o1 is None or o2 is None:
-        continue
-    a1, a2 = int((np.asarray(o1)[:, :, 3] > 16).sum()), int((np.asarray(o2)[:, :, 3] > 16).sum())
-    new_mask = a2 - int((np.asarray(ff_frame(args.overlay, t - 0.05, rgba=True))[:, :, 3] > 16).sum())
-    nov1 = a1 - int((np.asarray(ff_frame(args.overlay, t - 0.05, rgba=True))[:, :, 3] > 16).sum())
-    if new_mask > 3000 and nov1 > 0.8 * new_mask:
-        pops += 1
-        warn(t, f"F7 entrada brusca (pop-in sem animação) em {n}")
-if pops > 6:
-    fail_check(0, f"F7 {pops} entradas bruscas (sem animação de entrada)")
-
-# F8: o último item de cada grafo aparece de verdade? (compara a área do overlay antes e depois do evento do último item)
-def last_events():
-    """Último passo de cada grafo: (cena, instante do passo, fim da janela)."""
-    for sid, c in scenes.items():
-        if c["kind"] == "graph":
-            beats = [i.get("beat") for i in c["items"] if i.get("beat")]
-            if len(beats) >= 2 and f"{sid}-{beats[-1]}" in events:
-                yield sid, events[f"{sid}-{beats[-1]}"], plan["windows"].get(sid, [0, 0])[1]
-        for p in c.get("pieces", []):
-            if p["kind"] == "graph":
-                evs = [e for e in (p["props"].get("events") or []) if e]
-                if len(evs) >= 2 and evs[-1] in events:
-                    yield sid + "/graph", events[evs[-1]], plan["windows"].get(sid, [0, 0])[1]
+        luminance = np.asarray(background.convert("L").resize((192, 108)), dtype=np.float32)
+        if is_empty_footage(luminance):
+            render.fail(moment, f"F6 clipe com quadro preto/liso ({os.path.basename(clip['file'])[:30]}, média {luminance.mean():.0f}, desvio {luminance.std():.1f})")
+    composed = background.convert("RGBA")
+    composed.alpha_composite(overlay)
+    composed.convert("RGB").resize((1280, 720)).save(output / f"f_{moment:08.2f}.png")
+    return cover
 
 
-missing_text = 0
-for sid, te, fim in last_events():
-    if te + 1.2 > fim or clip_at(te + 1.2) or clip_at(te):
-        continue
-    o1, o2 = ff_frame(args.overlay, te - 0.15, rgba=True), ff_frame(args.overlay, te + 1.2, rgba=True)
-    if o1 is None or o2 is None:
-        continue
-    a1, a2 = int((np.asarray(o1)[:, :, 3] > 16).sum()), int((np.asarray(o2)[:, :, 3] > 16).sum())
-    if a2 - a1 < 600:
-        missing_text += 1
-        fail_check(te, f"F8 o último item de {sid} não apareceu (área do overlay {a1}→{a2}px): item/seta cancelados")
-print(f"F8: {missing_text} grafos com último item ausente")
+# ---------- entradas dos itens ----------
+def check_pops(render):
+    """F7: item já inteiro no primeiro instante não teve animação de entrada."""
+    entries = [(name, moment) for name, moment in render.events.items() if re.search(r"-g\d+_", name)][:MAX_POP_CHECKS]
+    pops = 0
+    for name, moment in entries:
+        before, first, settled = (render.visible_pixels(moment + offset) for offset in (-0.05, 0.04, 0.7))
+        if None in (before, first, settled):
+            continue
+        if settled - before > MIN_POP_PIXELS and first - before > 0.8 * (settled - before):
+            pops += 1
+            render.warn(moment, f"F7 entrada brusca (pop-in sem animação) em {name}")
+    if pops > MAX_POPS:
+        render.fail(0, f"F7 {pops} entradas bruscas (sem animação de entrada)")
 
-# folhas de contato
-fr = sorted((OUT / "frames").glob("f_*.png"))
-for f in OUT.glob("sheet_*.png"):
-    f.unlink()
-for s0 in range(0, len(fr), 12):
-    group_name = fr[s0 : s0 + 12]
-    sheet = Image.new("RGB", (3 * 640, 4 * 360), (20, 20, 20))
-    for i, f in enumerate(group_name):
-        im = Image.open(f).resize((640, 360))
-        d = ImageDraw.Draw(im)
-        d.rectangle([0, 0, 118, 22], fill=(0, 0, 0))
-        d.text((6, 5), f.stem[2:].lstrip("0") + "s", fill=(255, 255, 0))
-        d.rectangle([AV[0] / 3, AV[1] / 3, W / 3 - 1, H / 3 - 1], outline=(255, 60, 60))
-        sheet.paste(im, ((i % 3) * 640, (i // 3) * 360))
-    sheet.save(OUT / f"sheet_{s0 // 12:02d}.png")
-json.dump(dict(errors=errors, warnings=warns, frames=rows), open(OUT / "gate_frames.json", "w"), ensure_ascii=False, indent=1)
-for w in warns[:60]:
-    print("AVISO ", w)
-for e in errors[:120]:
-    print("ERRO  ", e)
-print(f"\nGATE 2 (frames): {'FALHOU' if errors else 'OK'} — {len(errors)} erro(s), {len(warns)} aviso(s) em {len(rows)} quadros; folhas: {OUT}/sheet_*.png")
-sys.exit(1 if errors else 0)
+
+def last_entries(render):
+    """Última entrada de cada grafo com duas ou mais: (nome, instante, fim da cena)."""
+    for scene in render.scenes:
+        groups = [(f"{scene['id']}/graph", [name for name in piece["props"].get("events") or [] if name]) for piece in scene.get("pieces", []) if piece["kind"] == "graph"]
+        if scene["kind"] == "graph":
+            groups.append((scene["id"], [f"{scene['id']}-{item['beat']}" for item in scene["items"] if item.get("beat")]))
+        for name, events in groups:
+            if len(events) >= 2 and events[-1] in render.events:
+                yield name, render.events[events[-1]], render.plan["windows"].get(scene["id"], [0, 0])[1]
+
+
+def check_last_items(render):
+    """F8: a tela ganha conteúdo depois da última entrada de cada grafo."""
+    missing = 0
+    for name, moment, scene_end in last_entries(render):
+        if moment + 1.2 > scene_end or render.clip_at(moment) or render.clip_at(moment + 1.2):
+            continue
+        before, after = render.visible_pixels(moment - 0.15), render.visible_pixels(moment + 1.2)
+        if None not in (before, after) and after - before < MIN_ITEM_PIXELS:
+            missing += 1
+            render.fail(moment, f"F8 o último item de {name} não apareceu (área do overlay {before}→{after}px): item/seta cancelados")
+    print(f"F8: {missing} grafos com último item ausente")
+
+
+# ---------- folhas ----------
+def write_sheets(frames, output):
+    """Folhas de contato com o tempo de cada quadro e a zona do avatar marcada."""
+    per_sheet = SHEET_COLUMNS * SHEET_ROWS
+    corner = [AVATAR_LEFT / 3, AVATAR_TOP / 3, CELL[0] - 1, CELL[1] - 1]
+    for first in range(0, len(frames), per_sheet):
+        sheet = Image.new("RGB", (SHEET_COLUMNS * CELL[0], SHEET_ROWS * CELL[1]), (20, 20, 20))
+        for index, path in enumerate(frames[first : first + per_sheet]):
+            cell = Image.open(path).resize(CELL)
+            draw = ImageDraw.Draw(cell)
+            draw.rectangle([0, 0, 118, 22], fill=(0, 0, 0))
+            draw.text((6, 5), path.stem[2:].lstrip("0") + "s", fill=(255, 255, 0))
+            draw.rectangle(corner, outline=(255, 60, 60))
+            sheet.paste(cell, (index % SHEET_COLUMNS * CELL[0], index // SHEET_COLUMNS * CELL[1]))
+        sheet.save(output / f"sheet_{first // per_sheet:02d}.png")
+
+
+def clean(output):
+    """Apaga os quadros e as folhas da rodada anterior."""
+    (output / "frames").mkdir(parents=True, exist_ok=True)
+    for old in [*(output / "frames").glob("*.png"), *output.glob("sheet_*.png")]:
+        old.unlink()
+
+
+def inspect(render, moments, output):
+    """Roda todas as conferências e grava folhas e relatório."""
+    clean(output)
+    print(f"{len(moments)} quadros para analisar…", flush=True)
+    rows = []
+    for number, (moment, reason) in enumerate(moments.items(), 1):
+        cover = check_frame(render, moment, output / "frames")
+        if cover is not None:
+            rows.append({"t": moment, "why": reason, "cover": round(cover, 4), "cena": render.scene_at(moment)[0], "clip": bool(render.clip_at(moment))})
+        if number % 25 == 0:
+            print(f"  {number}/{len(moments)}", flush=True)
+    check_pops(render)
+    check_last_items(render)
+    write_sheets(sorted((output / "frames").glob("f_*.png")), output)
+    (output / "gate_frames.json").write_text(json.dumps({"errors": render.errors, "warnings": render.warnings, "frames": rows}, ensure_ascii=False, indent=1), encoding="utf8")
+
+
+def main(arguments=None):
+    """Confere a pasta atual; devolve 1 se houver erro."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--overlay", default="output/project.mov", help="animação renderizada, com transparência")
+    parser.add_argument("--spec", default="capcut_spec.json", help="saída do spec_from_plan.py")
+    parser.add_argument("--step", type=float, default=20.0, help="segundos entre as amostras regulares")
+    parser.add_argument("--max-frames", type=int, default=400, help="máximo de quadros")
+    parser.add_argument("--delay", type=float, default=1.3, help="segundos depois da entrada para amostrar")
+    options = parser.parse_args(arguments)
+    folder = Path.cwd()
+    render = load_render(folder, options.overlay, options.spec)
+    moments = sample_moments(render, options.step, options.delay, options.max_frames)
+    inspect(render, moments, folder / "qa")
+    for warning in render.warnings[:60]:
+        print("AVISO ", warning)
+    for error in render.errors[:120]:
+        print("ERRO  ", error)
+    print(f"\nGATE 2 (frames): {'FALHOU' if render.errors else 'OK'} — {len(render.errors)} erro(s), {len(render.warnings)} aviso(s) em {len(moments)} quadros; folhas: {folder / 'qa'}/sheet_*.png")
+    return 1 if render.errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
