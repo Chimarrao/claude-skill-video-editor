@@ -169,7 +169,7 @@ export default function Videos({user}) {
         <LoadMore list={visible} />
       </Box>
       {open && <Detail video={open} user={user} run={run} onClose={() => setOpen(null)} onChanged={list.reload} />}
-      {adding && <AddVideos onClose={() => setAdding(false)} onDone={list.reload} />}
+      {adding && <AddVideos maxBytes={list.data?.max_bytes ?? Infinity} onClose={() => setAdding(false)} onDone={list.reload} />}
     </div>
   );
 }
@@ -230,13 +230,18 @@ const sendFile = (file, data, onProgress) => new Promise((resolve, reject) => {
   request.send(form);
 });
 
-function AddVideos({onClose, onDone}) {
+function AddVideos({maxBytes, onClose, onDone}) {
   const input = useRef();
   const [files, setFiles] = useState([]);
   const [data, setData] = useState({subject: '', tags: '', source: '', license: '', exception: ''});
   const [status, setStatus] = useState({});
   const [phase, setPhase] = useState('choose');
-  const add = (found) => setFiles((old) => [...old, ...[...found].filter((f) => /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name) && !old.some((o) => o.name === f.name))]);
+  const [tooBig, setTooBig] = useState([]);
+  const add = (found) => {
+    const all = [...found];
+    setTooBig(all.filter((f) => f.size > maxBytes));
+    setFiles((old) => [...old, ...all.filter((f) => f.size <= maxBytes && /\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name) && !old.some((o) => o.name === f.name))]);
+  };
   const save = async () => {
     setPhase('sending');
     for (const file of files) {
@@ -250,10 +255,11 @@ function AddVideos({onClose, onDone}) {
       <div className="col">
         {phase === 'choose' && (
           <div className="drop" onClick={() => input.current.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); add(e.dataTransfer.files); }}>
-            📥 Arraste os vídeos aqui ou clique para escolher (pode ser vários)
+            📥 Arraste os vídeos aqui ou clique para escolher (pode ser vários, até 2 GB cada)
             <input ref={input} type="file" multiple accept="video/*,.mkv" hidden onChange={(e) => add(e.target.files)} />
           </div>
         )}
+        {tooBig.length > 0 && <div className="banner">Passa de 2 GB e não entra: {tooBig.map((f) => `${f.name} (${(f.size / 1e9).toFixed(2)} GB)`).join(', ')}</div>}
         {files.length > 0 && (
           <div style={{maxHeight: 220, overflow: 'auto'}}><table className="t"><tbody>{files.map((f) => <tr key={f.name}><td className="small">{f.name}</td><td className="num small">{fmtBytes(f.size)}</td><td className="small">{status[f.name] || ''}</td></tr>)}</tbody></table></div>
         )}

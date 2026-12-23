@@ -3,6 +3,9 @@
 import os
 from pathlib import Path
 
+# Maior arquivo que vai para o Telegram (2 GB, em bytes). Vale também para entrar na biblioteca, senão o vídeo ficaria sem backup
+TELEGRAM_MAX_BYTES = 2_000_000_000
+
 # Arquivo com as chaves; fica fora do git, e o .env.example mostra os nomes
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 

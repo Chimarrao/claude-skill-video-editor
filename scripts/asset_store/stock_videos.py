@@ -10,6 +10,7 @@ import unicodedata
 from pathlib import Path
 
 from asset_store import store
+from common.settings import TELEGRAM_MAX_BYTES
 
 # Pasta dos vídeos, a partir da raiz da skill
 FOLDER = "videos/stock"
@@ -180,6 +181,20 @@ def free_name(connection, wanted):
     return name
 
 
+def check_size(name, size):
+    """Recusa o vídeo que não caberia no Telegram.
+
+    Args:
+        name (str): Nome do arquivo, para a mensagem.
+        size (int): Tamanho, em bytes.
+
+    Raises:
+        VideoError: Se passar do limite.
+    """
+    if size > TELEGRAM_MAX_BYTES:
+        raise VideoError(f"{name} tem {size / 1e9:.2f} GB: o limite é de 2 GB por vídeo")
+
+
 def add_video(path, subject, exception=None, name=None, **details):
     """Inclui um vídeo na biblioteca.
 
@@ -194,7 +209,7 @@ def add_video(path, subject, exception=None, name=None, **details):
         dict: A linha gravada.
 
     Raises:
-        VideoError: Se o vídeo for ilegível, repetido, pequeno demais ou de formato desconhecido.
+        VideoError: Se o vídeo for ilegível, repetido, pesado ou pequeno demais, ou de formato desconhecido.
     """
     original, subject = Path(path), slug(subject)
     if original.suffix.lower() not in EXTENSIONS:
@@ -204,6 +219,7 @@ def add_video(path, subject, exception=None, name=None, **details):
     unknown = set(details) - set(EDITABLE)
     if unknown:
         raise VideoError(f"dados desconhecidos: {', '.join(sorted(unknown))}")
+    check_size(original.name, original.stat().st_size)
     technical = read_details(original)
     if min(technical["width"], technical["height"]) < MIN_SIDE and not exception:
         raise VideoError(f"{original.name} tem {technical['width']}×{technical['height']}: abaixo de Full HD só entra com justificativa")

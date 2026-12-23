@@ -17,15 +17,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "common"))
 
-from settings import get_setting  # noqa: E402
+from settings import TELEGRAM_MAX_BYTES, get_setting  # noqa: E402
 from web import HttpError, request_json  # noqa: E402
 
 # Endereço padrão do aplicativo
 DEFAULT_URL = "http://127.0.0.1:8550"
 # Pasta padrão dos vídeos
 DEFAULT_FOLDER = "claude-editor"
-# Maior arquivo aceito pelo Telegram, em bytes
-MAX_BYTES = 2_000_000_000
 # Bytes lidos de cada vez
 BLOCK = 1 << 20
 # Um envio grande demora: espera de até duas horas
@@ -293,10 +291,10 @@ class TelegramDrive:
         Raises:
             DriveError: Se for grande demais ou se nenhuma tentativa der certo.
         """
-        size, name, folder = Path(path).stat().st_size, name or Path(path).name, self.folder_id()
-        if size > MAX_BYTES:
-            raise DriveError(f"{name} tem {size / 1e9:.2f} GB: o Telegram aceita até 2 GB")
-        attempts = []
+        size, name = Path(path).stat().st_size, name or Path(path).name
+        if size > TELEGRAM_MAX_BYTES:
+            raise DriveError(f"{name} tem {size / 1e9:.2f} GB: o limite de envio ao Telegram é de 2 GB")
+        folder, attempts = self.folder_id(), []
 
         def send():
             """Uma tentativa. Da segunda em diante, vê antes se a anterior chegou, para não duplicar.

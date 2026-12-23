@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 
 from . import audit, auth, config
 from asset_store import stock_videos, video_cloud
+from common.settings import TELEGRAM_MAX_BYTES
 
 router = APIRouter(prefix="/api/videos", tags=["videos"])
 # Segundos entre as olhadas nos pedidos da skill
@@ -46,7 +47,7 @@ def list_videos(q: str = "", subject: str = "", state: str = "", sort: str = "by
         user (dict): Usuário conectado.
 
     Returns:
-        dict: items, subjects (todos os assuntos) e totals, com quantidade e bytes de cada situação da biblioteca inteira.
+        dict: items, subjects (todos os assuntos), max_bytes (limite por vídeo) e totals, com quantidade e bytes de cada situação da biblioteca inteira.
     """
     library = stock_videos.find_videos()
     totals = {name: dict(count=0, bytes=0) for name in stock_videos.PLACES}
@@ -56,7 +57,7 @@ def list_videos(q: str = "", subject: str = "", state: str = "", sort: str = "by
     found = [video for video in stock_videos.find_videos(q, subject) if state in ("", video["state"])]
     field = sort if sort in ("name", "duration", "added") else "bytes"
     found.sort(key=lambda video: video[field], reverse=field != "name")
-    return dict(items=found, subjects=sorted({video["subject"] for video in library}), totals=totals)
+    return dict(items=found, subjects=sorted({video["subject"] for video in library}), totals=totals, max_bytes=TELEGRAM_MAX_BYTES)
 
 
 @router.get("/{name}/thumb")
@@ -139,6 +140,10 @@ def add(
         HTTPException: 400 se a biblioteca recusar o vídeo.
     """
     original = Path(file.filename or "video.mp4")
+    try:
+        stock_videos.check_size(original.name, file.size or 0)
+    except stock_videos.VideoError as error:
+        raise HTTPException(400, str(error)) from error
     # dentro da biblioteca, para o arquivo só mudar de lugar no fim, sem uma segunda cópia
     incoming = config.SKILL_ROOT / stock_videos.FOLDER
     incoming.mkdir(parents=True, exist_ok=True)

@@ -156,6 +156,12 @@ def test_library(library, tmp_path):
     (tmp_path / "texto.mp4").write_text("nada")
     with pytest.raises(stock_videos.VideoError, match="não é um vídeo"):
         stock_videos.add_video(tmp_path / "texto.mp4", "x")
+    with (tmp_path / "pesado.mp4").open("wb") as heavy:
+        heavy.truncate(2_000_000_001)
+    with pytest.raises(stock_videos.VideoError, match="limite é de 2 GB"):
+        stock_videos.add_video(tmp_path / "pesado.mp4", "x")
+    with pytest.raises(telegram_drive.DriveError, match="2 GB"):
+        telegram_drive.TelegramDrive(key="x", folder="1").upload(tmp_path / "pesado.mp4")
     assert [found["name"] for found in stock_videos.find_videos("TECLADO cc0")] == ["maos_no_teclado"]
     stock_videos.remove_video("velho")
     assert len(stock_videos.find_videos()) == 1
@@ -288,7 +294,7 @@ def test_drive_problems(monkeypatch, drive, tmp_path):
     assert not closed.is_open()
     with pytest.raises(telegram_drive.DriveError, match="aberto"):
         closed.folder_id()
-    monkeypatch.setattr(telegram_drive, "MAX_BYTES", 1)
+    monkeypatch.setattr(telegram_drive, "TELEGRAM_MAX_BYTES", 1)
     (tmp_path / "a.mp4").write_bytes(b"12")
     with pytest.raises(telegram_drive.DriveError, match="2 GB"):
         telegram_drive.TelegramDrive().upload(tmp_path / "a.mp4")
