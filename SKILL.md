@@ -77,7 +77,7 @@ Identificadores, nomes de arquivos/pastas, flags de CLI, chaves de JSON e a DSL 
 ## PACOTE DE MARCA NOS PROJETOS DO CAPCUT (música · avatar · propaganda · vinheta final)
 - Extração (uma vez, de projetos já editados à mão): `python scripts/capcut/extract_brand_pack.py --ref <draft_com_marca> --ref-ending <draft_com_vinheta>` → `private/brand_pack/` (ignorado pelo git; nunca publicar).
 - No `plan_data.py`: `PROMO_AFTER = Phrase("…")` define onde a propaganda entra (fronteira de cena depois do gancho); `FINAL_BEFORE_END` (padrão 6,9 s) é onde a vinheta final começa. `spec_from_plan.py` leva isso para o spec (`--no-branding` desliga).
-- Regras de montagem (`brand.py`, testadas por `test_capcut_brand.py` M1–M7): avatar no canto o vídeo todo, menos na vinheta final (no motor webdoc ele continua durante a propaganda, regra de 21/12; na montagem antiga por `brand.py` ele ainda some); música cobre tudo até o fim, sem normalização de volume; o B-roll continua até o fim e a vinheta final entra **por cima** do B-roll; o silêncio da narração é removido no ponto da propaganda e a timeline desloca pela duração da propaganda.
+- Regras de montagem (`brand.py`, testadas por `test_capcut_brand.py` M1–M7): avatar no canto o vídeo todo, inclusive durante a propaganda, menos na vinheta final; música cobre tudo até o fim, sem normalização de volume; o B-roll continua até o fim e a vinheta final entra **por cima** do B-roll; o silêncio da narração é removido no ponto da propaganda e a timeline desloca pela duração da propaganda.
 - Ao entregar: avisar que o projeto leva marca e o tempo total (narração + propaganda).
 
 ## MODELO PADRÃO DE RETORNO AO USUÁRIO (pedido do usuário — usar SEMPRE em atualizações de status)

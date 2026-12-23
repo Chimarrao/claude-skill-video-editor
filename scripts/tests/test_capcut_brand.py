@@ -4,7 +4,7 @@ Monta o draft numa pasta TEMPORÁRIA (nada é escrito nos seus projetos) e confe
    M1 integridade: todo material_id / extra_material_refs existe e não há IDs repetidos entre materiais
    M2 trilhas na ordem  preenchimento · clipes · overlay · avatar · final · narracao · musica
    M3 música cobre 0..fim sem buracos e termina junto com o vídeo
-   M4 avatar ausente durante a propaganda e durante a vinheta final; presente no resto até a vinheta
+   M4 avatar presente o tempo todo, inclusive na propaganda, e ausente na vinheta final
    M5 propaganda (vídeo + áudio) começa no instante pedido e tem a duração do pacote; nada do overlay/B-roll/narração sobrepõe a propaganda
    M6 vinheta final nos últimos segundos, por cima do B-roll; B-roll e preenchimento chegam até o fim
    M7 nenhuma trilha tem segmentos sobrepostos
@@ -147,6 +147,18 @@ for a0, a1, s in segments("narration"):
     if a0 < promo_time + promo_duration - 0.034 and a1 > promo_time + 0.034 and abs(a0 - promo_time) > 0.05:
         errors.append(f"M5: narração {a0:.2f}-{a1:.2f} sobre a propaganda")
 
+
+def merge_touching(pieces):
+    """Junta segmentos que se encostam: o avatar pode ser um só ou vários em sequência."""
+    joined = []
+    for start, end, _ in pieces:
+        if joined and start <= joined[-1][1] + 0.034:
+            joined[-1][1] = max(joined[-1][1], end)
+        else:
+            joined.append([start, end])
+    return joined
+
+
 # M4/M6 avatar e vinheta final
 other_name = segments("final")
 if len(other_name) != 1 or other_name[0][1] < total - 0.1:
@@ -158,9 +170,9 @@ else:
     for a0, a1, _ in segments("avatar"):
         if a1 > f0 + 0.034:
             errors.append(f"M4: avatar {a0:.2f}-{a1:.2f} aparece na vinheta final ({f0:.1f}s)")
-        if a0 < promo_time + promo_duration - 0.034 and a1 > promo_time + 0.034:
-            errors.append("M4: avatar aparece durante a propaganda")
     avatar = segments("avatar")
+    if promo_duration and not any(a0 <= promo_time + 0.034 and a1 >= promo_time + promo_duration - 0.034 for a0, a1 in merge_touching(avatar)):
+        errors.append("M4: avatar some durante a propaganda")
     if abs(avatar[0][0]) > 0.034 or abs(avatar[-1][1] - f0) > 0.1:
         errors.append(
             f"M4: avatar deve ir de 0 até o início da vinheta ({f0:.1f}s): {[(round(a, 1), round(b, 1)) for a, b, _ in avatar]}"
