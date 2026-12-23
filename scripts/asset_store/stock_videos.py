@@ -33,7 +33,7 @@ PLACES = {"both": "no Mac e no Telegram", "local": "só no Mac", "cloud": "só n
 # Largura da miniatura
 THUMB_WIDTH = 480
 # Prévia leve, que toca no navegador e fica no Mac mesmo quando o vídeo está só no Telegram
-PREVIEW_OPTIONS = ("-an", "-vf", "scale=854:-2,fps=24", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart")
+PREVIEW_OPTIONS = ("-map", "0:v:0", "-write_tmcd", "0", "-vf", "scale=854:-2,fps=24", "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart")
 
 
 class VideoError(Exception):
