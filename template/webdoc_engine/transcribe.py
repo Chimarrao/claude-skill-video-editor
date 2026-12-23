@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Transcreve ../pronto.wav com o tempo de cada palavra (transcription.json e transcription.txt).
 
-Trabalha em pedaços de 60 s e é retomável: rodar de novo até aparecer "transcrição completa".
-Áudio trocado é percebido sozinho (os pedaços antigos são postos de lado).
+Com GROQ_API_KEY no .env, usa o Groq e termina em segundos. Sem a chave, ou quando os créditos do dia acabam, transcreve aqui mesmo:
+em pedaços de 60 s, retomável (rodar de novo até aparecer "transcrição completa"). Áudio trocado é percebido sozinho.
 
 Uso: transcribe.py [segundos_por_chamada=130]
+    WHISPER_ENGINE=local         não usa o Groq
     vocabulario.txt (opcional)   nomes próprios do vídeo, separados por vírgula
-    WHISPER_MODEL=medium         troca o modelo (padrão: small)
+    WHISPER_MODEL=medium         troca o modelo local (padrão: small)
 """
 
 import hashlib
@@ -81,11 +82,70 @@ def transcribe_chunk(model, index, vocabulary):
         ]
 
 
+def read_vocabulary():
+    """Nomes que ajudam o reconhecimento.
+
+    Returns:
+        str: Os nomes do vídeo, de vocabulario.txt, seguidos dos comuns a todos.
+    """
+    extra = project.ANIMATION_DIR / "vocabulario.txt"
+    return (extra.read_text(encoding="utf8").strip() + ", " if extra.exists() else "") + BASE_VOCABULARY
+
+
+def transcribe_online(duration, vocabulary):
+    """Transcreve tudo pelo Groq, se der.
+
+    Args:
+        duration (float): Duração da narração, em segundos.
+        vocabulary (str): Nomes que ajudam o reconhecimento.
+
+    Returns:
+        Optional[list]: Os segmentos, ou None quando é preciso transcrever aqui.
+    """
+    sys.path.insert(0, str(project.skill_root() / "scripts" / "common"))
+    import groq_speech
+
+    if os.environ.get("WHISPER_ENGINE") == "local" or not groq_speech.is_available():
+        return None
+    try:
+        phrases = groq_speech.transcribe_file(MONO_AUDIO, duration, vocabulary)
+    except groq_speech.SpeechUnavailable as error:
+        print(f"Groq indisponível ({error}): transcrevendo aqui")
+        return None
+    return [
+        {"s": phrase["start"], "e": phrase["end"], "text": phrase["text"], "words": [{"w": word["word"], "s": word["start"], "e": word["end"]} for word in phrase["words"]]}
+        for phrase in phrases
+    ]
+
+
+def save(segments):
+    """Grava a transcrição e mostra um resumo.
+
+    Args:
+        segments (list): Frases com s, e, text e words.
+    """
+    project.write_json(project.ANIMATION_DIR / "transcription.json", {"segments": segments})
+    lines = [f"{segment['s']:7.1f}-{segment['e']:7.1f} {segment['text']}" for segment in segments]
+    (project.ANIMATION_DIR / "transcription.txt").write_text("\n".join(lines), encoding="utf8")
+    words = [word for segment in segments for word in segment["words"]]
+    print(f"transcrição completa: {len(words)} palavras; maiores silêncios (duração, início, fim): {longest_silences(words)}")
+
+
 def main():
-    """Transcreve o que couber no tempo e junta tudo quando termina."""
+    """Transcreve pelo Groq ou, aqui, o que couber no tempo; junta tudo quando termina.
+
+    Returns:
+        int: 0 se terminou, 2 se é preciso rodar de novo.
+    """
     budget = float(sys.argv[1]) if len(sys.argv) > 1 else 130
     model_name = os.environ.get("WHISPER_MODEL", "small")
-    total = chunk_count(prepare(model_name))
+    duration, vocabulary = prepare(model_name), read_vocabulary()
+    total = chunk_count(duration)
+    started_here = any(CHUNKS_DIR.glob("c*.json"))
+    online = None if started_here else transcribe_online(duration, vocabulary)
+    if online:
+        save(online)
+        return 0
     pending = [index for index in range(total) if not (CHUNKS_DIR / f"c{index:02d}.json").exists()]
     if pending:
         # Na máquina virtual o disco é pequeno: o modelo fica ao lado dos vídeos, se a pasta existir
@@ -95,8 +155,6 @@ def main():
         from faster_whisper import WhisperModel
 
         started = time.time()
-        extra = project.ANIMATION_DIR / "vocabulario.txt"
-        vocabulary = (extra.read_text(encoding="utf8").strip() + ", " if extra.exists() else "") + BASE_VOCABULARY
         model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4)
         while pending and time.time() - started < budget:
             index = pending.pop(0)
@@ -105,12 +163,7 @@ def main():
     if pending:
         print(f"faltam {len(pending)} pedaços: rode de novo")
         return 2
-    segments = [segment for index in range(total) for segment in project.read_json(CHUNKS_DIR / f"c{index:02d}.json")]
-    project.write_json(project.ANIMATION_DIR / "transcription.json", {"segments": segments})
-    lines = [f"{segment['s']:7.1f}-{segment['e']:7.1f} {segment['text']}" for segment in segments]
-    (project.ANIMATION_DIR / "transcription.txt").write_text("\n".join(lines), encoding="utf8")
-    words = [word for segment in segments for word in segment["words"]]
-    print(f"transcrição completa: {len(words)} palavras; maiores silêncios (duração, início, fim): {longest_silences(words)}")
+    save([segment for index in range(total) for segment in project.read_json(CHUNKS_DIR / f"c{index:02d}.json")])
     return 0
 
 

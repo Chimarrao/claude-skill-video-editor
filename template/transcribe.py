@@ -1,92 +1,182 @@
-"""Transcrição local de alta precisão (faster-whisper large-v3, int8, CPU) com timestamps por palavra.
-Uso: MODEL=large-v3 PROMPT="termos..." python transcribe.py src/audio/x.wav
-Saída: transcription.json (segmentos+palavras) e transcription.txt. Depois rode align.py (alinhamento forçado) se disponível.
+#!/usr/bin/env python3
+"""Transcreve um áudio com o tempo de cada palavra. Depois rode o align.py, que afina os tempos.
+
+Uso:  transcribe.py [audio]        (padrão: src/audio/pronto.wav)
+
+Ordem de tentativa: transcrição já guardada no banco, Groq (com GROQ_API_KEY no .env) e, por fim, faster-whisper aqui mesmo.
+Grava transcription.json, transcription_raw.json e transcription.txt.
+
+    PROMPT="nomes, siglas"   vocabulário (ou o arquivo vocabulary.txt)
+    MODEL=large-v3           modelo local
+    WHISPER_ENGINE=local     não usa o Groq
+    FORCE=1                  ignora o que está no banco
 """
 
-import json, sys, os, subprocess
-import numpy as np
-from faster_whisper import WhisperModel
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
-audio = sys.argv[1] if len(sys.argv) > 1 else "src/audio/pronto.wav"
-MODEL_USED = os.environ.get("MODEL", "large-v3")
-
-
-def _db():
-    """Localiza scripts/assets_db.py da skill (sobe as pastas até achar .claude/skills/animacao-narracao)."""
-    d = os.path.abspath(".")
-    while d != "/":
-        c = os.path.join(d, ".claude", "skills", "animacao-narracao", "scripts", "assets_db.py")
-        if os.path.exists(c):
-            return c
-        d = os.path.dirname(d)
-    return None
+DEFAULT_AUDIO = "src/audio/pronto.wav"
+SKILL = Path(".claude") / "skills" / "animacao-narracao"
+RESULT, RAW_RESULT, TEXT_RESULT = Path("transcription.json"), Path("transcription_raw.json"), Path("transcription.txt")
+# Nome guardado no banco para as transcrições do Groq
+ONLINE_MODEL = "whisper-large-v3 (groq)"
 
 
-# Reaproveita do banco (por SHA-1 do áudio) se já foi transcrita (FORCE=1 ignora)
-if _db() and not os.environ.get("FORCE"):
-    r = subprocess.run(
-        [sys.executable, _db(), "transcript-find", audio, "--output", "transcription.json"],
-        capture_output=True,
-        text=True,
+def skill_folder():
+    """Procura a skill.
+
+    Returns:
+        Optional[Path]: A pasta dela, da pasta atual ou deste arquivo para cima.
+    """
+    starts = [Path.cwd(), *Path.cwd().parents]
+    found = next((folder / SKILL for folder in starts if (folder / SKILL).is_dir()), None)
+    own = Path(__file__).resolve().parents[1]
+    return found or (own if (own / "SKILL.md").exists() else None)
+
+
+def run_database(*arguments):
+    """Chama o banco de assets da skill.
+
+    Args:
+        *arguments (str): Comando e opções do assets_db.py.
+
+    Returns:
+        bool: True se o comando deu certo.
+    """
+    skill = skill_folder()
+    if skill is None:
+        return False
+    result = subprocess.run([sys.executable, str(skill / "scripts" / "assets_db.py"), *map(str, arguments)], capture_output=True, text=True)
+    print(result.stdout.strip())
+    return result.returncode == 0
+
+
+def clock(seconds):
+    """Formata um tempo.
+
+    Args:
+        seconds (float): Tempo em segundos.
+
+    Returns:
+        str: mm:ss.cc.
+    """
+    return f"{int(seconds // 60):02d}:{seconds % 60:05.2f}"
+
+
+def read_vocabulary():
+    """Nomes que ajudam o reconhecimento.
+
+    Returns:
+        str: O valor de PROMPT ou o conteúdo de vocabulary.txt; vazio se não houver.
+    """
+    file = Path("vocabulary.txt")
+    return os.environ.get("PROMPT") or (file.read_text(encoding="utf8").strip() if file.exists() else "")
+
+
+def media_duration(audio):
+    """Mede o áudio.
+
+    Args:
+        audio (str): Caminho do arquivo.
+
+    Returns:
+        float: Duração em segundos.
+    """
+    command = ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", audio]
+    return float(subprocess.run(command, capture_output=True, text=True, check=True).stdout)
+
+
+def transcribe_online(audio, vocabulary):
+    """Transcreve pelo Groq.
+
+    Args:
+        audio (str): Caminho do arquivo.
+        vocabulary (str): Nomes que ajudam o reconhecimento.
+
+    Returns:
+        Optional[dict]: Duração e segmentos, ou None quando é preciso transcrever aqui.
+    """
+    skill = skill_folder()
+    if os.environ.get("WHISPER_ENGINE") == "local" or skill is None:
+        return None
+    sys.path.insert(0, str(skill / "scripts" / "common"))
+    import groq_speech
+
+    if not groq_speech.is_available():
+        return None
+    duration = media_duration(audio)
+    try:
+        segments = groq_speech.transcribe_file(audio, duration, vocabulary)
+    except groq_speech.SpeechUnavailable as error:
+        print(f"Groq indisponível ({error}): transcrevendo aqui")
+        return None
+    return {"duration": duration, "segments": segments}
+
+
+def transcribe_here(audio, vocabulary, model_name):
+    """Transcreve com o faster-whisper, neste computador.
+
+    Args:
+        audio (str): Caminho do arquivo.
+        vocabulary (str): Nomes que ajudam o reconhecimento.
+        model_name (str): Modelo, como large-v3.
+
+    Returns:
+        dict: Duração e segmentos; cada palavra traz a confiança em prob.
+    """
+    import numpy
+    from faster_whisper import WhisperModel
+
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", audio, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"], capture_output=True, check=True).stdout
+    model = WhisperModel(model_name, device="cpu", compute_type="int8", cpu_threads=os.cpu_count())
+    found, info = model.transcribe(
+        numpy.frombuffer(raw, dtype=numpy.float32), language="pt", word_timestamps=True, beam_size=5, best_of=5, temperature=0.0, condition_on_previous_text=False,
+        initial_prompt=vocabulary or None, vad_filter=True, vad_parameters={"min_silence_duration_ms": 300, "speech_pad_ms": 120},
     )
-    print(r.stdout.strip())
-    if r.returncode == 0:
-        import json as _j
+    segments = []
+    for segment in found:
+        words = [{"start": word.start, "end": word.end, "word": word.word, "prob": word.probability} for word in segment.words]
+        segments.append({"start": segment.start, "end": segment.end, "text": segment.text.strip(), "words": words})
+        print(f"[{clock(segment.start)} - {clock(segment.end)}] {segment.text.strip()}", flush=True)
+    return {"duration": info.duration, "segments": segments}
 
-        d = _j.load(open("transcription.json"))
-        open("transcription_raw.json", "w").write(open("transcription.json").read())
-        m = lambda t: f"{int(t//60):02d}:{t%60:05.2f}"
-        open("transcription.txt", "w").write(
-            "\n".join(f"[{m(s['start'])}] {s['text']}" for s in d["segments"]) + "\n"
-        )
-        print("ok", d["duration"], len(d["segments"]), "(do banco)")
-        sys.exit(0)
 
-raw = subprocess.run(
-    ["ffmpeg", "-v", "error", "-i", audio, "-f", "f32le", "-ac", "1", "-ar", "16000", "-"],
-    capture_output=True,
-    check=True,
-).stdout
-wave = np.frombuffer(raw, dtype=np.float32)
-prompt = os.environ.get("PROMPT") or (
-    open("vocabulary.txt").read().strip() if os.path.exists("vocabulary.txt") else None
-)
-model = WhisperModel(
-    os.environ.get("MODEL", "large-v3"), device="cpu", compute_type="int8", cpu_threads=os.cpu_count()
-)
-segs, info = model.transcribe(
-    wave,
-    language="pt",
-    word_timestamps=True,
-    beam_size=5,
-    best_of=5,
-    condition_on_previous_text=False,
-    initial_prompt=prompt,
-    vad_filter=True,
-    vad_parameters=dict(min_silence_duration_ms=300, speech_pad_ms=120),
-    temperature=0.0,
-)
-out = {"duration": info.duration, "segments": []}
-lines = []
-m = lambda t: f"{int(t//60):02d}:{t%60:05.2f}"
-for s in segs:
-    out["segments"].append(
-        {
-            "start": s.start,
-            "end": s.end,
-            "text": s.text.strip(),
-            "words": [
-                {"start": w.start, "end": w.end, "word": w.word, "prob": w.probability} for w in s.words
-            ],
-        }
-    )
-    lines.append(f"[{m(s.start)} - {m(s.end)}] {s.text.strip()}")
-    print(lines[-1], flush=True)
-json.dump(out, open("transcription_raw.json", "w"), ensure_ascii=False, indent=1)
-json.dump(out, open("transcription.json", "w"), ensure_ascii=False, indent=1)
-open("transcription.txt", "w").write("\n".join(lines) + "\n")
-print("ok", info.duration, len(lines))
-if _db():
-    subprocess.run(
-        [sys.executable, _db(), "transcript-save", "transcription_raw.json", audio, "--model", MODEL_USED]
-    )
+def write_text(result):
+    """Grava a versão para ler.
+
+    Args:
+        result (dict): A transcrição.
+    """
+    TEXT_RESULT.write_text("".join(f"[{clock(segment['start'])} - {clock(segment['end'])}] {segment['text']}\n" for segment in result["segments"]), encoding="utf8")
+
+
+def main():
+    """Transcreve pelo caminho mais rápido disponível e guarda no banco.
+
+    Returns:
+        int: 0.
+    """
+    audio = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_AUDIO
+    model_name, source = os.environ.get("MODEL", "large-v3"), "do banco"
+    if not os.environ.get("FORCE") and run_database("transcript-find", audio, "--output", RESULT):
+        result = json.loads(RESULT.read_text(encoding="utf8"))
+        RAW_RESULT.write_text(RESULT.read_text(encoding="utf8"), encoding="utf8")
+    else:
+        vocabulary = read_vocabulary()
+        result, source = transcribe_online(audio, vocabulary), ONLINE_MODEL
+        if result is None:
+            result, source = transcribe_here(audio, vocabulary, model_name), model_name
+        text = json.dumps(result, ensure_ascii=False, indent=1)
+        RAW_RESULT.write_text(text, encoding="utf8")
+        RESULT.write_text(text, encoding="utf8")
+        run_database("transcript-save", RAW_RESULT, audio, "--model", source)
+    write_text(result)
+    print("ok", result["duration"], len(result["segments"]), f"({source})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
