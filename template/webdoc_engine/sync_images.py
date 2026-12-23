@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Copia para o projeto só as imagens que a cena usa e mede cada uma.
+
+A cena cita a imagem por apelido (`debian`), por pasta (`microsoft/windows/10`, e a melhor variação para bolha é
+escolhida) ou pelo caminho completo (`microsoft/windows/10/icon_wordmark_right_blue`).
+
+Gera engine/logos_medidas.js, usado pela função ph() da cena e pelos gates LOGO CORTADA e LOGO EM BAIXA:
+    {nome: [raio, área cheia, lado em px, é vetor]}
+    raio = distância do centro ao pixel opaco mais afastado, em fração do meio lado; acima de 1, o círculo cortaria.
+"""
+
+import json
+import re
+import shutil
+import sys
+
+import numpy as np
+from PIL import Image
+
+import project
+
+# Pasta das imagens dentro do projeto
+IMAGES_DIR = project.ANIMATION_DIR / "engine" / "assets" / "logos"
+# Arquivo com o código da cena
+SCENE_FILE = project.ANIMATION_DIR / "engine" / "scene_body.js"
+# Lado da imagem reduzida usada na medição, em pixels
+MEASURE_SIDE = 200
+# Opacidade mínima para um pixel contar como desenho (0 a 255)
+OPAQUE = 60
+
+
+def quoted_names(scene_code):
+    """Textos entre aspas que podem ser nomes de imagem (minúsculas, números, `_`, `-`, `.` e `/`)."""
+    return sorted(set(re.findall(r"""['"]([a-z0-9][a-z0-9_./-]*)['"]""", scene_code)))
+
+
+def measure(image):
+    """Mede uma imagem PIL: [raio, área cheia, maior lado, 0]."""
+    rgba = image.convert("RGBA")
+    longest = max(rgba.size)
+    scale = MEASURE_SIDE / longest
+    small = rgba.resize((max(1, round(rgba.width * scale)), max(1, round(rgba.height * scale))), Image.LANCZOS)
+    # Quadro quadrado transparente com a imagem centralizada, como ela aparece na bolha
+    canvas = np.zeros((MEASURE_SIDE, MEASURE_SIDE))
+    top, left = (MEASURE_SIDE - small.height) // 2, (MEASURE_SIDE - small.width) // 2
+    canvas[top : top + small.height, left : left + small.width] = np.asarray(small)[:, :, 3]
+    rows, columns = np.nonzero(canvas > OPAQUE)
+    if not len(rows):
+        return [0.0, 0.0, longest, 0]
+    half = MEASURE_SIDE / 2
+    radius = float(np.hypot(columns + 0.5 - half, rows + 0.5 - half).max() / half)
+    return [round(radius, 3), round(len(rows) / MEASURE_SIDE**2, 3), longest, 0]
+
+
+def copy_used_images(scene_code, catalog_module, images_dir=IMAGES_DIR):
+    """Copia do catálogo as imagens citadas na cena que ainda não estão no projeto. Devolve os nomes copiados."""
+    catalog = catalog_module.load_catalog()
+    copied = []
+    for name in quoted_names(scene_code):
+        # Imagem própria do vídeo (posta à mão na pasta) tem prioridade
+        if any((images_dir / f"{name}{extension}").exists() for extension in (".png", ".jpg", ".svg")):
+            continue
+        image = catalog_module.resolve(catalog, name)
+        if image is None:
+            continue
+        # A cena sempre pede .png; foto JPG é convertida
+        destination = images_dir / f"{name}.png"
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        source = catalog_module.PUBLIC_DIR / image["path"]
+        if source.suffix == ".png":
+            shutil.copyfile(source, destination)
+        else:
+            Image.open(source).save(destination)
+        copied.append(name)
+    return copied
+
+
+def measure_folder(images_dir=IMAGES_DIR):
+    """Mede todas as imagens do projeto. Vetor (.svg) recebe medida fixa, porque não perde qualidade."""
+    measures = {}
+    for path in sorted(images_dir.rglob("*")):
+        name = path.relative_to(images_dir).with_suffix("").as_posix()
+        if path.suffix == ".svg":
+            measures[name] = [1.42, 0.5, 9999, 1]
+        elif path.suffix in (".png", ".jpg", ".webp"):
+            with Image.open(path) as image:
+                measures[name] = measure(image)
+    return measures
+
+
+def main():
+    """Copia as imagens usadas e grava as medidas."""
+    sys.path.insert(0, str(project.skill_root() / "scripts" / "images"))
+    import image_catalog
+
+    scene_code = SCENE_FILE.read_text(encoding="utf8") if SCENE_FILE.exists() else ""
+    copied = copy_used_images(scene_code, image_catalog)
+    measures = measure_folder()
+    output = project.ANIMATION_DIR / "engine" / "logos_medidas.js"
+    output.write_text(f"window.LOGOS_MEDIDAS={json.dumps(measures)};", encoding="utf8")
+    print(f"imagens: {len(copied)} copiadas do catálogo, {len(measures)} medidas")
+    return 0
+
+
+if __name__ == "__main__":
+    project.run_cli(main)

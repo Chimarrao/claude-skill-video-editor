@@ -1,99 +1,231 @@
 #!/usr/bin/env python3
-"""Pós-processo do rascunho CapCut (trilhas bem separadas, tudo editável 1 clique + delete):
- - animacao / prints: janelas do overlay separadas por tipo (A = animação sobre A-roll, P = print com marca-texto)
- - avatar: avatar do KIT (loop alpha) no lugar do avatar do pacote de marca
- - SFX: UM segmento por efeito (não um áudio contínuo)
- - legendas nativas do usuário reinjetadas (trilha de texto própria)"""
-import json,uuid,os,glob,shutil,re
-from copy import deepcopy
-import os as _os,sys as _sys;_sys.path.insert(0,_os.path.dirname(_os.path.abspath(__file__)));import promo as PR
-D=PR.DRAFT
-H=PR.PASTA+'/animacao'
-SFX=H+'/engine/assets/sfx'
-import sys;sys.path.insert(0,os.path.expanduser('~/mnt/Tecnologia/.claude/skills/animacao-narracao/scripts/capcut'))
-import native_captions as NC
-# legendas: (1) as feitas à mão pelo usuário têm prioridade; (2) senão, nativas geradas (ATIVO POR PADRÃO; NATIVE_CAPTIONS=0 ou animacao/native_captions.off desliga)
-if os.path.exists(H+'/legendas_usuario.json'): LEG=json.load(open(H+'/legendas_usuario.json'))
-elif NC.enabled(H): LEG=NC.build(H+'/transcription.json')
-else: LEG={'tracks':[],'materials':{}}
-PLAN=json.load(open(H+'/plan.json'));EV=json.load(open(H+'/ev.json'))['ev']
-VOL={'whoosh':.20,'pop':.22,'tick':.15,'hit':.35};SFX_GAIN=0.5      # mesmo ganho efetivo da trilha contínua anterior
-import sys;sys.path.insert(0,H);import promo as PR;PT,RS,_l,_n=PR.cut();_pv=PR.PROMO_VIDEO
-import subprocess as _sp
-PD=PR.dur()
-SHIFT=lambda t:(t if t<=PT else t+PD-(RS-PT))
-PEV=json.load(open(PR.PROMO_EV))['ev'] if PR.PECA else []
-def uid(): return str(uuid.uuid4()).upper()
-def wav_dur(n):
-    import subprocess;return int(float(subprocess.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'{SFX}/{n}.wav']))*1e6)
-for n in VOL: shutil.copyfile(f'{SFX}/{n}.wav',f'{D}/media/sfx_{n}.wav')
-def clone_refs(seg,byid,M):
-    refs=[]
-    for r in seg.get('extra_material_refs',[]):
-        k,m=byid[r];m2=deepcopy(m);m2['id']=uid();M[k].append(m2);refs.append(m2['id'])
-    return refs
-def fix(path):
-    d=json.load(open(path));M=d['materials']
-    byid={m['id']:(k,m) for k,v in M.items() if isinstance(v,list) for m in v if isinstance(m,dict) and 'id' in m}
-    tr=d['tracks']
-    final=next(t for t in tr if t.get('name')=='final'); fstart=final['segments'][0]['target_timerange']['start']
-    # 1) overlay -> animacao + prints
-    ov=next(t for t in tr if t.get('name')=='overlay'); assert len(ov['segments'])==len(PLAN['windows'])
-    oseg0=deepcopy(ov['segments'][0]);ovpos=tr.index(ov)
-    tA={'id':uid(),'type':'video','name':'animacao','segments':[],'flag':0,'attribute':0,'is_default_name':False}
-    tP={'id':uid(),'type':'video','name':'prints','segments':[],'flag':0,'attribute':0,'is_default_name':False}
-    for s,w in zip(ov['segments'],PLAN['windows']): (tP if w['k']=='P' else tA)['segments'].append(s)
-    tr[ovpos:ovpos+1]=[t for t in (tA,tP) if t['segments']]
-    # 2) avatar do kit
-    ia=[i for i,t in enumerate(tr) if t.get('name')=='avatar'];pos=ia[0];tr.pop(pos)
-    kind,omat=byid[oseg0['material_id']]
-    mat=deepcopy(omat);mid=uid();mat.update(id=mid,duration=10_000_000,path=omat['path'].rsplit('/',1)[0]+'/avatar_loop.mov',material_name='avatar_loop.mov');M[kind].append(mat)
-    segs=[];L=10_000_000
-    for a0,a1 in [(0,fstart)]:   # avatar CONTÍNUO, inclusive durante a propaganda (pedido do usuário 21/12/2026)
-        t=a0
-        while t<a1:
-            dur=min(L,a1-t);s=deepcopy(oseg0);s['id']=uid();s['material_id']=mid
-            s['target_timerange']={'start':t,'duration':dur};s['source_timerange']={'start':0,'duration':dur};s['render_index']=3
-            s['extra_material_refs']=clone_refs(oseg0,byid,M);segs.append(s);t+=dur
-    tr.insert(pos,{'id':uid(),'type':'video','name':'avatar','segments':segs,'flag':0,'attribute':0,'is_default_name':False})
-    # 3) SFX: um segmento por efeito
-    st=next(t for t in tr if t.get('name')=='SFX');aseg0=deepcopy(st['segments'][0]);akind,amat0=byid[aseg0['material_id']]
-    mats={}
-    for n in VOL:
-        m=deepcopy(amat0);m.update(id=uid(),duration=wav_dur(n),path=amat0['path'].rsplit('/',1)[0]+f'/sfx_{n}.wav',name=f'sfx_{n}.wav' if 'name' in m else m.get('name'));
-        if 'material_name' in m: m['material_name']=f'sfx_{n}.wav'
-        M[akind].append(m);mats[n]=m
-    ss=[]
-    _EVS=sorted([(SHIFT(t),k) for t,k in EV if t<=PT or t>=RS]+[(PT+t,k) for t,k in PEV])
-    for tsec,n in _EVS:
-        if n not in VOL: continue
-        dur=mats[n]['duration'];s=deepcopy(aseg0);s['id']=uid();s['material_id']=mats[n]['id']
-        s['target_timerange']={'start':int(tsec*1e6),'duration':dur};s['source_timerange']={'start':0,'duration':dur};s['volume']=VOL[n]*SFX_GAIN
-        s['extra_material_refs']=clone_refs(aseg0,byid,M);ss.append(s)
-    hits=[x for x in ss if x['material_id']==mats['hit']['id']];st['segments']=[x for x in ss if x['material_id']!=mats['hit']['id']]
-    th=deepcopy(st);th['id']=uid();th['name']='SFX hits';th['segments']=hits;tr.insert(tr.index(st)+1,th)   # o usuário separou os "hit" numa trilha própria (21/12/2026)
-    # 4) legendas do usuário (deslocadas pela propaganda)
-    if not d.get('_leg_shifted_'):
-        for t_ in LEG['tracks']:
-            for sg in t_['segments']:
-                if sg['target_timerange']['start']>=int(RS*1e6)-1000 and not sg.get('_sh'): sg['target_timerange']['start']+=int((PD-(RS-PT))*1e6);sg['_sh']=1
-    for k,v in LEG['materials'].items():
-        M.setdefault(k,[]);have={m['id'] for m in M[k]};M[k]+=[m for m in v if m['id'] not in have]
-    ni=[i for i,t in enumerate(tr) if t['type']=='audio'][0]
-    for t in LEG['tracks']:
-        if not any(x['id']==t['id'] for x in tr): tr.insert(ni,t)
-    json.dump(d,open(path,'w'),ensure_ascii=False,separators=(',',':'))
-    print(path[-45:],[(t.get('name') or t['type'],len(t['segments'])) for t in tr])
-for p in [D+'/draft_info.json',D+'/draft_content.json']+glob.glob(D+'/Timelines/*/draft_info.json'): fix(p)
+"""Ajustes finais no rascunho do CapCut, para tudo ficar em trilhas separadas e editável com um clique.
 
-# ---- GATE: toda mídia do rascunho existe em <draft>/media (senão o CapCut abre "Media Not Found / Vincular mídia") ----
-_av=H+'/ov/avatar_loop.mov'
-if os.path.exists(_av) and not os.path.exists(D+'/media/avatar_loop.mov'): shutil.copyfile(_av,D+'/media/avatar_loop.mov'); print('avatar_loop.mov copiado para media/')
-_miss=set()
-for _p in [D+'/draft_info.json',D+'/draft_content.json']+glob.glob(D+'/Timelines/*/draft_info.json'):
-    for _m in re.findall(r'"path":"([^"]+)"',open(_p,encoding='utf8').read()):
-        _f=_m.replace('##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##',D) if 'draftpath_placeholder' in _m else _m
-        if _f.startswith('/') and not os.path.exists(_f) and not _f.startswith('/Applications') and '/Resources/' not in _f and 'com.lveditor' not in _f.split('/media/')[0] : _miss.add(_f)
-        elif 'draftpath_placeholder' in _m and not os.path.exists(_f): _miss.add(_f)
-print('GATE MÍDIA:','FALTAM '+str(len(_miss))+' arquivos '+str(sorted(_miss)[:5]) if _miss else 'ok, toda mídia presente em media/')
-if _miss: sys.exit(1)
+- o overlay vira duas trilhas: `animacao` e `prints`;
+- o avatar do pacote de marca é trocado pelo avatar animado do motor, sem parar durante a propaganda;
+- cada efeito sonoro vira um segmento próprio (e os `hit` ficam numa trilha só deles);
+- as legendas entram numa trilha de texto nativa.
+"""
+
+import glob
+import json
+import re
+import shutil
+import sys
+import uuid
+from copy import deepcopy
+from pathlib import Path
+
+import project
+import promo
+import sfx_mix
+
+# Microssegundos por segundo: unidade de tempo do CapCut
+MICROSECONDS = 1_000_000
+# Duração do avatar em loop (ov/avatar_loop.mov)
+AVATAR_LOOP = 10 * MICROSECONDS
+# Ganho extra dos efeitos quando cada um é um segmento
+SFX_GAIN = 0.5
+# Marcador que o CapCut usa para a pasta do próprio rascunho
+PLACEHOLDER = "##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##"
+
+
+def new_id():
+    """Identificador no formato do CapCut."""
+    return str(uuid.uuid4()).upper()
+
+
+def find_track(tracks, name):
+    """Trilha com esse nome; erro claro se o rascunho veio incompleto."""
+    for track in tracks:
+        if track.get("name") == name:
+            return track
+    raise project.ProjectError(f"rascunho sem a trilha '{name}'")
+
+
+def empty_track(name, kind="video"):
+    """Trilha vazia com nome próprio."""
+    return {"id": new_id(), "type": kind, "name": name, "segments": [], "flag": 0, "attribute": 0, "is_default_name": False}
+
+
+def index_materials(materials):
+    """Mapa id -> (tipo, material), para achar o material de um segmento."""
+    return {item["id"]: (kind, item) for kind, items in materials.items() if isinstance(items, list) for item in items if isinstance(item, dict) and "id" in item}
+
+
+def clone_segment(segment, material_id, start, duration, materials, by_id):
+    """Copia um segmento-modelo apontando para outro material, com cópias próprias dos materiais auxiliares."""
+    clone = deepcopy(segment)
+    references = []
+    for reference in segment.get("extra_material_refs", []):
+        kind, extra = by_id[reference]
+        extra_clone = {**deepcopy(extra), "id": new_id()}
+        materials[kind].append(extra_clone)
+        references.append(extra_clone["id"])
+    clone.update(
+        id=new_id(),
+        material_id=material_id,
+        extra_material_refs=references,
+        target_timerange={"start": start, "duration": duration},
+        source_timerange={"start": 0, "duration": duration},
+    )
+    return clone
+
+
+def split_overlay(tracks, windows):
+    """Separa o overlay em trilha de animação e trilha de prints. Devolve um segmento-modelo de vídeo."""
+    overlay = find_track(tracks, "overlay")
+    if len(overlay["segments"]) != len(windows):
+        raise project.ProjectError(f"o rascunho tem {len(overlay['segments'])} janelas e o plano tem {len(windows)}")
+    model = deepcopy(overlay["segments"][0])
+    drawn, pages = empty_track("animacao"), empty_track("prints")
+    for segment, window in zip(overlay["segments"], windows):
+        (pages if window["k"] == "P" else drawn)["segments"].append(segment)
+    position = tracks.index(overlay)
+    tracks[position : position + 1] = [track for track in (drawn, pages) if track["segments"]]
+    return model
+
+
+def replace_avatar(tracks, materials, by_id, model, stop):
+    """Troca o avatar da marca pelo avatar do motor, em loop contínuo até `stop` (microssegundos)."""
+    kind, base_material = by_id[model["material_id"]]
+    folder = base_material["path"].rsplit("/", 1)[0]
+    material = {**deepcopy(base_material), "id": new_id(), "duration": AVATAR_LOOP, "path": f"{folder}/avatar_loop.mov", "material_name": "avatar_loop.mov"}
+    materials[kind].append(material)
+    old = find_track(tracks, "avatar")
+    track = empty_track("avatar")
+    for start in range(0, stop, AVATAR_LOOP):
+        segment = clone_segment(model, material["id"], start, min(AVATAR_LOOP, stop - start), materials, by_id)
+        segment["render_index"] = 3
+        track["segments"].append(segment)
+    tracks[tracks.index(old)] = track
+
+
+def split_effects(tracks, materials, by_id, events, durations):
+    """Troca o áudio contínuo de efeitos por um segmento por evento; os `hit` vão para `SFX hits`."""
+    effects = find_track(tracks, "SFX")
+    model = deepcopy(effects["segments"][0])
+    kind, base_material = by_id[model["material_id"]]
+    folder = base_material["path"].rsplit("/", 1)[0]
+    sounds = {}
+    for name, duration in durations.items():
+        sound = {**deepcopy(base_material), "id": new_id(), "duration": duration, "path": f"{folder}/sfx_{name}.wav"}
+        for field in ("name", "material_name"):
+            if field in sound:
+                sound[field] = f"sfx_{name}.wav"
+        materials[kind].append(sound)
+        sounds[name] = sound
+    common, hits = [], []
+    for time, name in sorted(events):
+        if name not in sounds:
+            continue
+        segment = clone_segment(model, sounds[name]["id"], int(time * MICROSECONDS), durations[name], materials, by_id)
+        segment["volume"] = sfx_mix.VOLUMES[name] * SFX_GAIN
+        (hits if name == "hit" else common).append(segment)
+    effects["segments"] = common
+    if hits:
+        hits_track = {**deepcopy(effects), "id": new_id(), "name": "SFX hits", "segments": hits}
+        tracks.insert(tracks.index(effects) + 1, hits_track)
+
+
+def add_captions(tracks, materials, captions):
+    """Coloca as trilhas de legenda logo abaixo da primeira trilha de áudio."""
+    for kind, items in captions["materials"].items():
+        existing = {item["id"] for item in materials.setdefault(kind, [])}
+        materials[kind] += [item for item in items if item["id"] not in existing]
+    first_audio = next(index for index, track in enumerate(tracks) if track["type"] == "audio")
+    known = {track["id"] for track in tracks}
+    tracks[first_audio:first_audio] = [track for track in captions["tracks"] if track["id"] not in known]
+
+
+def shift_captions(captions, cut):
+    """Devolve uma cópia das legendas com os tempos já deslocados pela propaganda."""
+    shifted = deepcopy(captions)
+    for track in shifted["tracks"]:
+        for segment in track["segments"]:
+            span = segment["target_timerange"]
+            if cut.exists and span["start"] >= cut.resume * MICROSECONDS - 1000:
+                span["start"] += int(cut.shift * MICROSECONDS)
+    return shifted
+
+
+def transform(draft, windows, events, durations, captions):
+    """Aplica todos os ajustes ao JSON de um rascunho (altera e devolve o próprio dicionário)."""
+    materials, tracks = draft["materials"], draft["tracks"]
+    by_id = index_materials(materials)
+    ending = find_track(tracks, "final")["segments"][0]["target_timerange"]["start"]
+    model = split_overlay(tracks, windows)
+    replace_avatar(tracks, materials, by_id, model, ending)
+    split_effects(tracks, materials, by_id, events, durations)
+    add_captions(tracks, materials, captions)
+    return draft
+
+
+def draft_files(draft_dir):
+    """Os JSONs que guardam a linha do tempo: o CapCut mantém cópias, e todas têm que ficar iguais."""
+    return [draft_dir / "draft_info.json", draft_dir / "draft_content.json", *map(Path, glob.glob(str(draft_dir / "Timelines" / "*" / "draft_info.json")))]
+
+
+def missing_media(draft_dir):
+    """Gate de mídia: arquivos citados no rascunho que não existem (o CapCut abriria "mídia não encontrada")."""
+    missing = set()
+    for path in draft_files(draft_dir):
+        for reference in re.findall(r'"path":"([^"]+)"', path.read_text(encoding="utf8")):
+            inside_draft = PLACEHOLDER in reference
+            real = reference.replace(PLACEHOLDER, str(draft_dir))
+            # Recursos do próprio aplicativo não são responsabilidade nossa
+            application = real.startswith("/Applications") or "/Resources/" in real or "com.lveditor" in real.split("/media/")[0]
+            if (inside_draft or (real.startswith("/") and not application)) and not Path(real).exists():
+                missing.add(real)
+    return sorted(missing)
+
+
+def load_captions():
+    """Legendas do usuário, se houver; senão as nativas geradas da transcrição (ou nenhuma, se desligadas)."""
+    sys.path.insert(0, str(project.skill_root() / "scripts" / "capcut"))
+    import native_captions
+
+    own = project.read_json(project.ANIMATION_DIR / "legendas_usuario.json")
+    if own:
+        return own
+    if native_captions.enabled(str(project.ANIMATION_DIR)):
+        return native_captions.build(str(project.ANIMATION_DIR / "transcription.json"))
+    return {"tracks": [], "materials": {}}
+
+
+def all_events(cut, piece):
+    """Efeitos do vídeo e da propaganda, já no tempo final."""
+    scene = project.read_json(project.ANIMATION_DIR / "ev.json")
+    events = sfx_mix.placed_events(scene["ev"], cut)
+    if cut.exists:
+        promo_events = project.read_json(project.promo_files(piece)["events"])["ev"]
+        events += [(cut.stop + time, sound) for time, sound in promo_events]
+    return events
+
+
+def main():
+    """Ajusta todas as cópias do rascunho e confere a mídia."""
+    config = project.load_config()
+    cut = promo.project_cut()
+    draft_dir = project.capcut_drafts_dir() / config["nome"]
+    media_dir = draft_dir / "media"
+    durations = {}
+    for name in sfx_mix.VOLUMES:
+        source = sfx_mix.SOUNDS_DIR / f"{name}.wav"
+        shutil.copyfile(source, media_dir / f"sfx_{name}.wav")
+        durations[name] = int(project.media_duration(source) * MICROSECONDS)
+    shutil.copyfile(project.ANIMATION_DIR / "ov" / "avatar_loop.mov", media_dir / "avatar_loop.mov")
+    windows = project.read_json(project.ANIMATION_DIR / "plan.json")["windows"]
+    captions = shift_captions(load_captions(), cut)
+    events = all_events(cut, config.get("promo"))
+    for path in draft_files(draft_dir):
+        draft = transform(project.read_json(path), windows, events, durations, deepcopy(captions))
+        path.write_text(json.dumps(draft, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+    print("trilhas:", ", ".join(f"{track.get('name') or track['type']} ({len(track['segments'])})" for track in draft["tracks"]))
+    missing = missing_media(draft_dir)
+    print("GATE MÍDIA:", f"faltam {len(missing)}: {missing[:5]}" if missing else "ok")
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    project.run_cli(main)

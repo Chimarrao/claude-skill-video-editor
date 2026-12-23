@@ -1,21 +1,107 @@
-import json,re,unicodedata,sys
-def norm(s):
-    s=unicodedata.normalize('NFD',s.lower());s=''.join(c for c in s if unicodedata.category(c)!='Mn')
-    return re.sub(r'[^a-z0-9]','',s)
-def load_words(path='transcription.json'):
-    d=json.load(open(path));return [x for s in d['segments'] for x in s['words']]
-ANCH=[l.split('=',1) for l in open('anchors.txt',encoding='utf8').read().strip().splitlines() if l.strip() and not l.startswith('#')]
-def resolve():
-    W=load_words();toks=[norm(w['w']) for w in W];out={};pos=0;miss=[]
-    for name,ph in ANCH:
-        pt=[norm(x) for x in ph.split()];pt=[p for p in pt if p]
-        found=None
-        for i in range(pos,len(toks)-len(pt)+1):
-            if toks[i:i+len(pt)]==pt: found=i;break
-        if found is None: miss.append((name,ph));continue
-        out[name]=round(W[found]['s'],2);pos=found
-    return out,miss,W
-if __name__=='__main__':
-    o,m,W=resolve()
-    for k,v in o.items(): print(f'{k:12s} {int(v//60)}:{v%60:05.2f}')
-    print('MISS',m)
+"""Âncoras: nomes ligados a frases da narração, que dão o tempo de cada animação.
+
+`anchors.txt` tem uma âncora por linha, `nome=frase exata`, NA ORDEM em que é falada (linhas com # são comentários).
+
+Uso:
+    anchors.py                      tempos reais, a partir da transcrição do áudio
+    anchors.py "<narração>.txt"     sem áudio: confere se as frases existem, em ordem, e mostra a posição em %
+"""
+
+import re
+import sys
+import unicodedata
+from pathlib import Path
+
+import project
+
+# Arquivo com as âncoras do vídeo
+ANCHORS_FILE = project.ANIMATION_DIR / "anchors.txt"
+# Transcrição com o tempo de cada palavra
+TRANSCRIPTION_FILE = project.ANIMATION_DIR / "transcription.json"
+
+
+def normalize(text):
+    """Deixa só letras e números minúsculos, sem acento, para comparar palavras."""
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    without_accents = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+    return re.sub(r"[^a-z0-9]", "", without_accents)
+
+
+def phrase_tokens(phrase):
+    """Quebra a frase em palavras normalizadas, descartando as que viram vazio (ex.: um travessão)."""
+    return [token for token in (normalize(word) for word in phrase.split()) if token]
+
+
+def find_phrase(tokens, phrase, start=0):
+    """Posição da frase na lista de palavras normalizadas, a partir de `start`; None se não existir."""
+    wanted = phrase_tokens(phrase)
+    if not wanted:
+        return None
+    for position in range(start, len(tokens) - len(wanted) + 1):
+        if tokens[position : position + len(wanted)] == wanted:
+            return position
+    return None
+
+
+def load_anchors(path=ANCHORS_FILE):
+    """Lê o arquivo de âncoras e devolve pares (nome, frase)."""
+    lines = Path(path).read_text(encoding="utf8").splitlines()
+    return [tuple(line.split("=", 1)) for line in lines if line.strip() and not line.startswith("#")]
+
+
+def load_words(path=TRANSCRIPTION_FILE):
+    """Palavras da transcrição, em ordem, cada uma com texto (`w`), início (`s`) e fim (`e`)."""
+    transcription = project.read_json(path)
+    if transcription is None:
+        raise project.ProjectError("falta transcription.json (rode transcribe.py)")
+    return [word for segment in transcription["segments"] for word in segment["words"]]
+
+
+def locate(anchor_list, tokens):
+    """Procura cada âncora depois da anterior. Devolve ({nome: posição}, [âncoras não achadas])."""
+    positions, missing = {}, []
+    # A busca nunca volta: frase repetida casa com a ocorrência certa
+    start = 0
+    for name, phrase in anchor_list:
+        position = find_phrase(tokens, phrase, start)
+        if position is None:
+            missing.append((name, phrase))
+            continue
+        positions[name] = start = position
+    return positions, missing
+
+
+def resolve_times(anchor_list, words):
+    """Tempo de início de cada âncora. Devolve ({nome: segundos}, [não achadas])."""
+    positions, missing = locate(anchor_list, [normalize(word["w"]) for word in words])
+    return {name: round(words[position]["s"], 2) for name, position in positions.items()}, missing
+
+
+def parse_time(expression, times):
+    """Converte `a_debian-.2`, `a_debian` ou um número em segundos."""
+    if isinstance(expression, (int, float)):
+        return float(expression)
+    match = re.fullmatch(r"(\w+?)([+-][\d.]+)?", expression)
+    if not match or match.group(1) not in times:
+        raise project.ProjectError(f"âncora desconhecida: {expression}")
+    return times[match.group(1)] + float(match.group(2) or 0)
+
+
+def main():
+    """Mostra os tempos (com áudio) ou as posições (com o texto da narração)."""
+    anchor_list = load_anchors()
+    if len(sys.argv) > 1:
+        tokens = [normalize(word) for word in Path(sys.argv[1]).read_text(encoding="utf8").split()]
+        positions, missing = locate(anchor_list, tokens)
+        for name, position in positions.items():
+            print(f"{name:14s} {100 * position / len(tokens):5.1f}%  {dict(anchor_list)[name]}")
+    else:
+        times, missing = resolve_times(anchor_list, load_words())
+        for name, seconds in times.items():
+            print(f"{name:14s} {int(seconds // 60)}:{seconds % 60:05.2f}")
+    print("FALTAM OU ESTÃO FORA DE ORDEM:", missing or "nenhuma")
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    project.run_cli(main)
