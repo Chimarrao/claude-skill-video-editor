@@ -87,6 +87,14 @@
    "real_side": 512
   },
   {
+   "path": "icons/cloud_upload.png",
+   "width": 922,
+   "height": 641,
+   "real_side": 922,
+   "license": "CC0 (desenho próprio)",
+   "description": "Nuvem azul com uma seta para cima vazada: envio para a nuvem, backup, upload."
+  },
+  {
    "path": "icons/copy_documents.png",
    "width": 512,
    "height": 512,
@@ -2333,6 +2341,14 @@
    "source_url": "https://raw.githubusercontent.com/gilbarbara/logos/main/logos/debian.svg",
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000
+  },
+  {
+   "path": "logos/debian/icon_pink_2.png",
+   "width": 1024,
+   "height": 1024,
+   "real_side": 1024,
+   "license": "marca registrada (uso editorial)",
+   "description": "Espiral branca do Debian inteira, sobre um disco vermelho-rosado; boa para bolhas, porque a espiral não é cortada."
   },
   {
    "path": "logos/debian/icon_red.png",
@@ -5078,6 +5094,16 @@
    "real_side": 1000
   },
   {
+   "path": "logos/jdownloader/icon_color.png",
+   "width": 1000,
+   "height": 976,
+   "real_side": 1000,
+   "license": "Icons8 (gratuito com crédito e link)",
+   "source_url": "https://icons8.com",
+   "artist": "Icons8",
+   "description": "Ícone do JDownloader: globo escuro com continentes verdes e uma seta curva amarela apontando para baixo, à direita."
+  },
+  {
    "path": "logos/jellyfin/icon_blue.png",
    "width": 1000,
    "height": 1000,
@@ -6085,6 +6111,14 @@
    "source_url": "https://raw.githubusercontent.com/gilbarbara/logos/main/logos/meta-icon.svg",
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000
+  },
+  {
+   "path": "logos/meta/icon_blue_2.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "marca registrada (uso editorial)",
+   "description": "Símbolo da Meta em branco (infinito em forma de M) sobre um quadrado azul de cantos arredondados."
   },
   {
    "path": "logos/meta/icon_wordmark_right_blue.png",
@@ -15605,6 +15639,7 @@
   "harmonyos": "logos/huawei/harmonyos/icon_black",
   "hostgator": "logos/hostgator/icon_color",
   "huawei": "logos/huawei/icon_red_flat",
+  "icone_nuvem_upload": "icons/cloud_upload",
   "instagram": "logos/meta/instagram/icon_color",
   "intel": "logos/intel/wordmark_blue",
   "kde": "logos/kde/icon_blue_plain",
@@ -15615,6 +15650,8 @@
   "linux_mint": "logos/linux_mint/icon_green_outline",
   "livepatch": "logos/canonical/livepatch/icon_orange",
   "lmde": "logos/linux_mint/lmde/icon_green",
+  "logo_debian_disco": "logos/debian/icon_pink_2",
+  "logo_jdownloader": "logos/jdownloader/icon_color",
   "logo_livepatch": "logos/canonical/livepatch/icon_orange",
   "macosx": "logos/apple/macos/x_icon_black",
   "mate": "logos/mate/icon_green",
