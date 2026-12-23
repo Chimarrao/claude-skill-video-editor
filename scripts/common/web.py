@@ -7,7 +7,7 @@ import urllib.request
 from functools import lru_cache
 from pathlib import Path
 
-USER_AGENT = "claude-skill-video-editor/1.0"
+USER_AGENT = "claude-skill-video-editor/1.0 (https://github.com/Chimarrao/claude-skill-video-editor)"
 # Certificados do sistema: o Python instalado pelo site oficial não os encontra sozinho no macOS
 SYSTEM_CERTIFICATES = Path("/etc/ssl/cert.pem")
 
@@ -44,26 +44,27 @@ def ssl_context():
     return context
 
 
-def request_json(url, headers=None, body=None, timeout=60):
+def request_json(url, headers=None, body=None, timeout=60, method=None):
     """Faz um pedido e lê a resposta em JSON.
 
     Args:
         url (str): Endereço.
         headers (Optional[dict]): Cabeçalhos extras.
-        body (Union[dict, bytes, None]): Corpo; um dicionário vai como JSON. Sem corpo, o pedido é GET.
+        body (Union[dict, bytes, Iterable[bytes], None]): Corpo; um dicionário vai como JSON. Sem corpo, o pedido é GET.
         timeout (float): Limite de espera, em segundos.
+        method (Optional[str]): Método HTTP, quando não é GET nem POST.
 
     Returns:
-        dict: A resposta.
+        dict: A resposta; vazia quando o serviço não devolve nada.
 
     Raises:
         HttpError: Se o serviço recusar o pedido ou não responder.
     """
     data = json.dumps(body).encode() if isinstance(body, dict) else body
-    request = urllib.request.Request(url, data, {"User-Agent": USER_AGENT, **(headers or {})})
+    request = urllib.request.Request(url, data, {"User-Agent": USER_AGENT, **(headers or {})}, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout, context=ssl_context()) as response:
-            return json.load(response)
+            return json.loads(response.read() or b"{}")
     except urllib.error.HTTPError as error:
         raise HttpError(error.code, error.read().decode("utf8", "replace")) from error
     except (OSError, ValueError) as error:

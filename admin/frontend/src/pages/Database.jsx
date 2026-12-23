@@ -50,6 +50,8 @@ function Overview({user}) {
           <div className="row">
             <button className="btn" onClick={() => start('sync_library')}>🔄 Sincronizar library → banco</button>
             <button className="btn ok" onClick={() => start('build_public')}>🌐 Gerar banco público</button>
+            <button className="btn purple" onClick={() => start('backup_sync')}>☁️ Sincronizar com o Backblaze</button>
+            <button className="btn ghost" onClick={() => start('backup_check')}>🔍 Conferir o backup</button>
             <button className="btn ghost" onClick={() => start('curate')}>🧹 Curadoria automática</button>
             {user.role === 'admin' && <button className="btn ghost" onClick={async () => { if (await confirm({title: 'Externalizar banco', message: 'Converte imagens em base64 para arquivos e compacta o banco. Só faz sentido em banco antigo. Continuar?', danger: true})) start('externalize'); }}>📤 Externalizar (banco antigo)</button>}
           </div>

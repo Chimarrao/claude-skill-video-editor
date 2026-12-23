@@ -28,3 +28,6 @@ admin/data/
 
 # chaves dos serviços (o modelo sem valores é o .env.example)
 .env
+
+# vídeos de stock: ficam no computador e no Telegram Drive
+videos/

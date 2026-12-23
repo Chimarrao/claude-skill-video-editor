@@ -7,13 +7,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import auth, config, database, gitapi, images, jobs, projects, skills, subjects, system
+from . import auth, config, database, gitapi, images, jobs, projects, skills, subjects, system, videos
 
 mimetypes.add_type("application/javascript", ".js")
 app = FastAPI(title="Painel da skill animacao-narracao", version="1.0")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://127.0.0.1:9123", "http://localhost:9123"], allow_methods=["*"], allow_headers=["*"], allow_credentials=True)
 
-for r in (system.router, images.router, subjects.router, database.router, skills.router, projects.router, gitapi.router, jobs.router):
+for r in (system.router, images.router, subjects.router, database.router, skills.router, projects.router, gitapi.router, jobs.router, videos.router):
     app.include_router(r)
 
 

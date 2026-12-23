@@ -36,6 +36,10 @@ def presets() -> dict:
         "sync_library": dict(title="Sincronizar library → banco privado", desc="Importa para o assets.db as imagens novas da images/private/originals/ (arquivos em images/private/bank).", params=[]),
         "externalize": dict(title="Externalizar banco (base64 → arquivos)", desc="Converte um banco antigo (imagens em base64) para arquivos. Uso raro.", params=[]),
         "build_public": dict(title="Gerar banco público", desc="Regenera assets.publico.db e images/public (só logos livres, reduzidas).", params=[]),
+        "backup_check": dict(title="Conferir o backup (Backblaze)", desc="Mostra o que falta enviar e apagar, e quanto espaço está em uso. Não altera nada.", params=[]),
+        "backup_sync": dict(title="Sincronizar com o Backblaze", desc="Envia as imagens novas e apaga de lá as que foram apagadas aqui, sem passar do limite de espaço.", params=[]),
+        "videos_check": dict(title="Conferir vídeos a enviar (Telegram Drive)", desc="Lista os vídeos de stock que ainda não estão na nuvem. Não envia nada.", params=[]),
+        "videos_send": dict(title="Enviar vídeos ao Telegram Drive", desc="Envia os vídeos de stock que faltam. O Telegram Drive precisa estar aberto.", params=[], danger=True),
         "git_commit": dict(title="Commit (sem push)", desc="git add -A e commit local.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
         "publish": dict(title="Publicar (commit + push)", desc="scripts/publish.sh: regenera o banco público, commita e ENVIA para o GitHub.", params=[dict(name="message", label="Mensagem do commit", required=True)], danger=True),
         "test": dict(title="Rodar um teste da skill", desc="Executa scripts/tests/<arquivo>. Alguns testes precisam rodar dentro de um projeto (animacao/).", params=[dict(name="file", label="Arquivo", required=True, options=_tests()), dict(name="cwd", label="Pasta de execução (opcional: caminho do projeto animacao/)", required=False)]),
@@ -62,6 +66,10 @@ def _cmd(preset: str, p: dict):
         return [PY, str(S / "scripts/assets_db.py"), "externalize"], S
     if preset == "build_public":
         return [PY, str(S / "scripts/build_public_db.py")], S
+    if preset in ("backup_check", "backup_sync"):
+        return [PY, str(S / "scripts/backup/backup_assets.py")] + (["--dry-run"] if preset == "backup_check" else []), S
+    if preset in ("videos_check", "videos_send"):
+        return [PY, str(S / "scripts/backup/upload_videos.py")] + (["--send"] if preset == "videos_send" else []), S
     if preset == "git_commit":
         msg = str(p.get("message", "")).strip()
         if not msg:
@@ -152,7 +160,7 @@ def list_jobs(user=Depends(auth.current_user)):
 def run(body: dict = Body(...), user=Depends(auth.editor)):
     """Inicia uma tarefa; as que publicam exigem administrador."""
     preset = body.get("preset")
-    if preset in ("publish", "git_commit", "externalize") and user["role"] != "admin":
+    if preset in ("publish", "git_commit", "externalize", "videos_send") and user["role"] != "admin":
         raise HTTPException(403, "Somente admin")
     if any(j["status"] == "running" and j["preset"] == preset for j in JOBS.values()):
         raise HTTPException(409, "Já existe uma tarefa deste tipo rodando")

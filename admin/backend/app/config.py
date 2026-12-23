@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import threading
 from pathlib import Path
 
@@ -26,6 +27,12 @@ IMG_DIR = SKILL_ROOT / "images" / "private" / "bank"  # arquivos referenciados p
 PUBLIC_IMG = SKILL_ROOT / "images" / "public"
 SUBJECTS_PY = SKILL_ROOT / "scripts" / "images" / "subjects.py"
 FRONT_DIST = ADMIN_ROOT / "frontend" / "dist"
+
+# o painel usa os mesmos módulos dos comandos da skill
+sys.path.insert(0, str(SKILL_ROOT / "scripts"))
+# aberto pelo ícone, o aplicativo não recebe o PATH do terminal, e o ffmpeg não seria encontrado
+TOOL_FOLDERS = ("/opt/homebrew/bin", "/usr/local/bin")
+os.environ["PATH"] = os.pathsep.join([os.environ.get("PATH", ""), *TOOL_FOLDERS])
 
 SETTINGS_FILE = DATA / "settings.json"
 _lock = threading.Lock()

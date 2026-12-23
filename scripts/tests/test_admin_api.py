@@ -3,7 +3,7 @@
 e o ciclo enviar → editar → renomear → excluir de uma imagem (sem tocar na biblioteca real: usa cópias em pasta temporária).
 Uso: python test_admin_api.py   (precisa de admin/backend/venv: bash admin/setup.sh)"""
 
-import io, json, os, shutil, subprocess, sys, tempfile, time, urllib.request, uuid
+import io, json, os, shutil, sqlite3, subprocess, sys, tempfile, time, urllib.request, uuid
 from pathlib import Path
 
 ADMIN = Path(__file__).resolve().parents[2] / "admin"
@@ -17,6 +17,19 @@ skill = tmp / "skill"
 (skill / "database").mkdir(exist_ok=True)
 (skill / "scripts" / "images").mkdir(parents=True)
 (skill / "scripts" / "tests").mkdir(parents=True)
+for module in ("asset_store", "common"):
+    shutil.copytree(ADMIN.parent / "scripts" / module, skill / "scripts" / module, ignore=shutil.ignore_patterns("__pycache__"))
+(skill / "images/private/variations").mkdir(parents=True)
+(skill / "images/private/variations/V01.png").write_bytes(b"imagem")
+database = sqlite3.connect(skill / "database/assets.db")
+sys.path.insert(0, str(ADMIN.parent / "scripts"))
+from asset_store.store import ASSET_COLUMNS  # noqa: E402
+
+database.execute(f"CREATE TABLE assets({', '.join(f'{column} {kind}' for column, kind in ASSET_COLUMNS.items())})")
+database.execute("CREATE TABLE list_variations(id TEXT, thumb_file TEXT)")
+database.execute("INSERT INTO list_variations VALUES('V01', 'images/private/variations/V01.png')")
+database.commit()
+database.close()
 (skill / "SKILL.md").write_text("---\nname: t\ndescription: teste\n---\n# t\n## A\ntexto\n")
 (skill / "database" / "image_catalog.json").write_text(json.dumps(dict(images={}, subjects={})))
 (skill / "scripts" / "images" / "subjects.py").write_text('X = [\n    ("a", "A", "t"),\n]\nSUBJECTS = []\n')
@@ -106,6 +119,19 @@ try:
     t("F1 excluir remove arquivo e catálogo", call("/api/images/logo_zz2", "DELETE", token=T)[0] == 200 and not (skill / "images" / "private" / "originals" / "logo_zz2.png").exists())
     t("G1 assunto novo entra em subjects.py", call("/api/subjects", "POST", {"slug": "zz_novo", "wiki": "Zz", "tags": "t"}, token=T)[0] == 200 and "zz_novo" in (skill / "scripts/images/subjects.py").read_text())
     t("G2 assunto removido sai do subjects.py", call("/api/subjects/zz_novo", "DELETE", token=T)[0] == 200 and "zz_novo" not in (skill / "scripts/images/subjects.py").read_text())
+    t("I1 miniatura da variação de lista abre", call("/api/db/variations/V01/thumb", token=T) == (200, b"imagem"))
+    presets = call("/api/jobs/presets", token=T)[1]
+    t("I2 painel oferece o Backblaze e o Telegram Drive", {"backup_sync", "backup_check", "videos_send"} <= set(presets))
+    clip = tmp / "Data Center.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=10:duration=1", "-pix_fmt", "yuv420p", str(clip)], check=True)
+    s, r = call("/api/videos", "POST", token=T, form={"file": (clip.name, clip.read_bytes()), "subject": "Servidores", "license": "CC0"})
+    t("J1 vídeo entra com nome e pasta certos", s == 200 and r["file"] == "videos/stock/servidores/data_center.mp4", str(r))
+    t("J2 nenhum resto do envio", not list((skill / "videos/stock").glob(".envio-*")))
+    t("J3 miniatura e vídeo abrem", call("/api/videos/data_center/thumb", token=T)[0] == 200 and call("/api/videos/data_center/file", token=T)[1] == clip.read_bytes())
+    t("J4 repetido é recusado", call("/api/videos", "POST", token=T, form={"file": (clip.name, clip.read_bytes()), "subject": "x"})[0] == 400)
+    t("J5 editar e buscar", call("/api/videos/data_center", "PATCH", {"tags": "nuvem", "file": "../x"}, token=T)[0] == 200 and len(call("/api/videos?q=NUVEM&place=pending", token=T)[1]["items"]) == 1)
+    t("J6 leitura não exclui", call("/api/videos/data_center", "DELETE", token=V)[0] == 403)
+    t("J7 excluir apaga o arquivo", call("/api/videos/data_center", "DELETE", token=T)[0] == 200 and not (skill / "videos/stock/servidores/data_center.mp4").exists())
     t("H1 auditoria registra as ações", any(x["action"] == "imagem.excluir" for x in call("/api/audit?n=100", token=T)[1]))
 finally:
     srv.terminate()

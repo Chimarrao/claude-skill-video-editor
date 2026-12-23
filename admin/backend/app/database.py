@@ -122,7 +122,7 @@ def variation_thumb(vid: str, user=Depends(auth.current_user)):
     c = _conn(config.ASSETS_DB)
     r = c.execute("SELECT thumb_file FROM list_variations WHERE id=?", (vid,)).fetchone()
     c.close()
-    p = config.DB_DIR / r[0] if r and r[0] else None
+    p = config.SKILL_ROOT / r[0] if r and r[0] else None
     if not p or not p.exists():
         raise HTTPException(404)
     return FileResponse(p)

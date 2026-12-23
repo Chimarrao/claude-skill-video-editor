@@ -5,6 +5,7 @@ import {useToast} from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Images from './pages/Images.jsx';
+import Videos from './pages/Videos.jsx';
 import Subjects from './pages/Subjects.jsx';
 import Database from './pages/Database.jsx';
 import Skills from './pages/Skills.jsx';
@@ -15,11 +16,11 @@ import {Users, Audit, Settings, Profile} from './pages/Admin.jsx';
 
 const MENU = [
   ['Início', [['/', '🏠', 'Dashboard']]],
-  ['Conteúdo', [['/imagens', '🖼️', 'Biblioteca de imagens'], ['/assuntos', '🏷️', 'Assuntos de coleta'], ['/banco', '🗄️', 'Banco de dados']]],
+  ['Conteúdo', [['/imagens', '🖼️', 'Biblioteca de imagens'], ['/videos', '🎞️', 'Biblioteca de vídeos'], ['/assuntos', '🏷️', 'Assuntos de coleta'], ['/banco', '🗄️', 'Banco de dados']]],
   ['Skills e vídeos', [['/skills', '🧩', 'Skills'], ['/projetos', '🎬', 'Projetos de vídeo']]],
   ['Sistema', [['/tarefas', '⚙️', 'Tarefas'], ['/git', '🔀', 'Git e publicação'], ['/usuarios', '👥', 'Usuários', 'admin'], ['/auditoria', '📜', 'Auditoria', 'admin'], ['/config', '🔧', 'Configurações', 'admin']]],
 ];
-const TITLES = {'/': 'Dashboard', '/imagens': 'Biblioteca de imagens', '/assuntos': 'Assuntos de coleta', '/banco': 'Banco de dados', '/skills': 'Skills', '/projetos': 'Projetos de vídeo', '/tarefas': 'Tarefas', '/git': 'Git e publicação', '/usuarios': 'Usuários', '/auditoria': 'Auditoria', '/config': 'Configurações', '/perfil': 'Meu perfil'};
+const TITLES = {'/': 'Dashboard', '/imagens': 'Biblioteca de imagens', '/videos': 'Biblioteca de vídeos', '/assuntos': 'Assuntos de coleta', '/banco': 'Banco de dados', '/skills': 'Skills', '/projetos': 'Projetos de vídeo', '/tarefas': 'Tarefas', '/git': 'Git e publicação', '/usuarios': 'Usuários', '/auditoria': 'Auditoria', '/config': 'Configurações', '/perfil': 'Meu perfil'};
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -109,6 +110,7 @@ function Shell({user, onLogout, reload}) {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/imagens" element={<Images user={user} />} />
+            <Route path="/videos" element={<Videos user={user} />} />
             <Route path="/assuntos" element={<Subjects user={user} />} />
             <Route path="/banco" element={<Database user={user} />} />
             <Route path="/skills" element={<Skills user={user} />} />

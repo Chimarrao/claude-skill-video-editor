@@ -8,6 +8,7 @@
   open                       abre o sqlite3
   transcript-save, transcript-find, transcript-list     transcrições já feitas
   video-register, video-list                            referência dos vídeos de apoio
+  stock-add, stock-list, stock-remove                   biblioteca de vídeos de stock
   variant-save, variant-list, variant-choose, variant-export     variações de lista
 """
 
@@ -19,9 +20,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from asset_store import images, store, transcripts, variations, videos  # noqa: E402
+from asset_store import images, stock_videos, store, transcripts, variations, videos  # noqa: E402
 from asset_store.images import bank_reference, compact_for_db, write_bank_file  # noqa: E402,F401  (usadas pelo painel)
 from asset_store.store import connect  # noqa: E402,F401
+
+
+def add_stock(options):
+    """Inclui um vídeo na biblioteca de stock e mostra o resultado.
+
+    Args:
+        options (argparse.Namespace): Opções do comando stock-add.
+    """
+    details = {field: getattr(options, field) for field in stock_videos.EDITABLE if field != "subject"}
+    video = stock_videos.add_video(options.file, options.subject, options.exception, options.name, **details)
+    print(f"{video['name']} -> {video['file']}")
 
 
 def build_parser():
@@ -54,6 +66,13 @@ def build_parser():
     command("transcript-list", lambda o: transcripts.list_transcripts())
     command("video-register", lambda o: videos.register_video(o.file, o.category, o.note), ("file", {}), ("--category", {"default": "video_filler"}), note)
     command("video-list", lambda o: videos.list_videos(o.category), ("category", {"nargs": "?", "default": "%"}))
+    details = [(f"--{field.replace('_', '-')}", {"default": None}) for field in stock_videos.EDITABLE if field != "subject"]
+    command(
+        "stock-add", add_stock, ("file", {}), ("--subject", {"required": True}), ("--name", {}),
+        ("--exception", {"help": "por que aceitar um vídeo abaixo de Full HD"}), *details,
+    )
+    command("stock-list", lambda o: stock_videos.show_videos(o.text), ("text", {"nargs": "?", "default": ""}))
+    command("stock-remove", lambda o: stock_videos.remove_video(o.name), ("name", {}))
     command("variant-save", lambda o: variations.save_variant(o.file, o.thumbs, o.origin), ("file", {}), ("--thumbs", {}), ("--origin", {"default": ""}))
     command("variant-list", lambda o: variations.list_variants())
     command("variant-choose", lambda o: variations.choose_variant(o.id, o.note), ("id", {}), note)
@@ -64,7 +83,11 @@ def build_parser():
 def main(arguments=None):
     """Executa o comando pedido; sem comando, faz o sync. Devolve o código de saída."""
     options = build_parser().parse_args(arguments or sys.argv[1:] or ["sync"])
-    return options.run(options) or 0
+    try:
+        return options.run(options) or 0
+    except stock_videos.VideoError as error:
+        print(f"!! {error}")
+        return 1
 
 
 if __name__ == "__main__":

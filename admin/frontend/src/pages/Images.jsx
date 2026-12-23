@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {api, authUrl, fileUrl, qs, thumbUrl} from '../api.js';
 import {Badge, Box, Empty, Modal, Pager, Spinner, Tabs, copy, fmtBytes, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
+import {useStartJob} from './Jobs.jsx';
 
 const KIND = {logo: ['Logo', 'blue'], tela: ['Tela', 'purple'], foto: ['Foto', 'teal'], obj: ['Objeto', 'warn']};
 const QUAL = {ok: 'ok', check: 'warn', low: 'bad'};
@@ -21,6 +22,7 @@ export default function Images({user}) {
 function Library({user}) {
   const toast = useToast();
   const confirm = useConfirm();
+  const startJob = useStartJob();
   const [sp, setSp] = useSearchParams();
   const canEdit = user.role !== 'viewer';
   const f = {q: sp.get('q') || '', kind: sp.get('kind') || '', quality: sp.get('quality') || '', nonfree: sp.get('nonfree') || '', public: sp.get('public') || '', subject: sp.get('subject') || '', license: sp.get('license') || '', missing: sp.get('missing') || '', desc: sp.get('desc') || '', sort: sp.get('sort') || 'name', order: sp.get('order') || 'asc', page: +(sp.get('page') || 1), size: +(sp.get('size') || 60)};
@@ -75,6 +77,7 @@ function Library({user}) {
           <div className="row">
             {canEdit && <button className="btn sm" onClick={() => setModal('upload')}>⬆️ Enviar imagens</button>}
             {canEdit && <button className="btn sm ghost" onClick={() => setModal('url')}>🔗 Baixar por URL</button>}
+            {canEdit && <button className="btn sm purple" onClick={() => startJob('backup_sync')}>☁️ Backblaze</button>}
             <button className="btn sm ghost" onClick={() => { const v = view === 'grid' ? 'table' : 'grid'; setView(v); localStorage.setItem('img_view', v); }}>{view === 'grid' ? '☰ Tabela' : '▦ Grade'}</button>
           </div>
         }>
