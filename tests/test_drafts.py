@@ -491,3 +491,25 @@ def test_admin_api():
         pytest.skip("precisa das dependências do painel (admin/setup.sh)")
     result = run_script("scripts/tests/test_admin_api.py", ADMIN_PY=python)
     assert "pulado" not in result.stdout
+
+
+# ---------- fundo ----------
+def test_old_background_is_refused():
+    """O fundo aposentado não volta sem querer."""
+    import background
+
+    with pytest.raises(background.RetiredBackground):
+        background.check_background("/x/background_filler_20min.mp4")
+    assert background.check_background("/x/meu_fundo.mp4").name == "meu_fundo.mp4"
+    assert background.IMAGE.exists()
+
+
+@needs_ffmpeg
+def test_background_video_has_the_asked_length(tmp_path):
+    """O vídeo do fundo sai da imagem, com a duração pedida e sem sobras."""
+    import background
+
+    media = load("scripts/common/media.py")
+    background.build_video(background.IMAGE, tmp_path / "fundo.mp4", 65)
+    assert media.duration_of(tmp_path / "fundo.mp4") == pytest.approx(65, abs=0.1)
+    assert [path.name for path in tmp_path.iterdir()] == ["fundo.mp4"]

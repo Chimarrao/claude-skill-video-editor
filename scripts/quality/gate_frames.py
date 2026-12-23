@@ -31,8 +31,12 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from frame_rules import is_empty_footage, is_item_card
 from PIL import Image, ImageDraw
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "common")]
+
+from background import IMAGE as DEFAULT_BACKGROUND  # noqa: E402
+from frame_rules import is_empty_footage, is_item_card  # noqa: E402
 
 WIDTH, HEIGHT = 1920, 1080
 # Canto do avatar: a partir deste ponto até a borda
@@ -213,6 +217,8 @@ def background_at(render, moment, clip):
         frame = read_frame(clip["file"], clip["in"] + (moment - clip["t_start"]) * clip["speed"], f"{WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT}")
     elif render.filler and Path(render.filler).exists():
         frame = read_frame(render.filler, moment % 18.0, f"{WIDTH}:{HEIGHT}")
+    elif DEFAULT_BACKGROUND.exists():
+        frame = Image.open(DEFAULT_BACKGROUND).convert("RGB").resize((WIDTH, HEIGHT))
     return frame or Image.new("RGB", (WIDTH, HEIGHT), PLAIN_BACKGROUND)
 
 

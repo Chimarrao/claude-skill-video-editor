@@ -85,8 +85,14 @@ Depois, no Claude Code, peça: *"crie as animações e o projeto do CapCut para 
 ## Pacote de marca (privado)
 Música de fundo, avatar no canto, propaganda e vinheta final entram no CapCut a partir de um pacote extraído de um projeto seu (`scripts/capcut/extract_brand_pack.py`), guardado em `private/` e **nunca versionado**. Veja `SKILL.md`.
 
-## Fundo de preenchimento de 20 min
-`assets/brand/background_filler_20min.mp4` (1,1 GB) não está no repositório. Sem ele o gerador usa `background_filler.mp4` (20 s) em cópias sequenciais. Para gerar o seu: repita um vídeo curto até 20 min com `ffmpeg -stream_loop`.
+## Fundo dos vídeos
+O fundo padrão é `assets/brand/background_tux.png`. O vídeo de 20 minutos feito dele (`background_tux_20min.mp4`) não vai para o repositório: é criado sozinho na primeira montagem.
+
+## Serviços externos
+Copie `.env.example` para `.env` e preencha só o que for usar. O `.env` nunca vai para o git.
+
+- **Groq** (`GROQ_API_KEY`): transcreve em segundos. Sem a chave, ou quando os créditos do dia acabam, a transcrição é feita no próprio computador.
+- **Backblaze B2** (`B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_LIMIT_GB`): backup do que não vai para o git (`images/private`, `private` e o banco). `scripts/backup/backup_assets.py` envia o que mudou e apaga de lá o que foi apagado aqui, sem passar do limite; `scripts/backup/install_schedule.sh` faz isso rodar todo dia.
 
 ## Testes
 ```bash

@@ -11,7 +11,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 VIDEOS = Path("src/videos")
-FILLER = Path(__file__).resolve().parents[2] / "assets" / "brand" / "background_filler.mp4"
+# Imagem do fundo padrão, que vira um vídeo curto
+BACKGROUND = Path(__file__).resolve().parents[2] / "assets" / "brand" / "background_tux.png"
+BACKGROUND_SECONDS = 20
 # Preenche 640x360 cortando o excesso, a 30 quadros por segundo
 VIDEO_FILTER = "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=30"
 ENCODING = ["-an", "-vf", VIDEO_FILTER, "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", "-g", "30"]
@@ -43,7 +45,7 @@ def main():
         list(executor.map(build_proxy, range(1, len(clips) + 1), clips))
     filler = VIDEOS / "filler.mp4"
     if not filler.exists():
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(FILLER), *ENCODING, str(filler)], check=True)
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", str(BACKGROUND_SECONDS), "-i", str(BACKGROUND), *ENCODING, str(filler)], check=True)
     megabytes = sum(path.stat().st_size for path in VIDEOS.iterdir()) / 1e6
     print(f"{len(clips)} proxies + preenchimento em {VIDEOS}/ ({megabytes:.0f} MB)")
 

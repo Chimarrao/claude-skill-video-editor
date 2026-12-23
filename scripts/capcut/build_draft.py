@@ -28,15 +28,13 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "common")]
 import brand  # noqa: E402
 import broll_report  # noqa: E402
 import draft_project  # noqa: E402
+from background import RetiredBackground, check_background, default_background  # noqa: E402
 from draft_format import FPS, MICROSECONDS, DraftFactory, audio_duration, copy_media, cover_scale, frames_to_us, probe_video, span, span_end, to_frames, to_us  # noqa: E402
 
-BRAND_ASSETS = Path(__file__).resolve().parents[2] / "assets" / "brand"
-# Preenchimento padrão: 20 min num segmento só; sem ele, o de 20 s repetido
-LONG_FILLER, SHORT_FILLER = BRAND_ASSETS / "background_filler_20min.mp4", BRAND_ASSETS / "background_filler.mp4"
 # Acima desta duração, em segundos, o preenchimento é usado até o último quadro
 LONG_FILLER_SECONDS = 120
 # Sobreposição entre clipes vizinhos, em quadros, atribuída a arredondamento
@@ -100,7 +98,10 @@ def trim_overlaps(clips):
 
 def filler_segments(factory, spec, media, total_frames):
     """Fundo contínuo, repetido quantas vezes for preciso; a última cópia é aparada."""
-    source = Path(spec.get("filler") or (LONG_FILLER if LONG_FILLER.exists() else SHORT_FILLER))
+    try:
+        source = check_background(spec.get("filler") or default_background())
+    except RetiredBackground as error:
+        raise SystemExit(f"!! {error}") from error
     require(source.exists(), f"vídeo de preenchimento não encontrado: {source}")
     seconds, width, height = probe_video(source)
     copy_media(source, media / source.name)
