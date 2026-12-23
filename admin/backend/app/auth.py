@@ -19,6 +19,7 @@ ROLES = ("admin", "editor", "viewer")  # admin: tudo · editor: altera conteúdo
 
 
 def _secret() -> bytes:
+    """Chave que assina os tokens; é criada na primeira vez."""
     if not SECRET_FILE.exists():
         SECRET_FILE.write_bytes(secrets.token_bytes(32))
         os.chmod(SECRET_FILE, 0o600)
@@ -26,12 +27,14 @@ def _secret() -> bytes:
 
 
 def hash_password(password: str, salt: Optional[str] = None) -> str:
+    """Senha protegida com PBKDF2, no formato "sal$hash"."""
     salt = salt or secrets.token_hex(8)
     h = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 120_000).hex()
     return f"{salt}${h}"
 
 
 def verify_password(password: str, stored: str) -> bool:
+    """A senha confere com a versão guardada?"""
     try:
         salt, _ = stored.split("$", 1)
     except ValueError:
@@ -40,6 +43,7 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def load_users() -> dict:
+    """Usuários cadastrados; sem nenhum, cria admin/admin."""
     if not USERS_FILE.exists():
         users = {"admin": dict(password=hash_password("admin"), role="admin", name="Administrador", created=time.strftime("%Y-%m-%d %H:%M"), default_password=True)}
         save_users(users)
@@ -48,10 +52,12 @@ def load_users() -> dict:
 
 
 def save_users(users: dict) -> None:
+    """Grava os usuários."""
     USERS_FILE.write_text(json.dumps(users, ensure_ascii=False, indent=1), encoding="utf8")
 
 
 def make_token(username: str) -> str:
+    """Token assinado, com validade."""
     exp = int(time.time() + config.settings().get("token_hours", 12) * 3600)
     body = base64.urlsafe_b64encode(json.dumps(dict(u=username, exp=exp)).encode()).decode().rstrip("=")
     sig = hmac.new(_secret(), body.encode(), hashlib.sha256).hexdigest()
@@ -59,6 +65,7 @@ def make_token(username: str) -> str:
 
 
 def read_token(token: str) -> Optional[str]:
+    """Usuário do token, ou None se for falso ou vencido."""
     try:
         body, sig = token.rsplit(".", 1)
         if not hmac.compare_digest(hmac.new(_secret(), body.encode(), hashlib.sha256).hexdigest(), sig):
@@ -82,7 +89,9 @@ def current_user(request: Request) -> dict:
 
 
 def require(*roles):
+    """Dependência do FastAPI que exige um dos papéis dados."""
     def dep(user: dict = Depends(current_user)):
+        """Recusa quem não tem o papel."""
         if user["role"] not in roles:
             raise HTTPException(status_code=403, detail="Sem permissão para esta ação")
         return user

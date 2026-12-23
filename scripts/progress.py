@@ -67,11 +67,7 @@ def main():
     ap.add_argument("--interval", type=float, default=5)
     ap.add_argument("--once", action="store_true")
     args = ap.parse_args()
-    if args.mode == "file":
-        args.total_mb = args.total_mb
-        f = lambda a: os.path.getsize(a.target) / (a.total_mb * 1048576) if os.path.exists(a.target) else 0.0
-    else:
-        f = frames_pct if args.mode == "frames" else log_pct
+    f = {"file": file_pct, "frames": frames_pct, "log": log_pct}[args.mode]
     t0 = time.time()
     last = (t0, 0.0)
     while True:

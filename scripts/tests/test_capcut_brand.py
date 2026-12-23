@@ -148,18 +148,18 @@ for a0, a1, s in segments("narration"):
         errors.append(f"M5: narração {a0:.2f}-{a1:.2f} sobre a propaganda")
 
 # M4/M6 avatar e vinheta final
-outro = segments("final")
-if len(outro) != 1 or outro[0][1] < total - 0.1:
+other_name = segments("final")
+if len(other_name) != 1 or other_name[0][1] < total - 0.1:
     errors.append(
-        f"M6: vinheta final deveria terminar com o vídeo ({outro[0][1] if outro else None} vs {total:.2f})"
+        f"M6: vinheta final deveria terminar com o vídeo ({other_name[0][1] if other_name else None} vs {total:.2f})"
     )
 else:
-    f0, f1, _ = outro[0]
+    f0, f1, _ = other_name[0]
     for a0, a1, _ in segments("avatar"):
         if a1 > f0 + 0.034:
             errors.append(f"M4: avatar {a0:.2f}-{a1:.2f} aparece na vinheta final ({f0:.1f}s)")
         if a0 < promo_time + promo_duration - 0.034 and a1 > promo_time + 0.034:
-            errors.append(f"M4: avatar aparece durante a propaganda")
+            errors.append("M4: avatar aparece durante a propaganda")
     avatar = segments("avatar")
     if abs(avatar[0][0]) > 0.034 or abs(avatar[-1][1] - f0) > 0.1:
         errors.append(

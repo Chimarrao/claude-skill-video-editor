@@ -1,7 +1,6 @@
 """Acesso ao catálogo de imagens (database/image_catalog.json) e ao banco privado (database/assets.db): leitura em cache, escrita atômica com backup."""
 
 import hashlib
-import io
 import json
 import os
 import shutil
@@ -21,6 +20,7 @@ EXTS = ("png", "jpg", "jpeg", "webp", "svg", "gif")
 
 
 def load() -> dict:
+    """Catálogo de imagens, relido só quando o arquivo muda."""
     with _lock:
         m = config.CATALOG.stat().st_mtime if config.CATALOG.exists() else 0
         if _cache["data"] is None or m != _cache["mtime"]:
@@ -44,10 +44,12 @@ def save(data: dict, backup: bool = True) -> None:
 
 
 def images() -> dict:
+    """Só as imagens do catálogo."""
     return load().get("images", {})
 
 
 def category_of(entry: dict) -> str:
+    """Categoria do banco para o tipo da imagem."""
     return KIND_CATEGORY.get(entry.get("kind"), "object")
 
 
@@ -57,6 +59,7 @@ def is_public(entry: dict) -> bool:
 
 
 def public_reason(entry: dict) -> str:
+    """Explica por que a imagem vai, ou não, para o repositório público."""
     if is_public(entry):
         return "vai para o GitHub (logo livre e ok)"
     why = []
@@ -70,10 +73,12 @@ def public_reason(entry: dict) -> str:
 
 
 def file_of(entry: dict) -> Path:
+    """Caminho do arquivo da imagem."""
     return config.LIB / (entry.get("file") or "")
 
 
 def sha1_of(path: Path) -> str:
+    """SHA-1 de um arquivo."""
     h = hashlib.sha1()
     with open(path, "rb") as f:
         for b in iter(lambda: f.read(1 << 20), b""):
@@ -100,6 +105,7 @@ def recount_subjects(data: dict, only=None) -> None:
 
 # ---------------- banco privado ----------------
 def db() -> Optional[sqlite3.Connection]:
+    """Conexão com o banco privado, ou None se ele não existir."""
     if not config.ASSETS_DB.exists():
         return None
     c = sqlite3.connect(config.ASSETS_DB, timeout=20)
@@ -108,6 +114,7 @@ def db() -> Optional[sqlite3.Connection]:
 
 
 def db_row(name: str) -> Optional[dict]:
+    """Linha da imagem no banco, ou None."""
     c = db()
     if not c:
         return None
@@ -119,6 +126,7 @@ def db_row(name: str) -> Optional[dict]:
 
 
 def db_delete(name: str) -> bool:
+    """Apaga a imagem do banco; diz se apagou."""
     c = db()
     if not c:
         return False
@@ -131,6 +139,7 @@ def db_delete(name: str) -> bool:
 
 
 def db_update_meta(name: str, fields: dict) -> None:
+    """Atualiza os metadados da imagem no banco."""
     c = db()
     if not c:
         return

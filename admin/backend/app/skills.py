@@ -16,6 +16,7 @@ MAX_TEXT = 1_500_000
 
 
 def _roots() -> list:
+    """Pastas de skills configuradas que existem."""
     out = []
     for r in config.settings().get("skills_roots", []):
         p = Path(r).expanduser()
@@ -25,6 +26,7 @@ def _roots() -> list:
 
 
 def _frontmatter(md: Path) -> dict:
+    """Cabeçalho (nome e descrição) de um SKILL.md."""
     try:
         text = md.read_text(encoding="utf8", errors="ignore")[:6000]
     except Exception:
@@ -40,6 +42,7 @@ def _frontmatter(md: Path) -> dict:
 
 
 def _dir_stats(p: Path) -> dict:
+    """Quantidade e tamanho dos arquivos de uma pasta."""
     n = size = 0
     for f in p.rglob("*"):
         if any(part in SKIP_DIRS for part in f.relative_to(p).parts[:-1]):
@@ -54,6 +57,7 @@ def _dir_stats(p: Path) -> dict:
 
 
 def find_skill(sid: str) -> Path:
+    """Pasta de uma skill; 404 se não existir."""
     for root in _roots():
         p = root / sid
         if (p / "SKILL.md").exists():
@@ -62,6 +66,7 @@ def find_skill(sid: str) -> Path:
 
 
 def _safe(skill: Path, rel: str) -> Path:
+    """Caminho dentro da skill; recusa os que saem dela."""
     p = (skill / rel).resolve()
     if not config.inside(p, skill):
         raise HTTPException(400, "Caminho fora da skill")
@@ -70,6 +75,7 @@ def _safe(skill: Path, rel: str) -> Path:
 
 @router.get("")
 def list_skills(user=Depends(auth.current_user)):
+    """Todas as skills."""
     out = []
     for root in _roots():
         for d in sorted(root.iterdir()):
@@ -82,6 +88,7 @@ def list_skills(user=Depends(auth.current_user)):
 
 @router.get("/{sid}/tree")
 def tree(sid: str, path: str = "", user=Depends(auth.current_user)):
+    """Conteúdo de uma pasta da skill."""
     sk = find_skill(sid)
     base = _safe(sk, path)
     if not base.is_dir():
@@ -98,6 +105,7 @@ def tree(sid: str, path: str = "", user=Depends(auth.current_user)):
 
 @router.get("/{sid}/file")
 def read_file(sid: str, path: str, user=Depends(auth.current_user)):
+    """Texto de um arquivo da skill."""
     sk = find_skill(sid)
     p = _safe(sk, path)
     if not p.is_file():
@@ -109,6 +117,7 @@ def read_file(sid: str, path: str, user=Depends(auth.current_user)):
 
 @router.put("/{sid}/file")
 def write_file(sid: str, body: dict = Body(...), user=Depends(auth.editor)):
+    """Grava um arquivo, com cópia de segurança do anterior."""
     sk = find_skill(sid)
     path = body.get("path", "")
     p = _safe(sk, path)
@@ -134,6 +143,7 @@ def write_file(sid: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.get("/{sid}/backups")
 def backups(sid: str, path: str, user=Depends(auth.current_user)):
+    """Cópias de segurança de um arquivo."""
     bdir = config.BACKUPS / sid / Path(path).parent
     name = Path(path).name
     files = sorted(bdir.glob(f"{name}.*.bak"), reverse=True) if bdir.exists() else []
@@ -142,6 +152,7 @@ def backups(sid: str, path: str, user=Depends(auth.current_user)):
 
 @router.get("/{sid}/backups/read")
 def read_backup(sid: str, path: str, file: str, user=Depends(auth.current_user)):
+    """Conteúdo de uma cópia de segurança."""
     f = config.BACKUPS / sid / Path(path).parent / file
     if not config.inside(f, config.BACKUPS) or not f.exists():
         raise HTTPException(404)
@@ -150,6 +161,7 @@ def read_backup(sid: str, path: str, file: str, user=Depends(auth.current_user))
 
 @router.post("/{sid}/mkdir")
 def mkdir(sid: str, body: dict = Body(...), user=Depends(auth.editor)):
+    """Cria uma pasta na skill."""
     p = _safe(find_skill(sid), body.get("path", ""))
     p.mkdir(parents=True, exist_ok=True)
     audit.log(user["username"], "skill.pasta.criar", f"{sid}/{body.get('path')}")
@@ -158,6 +170,7 @@ def mkdir(sid: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.delete("/{sid}/file")
 def delete_file(sid: str, path: str, user=Depends(auth.admin_only)):
+    """Exclui um arquivo da skill; o SKILL.md principal não pode ser excluído."""
     sk = find_skill(sid)
     p = _safe(sk, path)
     if not p.is_file() or p.name == "SKILL.md" and p.parent == sk:
@@ -171,6 +184,7 @@ def delete_file(sid: str, path: str, user=Depends(auth.admin_only)):
 
 @router.get("/{sid}/search")
 def search(sid: str, q: str = Query(..., min_length=2), user=Depends(auth.current_user)):
+    """Procura um texto nos arquivos da skill."""
     sk = find_skill(sid)
     ql = q.lower()
     hits = []

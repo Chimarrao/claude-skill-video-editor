@@ -1,3 +1,5 @@
+"""Dados do vídeo: cenas, B-roll e opções que o plan.py lê. É o arquivo que muda a cada projeto."""
+
 from plan import (
     Anchor, Phrase, GraphScene, Item, Impact, Empty, ListItem, Logo, People, Code, Stat, Facts, Graph, Title, Section, Timeline,
 )

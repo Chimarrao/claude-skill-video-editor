@@ -14,6 +14,7 @@ UA = {"User-Agent": "animacao-narracao-skill/1.0 (logos editoriais)"}
 
 
 def fetch(slug):
+    """Baixa o SVG de uma marca; None se ela não existe no Simple Icons."""
     try:
         return urllib.request.urlopen(urllib.request.Request(f"https://cdn.simpleicons.org/{slug}", headers=UA), timeout=12).read()
     except Exception:
@@ -21,6 +22,7 @@ def fetch(slug):
 
 
 def main(slugs):
+    """Baixa, converte para PNG e registra as marcas que ainda não estão no catálogo."""
     from PIL import Image
 
     cat = json.load(open(CAT, encoding="utf8"))

@@ -6,7 +6,7 @@ e janela >= 30 s; 3 nunca automático); início/fim nos limites de frase da narr
 sem sobreposição; item sem trecho bom = fica sem B-roll (listado no resumo). Saída: broll_plan.json e linhas `BROLL = [...]` para o plan_data.py.
 Campos opcionais por trecho: `best_in` (s da fonte onde começar), `speed_suggested` (1/1.5/2)."""
 
-import argparse, bisect, json, sys
+import argparse, bisect, json
 
 
 def main():

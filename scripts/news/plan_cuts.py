@@ -8,13 +8,11 @@ Regras (ver SKILL.md → TIPO: News): ordem nunca muda; só se remove; regravaç
 explicação refeita (só com alta certeza; senão vai para CONFIRA), pausas > pause_max encurtadas deixando respiro, início/fim; o corte cai em silêncio."""
 
 import argparse, json, os, re, sys, unicodedata
-from difflib import SequenceMatcher
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from news_lib import mmss  # noqa: E402
 
 
 def norm(w):
@@ -23,7 +21,7 @@ def norm(w):
     return re.sub(r"[^a-z0-9]", "", "".join(c for c in w if not unicodedata.combining(c)))
 
 
-def carrega_palavras(tr):
+def load_words(tr):
     """Lista plana de palavras {w, n, s, e, p} (texto, normalizada, início, fim, probabilidade)."""
     out = []
     for seg in tr["segments"]:
@@ -41,7 +39,7 @@ def carrega_palavras(tr):
     return out
 
 
-def ajusta_palavras(words, feats, P):
+def tighten_words(words, feats, P):
     """O alinhamento forçado ESTICA uma palavra sobre o silêncio vizinho ("ela" com 7,8 s no ep. 05): palavra longa (> word_max_s) é encurtada para o trecho
     onde há fala de verdade (energia > piso + 25 dB). Sem isso a pausa some dos dados e o corte do silêncio nunca é feito."""
     e = feats["energy_db"]
@@ -50,15 +48,15 @@ def ajusta_palavras(words, feats, P):
         if w["e"] - w["s"] <= P.get("word_max_s", 0.9):
             continue
         i0, i1 = int(w["s"] / 0.01), min(int(w["e"] / 0.01), len(e))
-        fala = np.where(e[i0:i1] > thr)[0]
-        if len(fala) == 0:
+        speech_indexes = np.where(e[i0:i1] > thr)[0]
+        if len(speech_indexes) == 0:
             w["e"] = w["s"] + 0.05
             continue
         # a palavra é a PRIMEIRA rajada de fala (lacunas <= 0,3 s dentro dela); rajadas depois do silêncio pertencem às palavras seguintes (alinhadas errado)
         k = 0
-        while k + 1 < len(fala) and fala[k + 1] - fala[k] <= 30:
+        while k + 1 < len(speech_indexes) and speech_indexes[k + 1] - speech_indexes[k] <= 30:
             k += 1
-        a, b = i0 + fala[0], i0 + fala[k]
+        a, b = i0 + speech_indexes[0], i0 + speech_indexes[k]
         if a * 0.01 - w["s"] > 0.4:
             w["s"] = max(w["s"], a * 0.01 - 0.03)
         if w["e"] - b * 0.01 > 0.4:
@@ -66,7 +64,7 @@ def ajusta_palavras(words, feats, P):
     return words
 
 
-def enunciados(words, gap):
+def split_utterances(words, gap):
     """Agrupa palavras em enunciados: nova quebra quando a pausa antes da palavra >= gap. Devolve lista de (i0, i1) com i1 exclusivo."""
     utts, i0 = [], 0
     for i in range(1, len(words)):
@@ -77,19 +75,21 @@ def enunciados(words, gap):
     return utts
 
 
-def texto(words, i0, i1):
+def words_text(words, i0, i1):
     """Texto das palavras [i0, i1)."""
     return " ".join(w["w"] for w in words[i0:i1])
 
 
-class Remocao:
+class Removal:
     """Remoção em índices de palavra [i0, i1) com motivo; `confira` marca corte duvidoso para o relatório."""
 
-    def __init__(self, i0, i1, motivo, confira=False, nota=""):
-        self.i0, self.i1, self.motivo, self.confira, self.nota = i0, i1, motivo, confira, nota
+    def __init__(self, i0, i1, reason_text, needs_review=False, note_text=""):
+        """`i0` e `i1` são índices de palavra; `i1` fica de fora."""
+        self.i0, self.i1, self.reason_text, self.needs_review, self.note_text = i0, i1, reason_text, needs_review, note_text
 
 
 def main():
+    """Decide os cortes do episódio, aplica a revisão manual (edits.json) e grava cuts.json."""
     ap = argparse.ArgumentParser()
     ap.add_argument("pasta")
     ap.add_argument("--params", default=os.path.join(HERE, "news_params.json"))
@@ -98,35 +98,35 @@ def main():
     ap.add_argument("--edits", help="JSON do REVISOR (o agente): {remove:[{t0,t1,motivo,confira,nota}] (por PALAVRAS no intervalo), cut:[{t0,t1,motivo,nota}] (por TEMPO exato), keep:[{t0,t1}]} em segundos do bruto; padrão work/edits.json se existir")
     args = ap.parse_args()
     P = json.load(open(args.params))
-    pasta = os.path.abspath(args.pasta)
-    work = os.path.join(pasta, "work")
+    episode_dir = os.path.abspath(args.pasta)
+    work = os.path.join(episode_dir, "work")
     tr = json.load(open(os.path.join(work, "transcription.json")))
-    words = carrega_palavras(tr)
+    words = load_words(tr)
     z = np.load(args.features or os.path.join(work, "features.npz"))
     feats = {k: z[k] for k in z.files}  # carrega UMA vez (npz relê e descomprime a cada acesso)
-    ajusta_palavras(words, feats, P)
-    from news_detect import detecta  # regras de detecção (arquivo separado)
-    from news_cuts import constroi, aplica_cortes_tempo  # transforma remoções em intervalos mantidos
+    tighten_words(words, feats, P)
+    from news_detect import detect_removals  # regras de detecção (arquivo separado)
+    from news_cuts import build_cuts, apply_time_cuts  # transforma remoções em intervalos mantidos
 
-    utts = enunciados(words, P["utterance_gap_s"])
-    rem = detecta(words, utts, feats, P)
+    utts = split_utterances(words, P["utterance_gap_s"])
+    rem = detect_removals(words, utts, feats, P)
     edits_path = args.edits or os.path.join(work, "edits.json")
     if os.path.exists(edits_path):  # revisão do agente: acrescenta remoções (ex.: explicação refeita) e protege trechos que o script cortou sem querer
         ed = json.load(open(edits_path))
         no = lambda t0, t1: [i for i, w in enumerate(words) if w["s"] >= t0 - 0.03 and w["e"] <= t1 + 0.03]
         for e in ed.get("keep", []):
-            prot = set(no(e["t0"], e["t1"]))
-            rem = [r for r in rem if not any(i in prot for i in range(r.i0, r.i1))]
+            protected = set(no(e["t0"], e["t1"]))
+            rem = [r for r in rem if not any(i in protected for i in range(r.i0, r.i1))]
         for e in ed.get("remove", []):
             ix = no(e["t0"], e["t1"])
             if ix:
-                rem.append(Remocao(ix[0], ix[-1] + 1, e.get("motivo", "revisão"), confira=e.get("confira", False), nota=e.get("nota", "")))
+                rem.append(Removal(ix[0], ix[-1] + 1, e.get("motivo", "revisão"), needs_review=e.get("confira", False), note_text=e.get("nota", "")))
         rem.sort(key=lambda r: (r.i0, r.i1))
-    res = constroi(words, rem, feats, P)
+    res = build_cuts(words, rem, feats, P)
     if os.path.exists(edits_path):
-        tempos = json.load(open(edits_path)).get("cut", [])
-        if tempos:
-            res = aplica_cortes_tempo(res, tempos, feats, P)
+        time_cuts = json.load(open(edits_path)).get("cut", [])
+        if time_cuts:
+            res = apply_time_cuts(res, time_cuts, feats, P)
     out = args.out or os.path.join(work, "cuts.json")
     json.dump(res, open(out, "w"), ensure_ascii=False, indent=1)
     k = res["stats"]

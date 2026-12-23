@@ -5,7 +5,7 @@ significativa (>= 6 letras, sem acento) do rótulo aparece na transcrição em [
 para você conferir ENUMERAÇÕES ("A, B, C e D"): compare a quantidade de itens do rótulo com a quantidade de itens falados.
 Sai 0 sempre (WARNINGS) a menos que --strict."""
 
-import json, os, re, sys, unicodedata
+import json, re, sys, unicodedata
 
 argv = sys.argv[1:]
 strict = "--strict" in argv or "--estrito" in argv

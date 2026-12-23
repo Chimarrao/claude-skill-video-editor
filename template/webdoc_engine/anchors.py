@@ -60,14 +60,16 @@ def load_words(path=TRANSCRIPTION_FILE):
 def locate(anchor_list, tokens):
     """Procura cada âncora depois da anterior. Devolve ({nome: posição}, [âncoras não achadas])."""
     positions, missing = {}, []
-    # A busca nunca volta: frase repetida casa com a ocorrência certa
-    start = 0
+    # A busca nunca volta: frase repetida casa com a ocorrência seguinte
+    start, previous = 0, None
     for name, phrase in anchor_list:
-        position = find_phrase(tokens, phrase, start)
+        wanted = phrase_tokens(phrase)
+        position = find_phrase(tokens, phrase, start + 1 if wanted == previous else start)
         if position is None:
             missing.append((name, phrase))
             continue
         positions[name] = start = position
+        previous = wanted
     return positions, missing
 
 

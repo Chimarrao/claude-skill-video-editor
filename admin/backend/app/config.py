@@ -40,6 +40,7 @@ DEFAULTS = {
 
 
 def settings() -> dict:
+    """Configurações salvas, completadas com os valores padrão."""
     with _lock:
         s = dict(DEFAULTS)
         if SETTINGS_FILE.exists():
@@ -51,6 +52,7 @@ def settings() -> dict:
 
 
 def save_settings(new: dict) -> dict:
+    """Junta as novas configurações às atuais, grava e devolve o resultado."""
     with _lock:
         cur = dict(DEFAULTS)
         if SETTINGS_FILE.exists():

@@ -16,6 +16,7 @@ import harvest_images as H  # noqa: E402
 
 
 def main():
+    """Baixa cada arquivo pedido, pula os repetidos e registra no catálogo."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("titles", nargs="+", help='títulos dos arquivos, ex.: "File:Windows 9X BSOD.png"')
     ap.add_argument("--slug", required=True, help="assunto (ex.: bsod_windows_9x, beos)")
@@ -26,7 +27,7 @@ def main():
     from PIL import Image
 
     cat = H.load_catalog()
-    novos = 0
+    new_items = 0
     for title in args.titles:
         d = H.api(args.host, action="query", titles=title, prop="imageinfo", iiprop="url|size|mime|extmetadata", iiurlwidth=1280)
         page = (d.get("query", {}).get("pages") or [{}])[0]
@@ -57,11 +58,11 @@ def main():
             source_url=it["page"], license=it["license"], nonfree=it["nonfree"], artist=it["artist"],
         )
         print(f"   + {name}.{ext} {w}x{h} {args.kind}  ({it['license']})")
-        novos += 1
+        new_items += 1
     cat["subjects"].setdefault(args.slug, dict(done=time.strftime("%Y-%m-%d"), images=0))
     cat["subjects"][args.slug]["images"] = sum(1 for v in cat["images"].values() if v["subject"] == args.slug)
     H.save_catalog(cat)
-    print(f"{novos} nova(s) imagem(ns); catálogo: {len(cat['images'])} imagens")
+    print(f"{new_items} nova(s) imagem(ns); catálogo: {len(cat['images'])} imagens")
 
 
 if __name__ == "__main__":

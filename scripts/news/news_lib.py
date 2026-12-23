@@ -1,7 +1,7 @@
 """Biblioteca comum do tipo NEWS (só cortes): ffmpeg/ffprobe, áudio em numpy, correlação cruzada (GCC-PHAT), descoberta de arquivos do episódio,
 medição de loudness e caminhos de trabalho. Só numpy (sem scipy)."""
 
-import glob, json, os, re, subprocess, sys
+import glob, json, os, re, subprocess
 import numpy as np
 
 SR_XC = 16000  # taxa usada nas correlações e nas energias
@@ -56,7 +56,7 @@ def gcc_phat(a, b, sr=SR_XC, max_ms=500.0):
     m = int(sr * max_ms / 1000)
     cc = np.concatenate((cc[-m:], cc[: m + 1]))
     k = int(np.argmax(np.abs(cc)))
-    pico = float(np.abs(cc[k]) / (np.median(np.abs(cc)) * 20 + 1e-12))
+    peak = float(np.abs(cc[k]) / (np.median(np.abs(cc)) * 20 + 1e-12))
     # refinamento parabólico
     if 0 < k < len(cc) - 1:
         y0, y1, y2 = abs(cc[k - 1]), abs(cc[k]), abs(cc[k + 1])
@@ -64,21 +64,21 @@ def gcc_phat(a, b, sr=SR_XC, max_ms=500.0):
         frac = 0.5 * (y0 - y2) / den if den else 0.0
     else:
         frac = 0.0
-    return float((k - m + frac) * 1000.0 / sr), float(min(1.0, pico / 10))
+    return float((k - m + frac) * 1000.0 / sr), float(min(1.0, peak / 10))
 
 
-def pontos_sync(dur_total, janela=20.0):
+def sync_points(total_duration, window_s=20.0):
     """3 pontos (início, meio, fim) para medir sincronia, evitando as pontas exatas."""
-    j = min(janela, dur_total / 4)
-    return [dur_total * 0.03, dur_total * 0.5 - j / 2, max(0.0, dur_total * 0.97 - j)]
+    j = min(window_s, total_duration / 4)
+    return [total_duration * 0.03, total_duration * 0.5 - j / 2, max(0.0, total_duration * 0.97 - j)]
 
 
-def medir_atraso(path_a, path_b, dur_total, janela=20.0, stream_a="a:0", stream_b="a:0"):
+def measure_offset(path_a, path_b, total_duration, window_s=20.0, stream_a="a:0", stream_b="a:0"):
     """Atraso (ms) de B em relação a A em 3 pontos: lista de (t, atraso_ms, confiança)."""
     out = []
-    for t in pontos_sync(dur_total, janela):
-        a = load_mono(path_a, t, janela, stream=stream_a)
-        b = load_mono(path_b, t, janela, stream=stream_b)
+    for t in sync_points(total_duration, window_s):
+        a = load_mono(path_a, t, window_s, stream=stream_a)
+        b = load_mono(path_b, t, window_s, stream=stream_b)
         n = min(len(a), len(b))
         d, c = gcc_phat(a[:n], b[:n])
         out.append((round(t, 1), round(d, 2), round(c, 2)))
@@ -97,16 +97,16 @@ def loudness(path, stream="a:0"):
     return dict(I=i, TP=tp, LRA=lra)
 
 
-def achar_candidatos(pasta):
+def find_candidates(episode_dir):
     """Vídeo bruto (.mov que não termina em -limpo/-limpo-auto) e áudio tratado (.wav/.WAV) da pasta do episódio. PRONTO.mp4, thumbs e *-limpo.mov antigos são ignorados."""
-    vids = [f for f in glob.glob(os.path.join(pasta, "*")) if f.lower().endswith(".mov") and not re.search(r"-limpo(-auto)?\.mov$", f, re.I)]
-    wavs = [f for f in glob.glob(os.path.join(pasta, "*")) if f.lower().endswith(".wav")]
+    vids = [f for f in glob.glob(os.path.join(episode_dir, "*")) if f.lower().endswith(".mov") and not re.search(r"-limpo(-auto)?\.mov$", f, re.I)]
+    wavs = [f for f in glob.glob(os.path.join(episode_dir, "*")) if f.lower().endswith(".wav")]
     return sorted(vids), sorted(wavs)
 
 
-def work_dir(pasta):
+def work_dir(episode_dir):
     """Pasta de trabalho do episódio (`work/`): relatórios, transcrição, cortes."""
-    w = os.path.join(pasta, "work")
+    w = os.path.join(episode_dir, "work")
     os.makedirs(w, exist_ok=True)
     return w
 
@@ -114,3 +114,10 @@ def work_dir(pasta):
 def mmss(t):
     """Segundos -> m:ss.cc"""
     return f"{int(t // 60)}:{t % 60:05.2f}"
+
+
+def filter_file_option():
+    """Opção do ffmpeg que lê o filtro de um arquivo: mudou de nome na versão 7."""
+    version = re.search(r"ffmpeg version n?(\d+)", run(["ffmpeg", "-version"]).stdout)
+    # Compilação sem número de versão é recente
+    return "-filter_complex_script" if version and int(version.group(1)) < 7 else "-/filter_complex"

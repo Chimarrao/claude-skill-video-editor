@@ -1,3 +1,5 @@
+"""Dados do vídeo para o motor webdoc: fontes de B-roll, páginas e ajustes. É o arquivo que muda a cada projeto."""
+
 # Plano do vídeo: a animação (A) sai da cena; o B-roll (F) ocupa os VÃOS entre as animações. Nunca os dois na mesma tela.
 SRC={}            # letra -> ID do YouTube do arquivo em ../Assets/videos ("<ID> - título.mp4"), ex.: {'U':'vjiR7iUMzZg'}
 PEOPLE=set()      # letras com gente em cena -> 1,5x

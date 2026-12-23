@@ -18,12 +18,13 @@ os.makedirs(tmp / "database")
 
 
 def img(name, sha, subject="x"):
+    """Cria um arquivo de imagem falso e o registro dele."""
     (Path(h.LIB) / f"{name}.png").write_bytes(b"x" * 10)
     return dict(name=name, file=f"{name}.png", subject=subject, kind="logo", sha1=sha, source_key=f"en:File:{name}")
 
 
-ok, falhas = [], []
-teste = lambda n, c, m="": (ok if c else falhas).append(n if c else f"{n}: {m}")
+ok, failures = [], []
+check = lambda n, c, m="": (ok if c else failures).append(n if c else f"{n}: {m}")
 
 main = {"images": {"logo_a": img("logo_a", "A"), "logo_b": img("logo_b", "B")}, "subjects": {"x": dict(images=2)}}
 json.dump(main, open(h.CATALOG, "w"))
@@ -34,21 +35,21 @@ cat["images"]["logo_c"] = img("logo_c", "C", "y")
 cat["subjects"]["y"] = dict(images=1)
 h.save_catalog(cat, "1", base)
 shard = json.load(open(h.shard_path("1")))
-teste("H1 shard só com o novo", list(shard["images"]) == ["logo_c"], str(list(shard["images"])))
+check("H1 shard só com o novo", list(shard["images"]) == ["logo_c"], str(list(shard["images"])))
 # shard "ruim" (formato antigo): repete A e B com os mesmos nomes
-ruim = {"images": {**main["images"], "logo_d": img("logo_d", "A", "z")}, "subjects": {"x": dict(images=2)}}
-json.dump(ruim, open(h.shard_path("2"), "w"))
+bad_image = {"images": {**main["images"], "logo_d": img("logo_d", "A", "z")}, "subjects": {"x": dict(images=2)}}
+json.dump(bad_image, open(h.shard_path("2"), "w"))
 h.merge_shards()
 files = set(os.listdir(h.LIB))
-teste("H2 merge não apaga arquivos já catalogados", {"logo_a.png", "logo_b.png", "logo_c.png"} <= files, str(sorted(files)))
-teste("H3 duplicata com outro nome some", "logo_d.png" not in files and "logo_d" not in json.load(open(h.CATALOG))["images"])
+check("H2 merge não apaga arquivos já catalogados", {"logo_a.png", "logo_b.png", "logo_c.png"} <= files, str(sorted(files)))
+check("H3 duplicata com outro nome some", "logo_d.png" not in files and "logo_d" not in json.load(open(h.CATALOG))["images"])
 os.remove(Path(h.LIB) / "logo_b.png")
 cat = h.load_catalog()
-faltam = sorted(k for k, v in cat["images"].items() if v["file"] not in set(os.listdir(h.LIB)))
-teste("H4 reparo enxerga o que falta", faltam == ["logo_b"], str(faltam))
+missing_items = sorted(k for k, v in cat["images"].items() if v["file"] not in set(os.listdir(h.LIB)))
+check("H4 reparo enxerga o que falta", missing_items == ["logo_b"], str(missing_items))
 
 print("\n".join(f"  ok    {n}" for n in ok))
-if falhas:
-    print("\nFALHOU:\n  - " + "\n  - ".join(falhas))
+if failures:
+    print("\nFALHOU:\n  - " + "\n  - ".join(failures))
     sys.exit(1)
 print(f"\nOK: {len(ok)} verificações da colheita passaram")

@@ -36,7 +36,7 @@ for f in ("render.stop",):
     (pp / f).unlink(missing_ok=True)
 vite = None
 chrome_before = subprocess.run(
-    ["pgrep", "-f", "Google Chrome.*headless"], capture_output=True, text=True
+    ["pgrep", "-f", "[Cc]hrom.*headless"], capture_output=True, text=True
 ).stdout.split()
 try:
     backup_dir.mkdir(parents=True, exist_ok=True)
@@ -167,7 +167,7 @@ finally:
         pass
     time.sleep(1)
     subprocess.run(
-        ["pkill", "-f", "Google Chrome.*headless"], capture_output=True
+        ["pkill", "-f", "[Cc]hrom.*headless"], capture_output=True
     )  # chrome órfão reescreve scene1.meta
     event_path.write_text(event_original)  # garante timeEvents intactos
     if preview_original:

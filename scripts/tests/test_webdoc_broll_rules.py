@@ -6,7 +6,7 @@ W5 títulos de impacto: nenhum antes de 30 s e <= 5% do vídeo           W6 sem 
 W7 Tela: imagem existe e a largura exibida <= resolução (sem esticar)  W8 nada de peça fora das 'cenas' do webdoc (sem código)
 W9 alternância (aviso): <= 3 cenas de animação seguidas e <= 2 janelas B seguidas sem outra coisa no meio"""
 
-import json, os, re, sys
+import json, os, sys
 
 load_json = lambda p: json.load(open(p))
 scenes = load_json("src/scenes/scenes.json")

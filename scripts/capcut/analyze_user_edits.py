@@ -7,7 +7,7 @@ Dica: copie o draft para /tmp antes (o CapCut regrava os arquivos); o script só
 Tempo: tudo é convertido para o TEMPO ORIGINAL do plano (descontando vinhetas/inserções do usuário) usando os trechos da narração.
 """
 
-import argparse, json, os, sys
+import argparse, json, os
 from pathlib import Path
 
 ap = argparse.ArgumentParser()

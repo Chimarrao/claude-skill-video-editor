@@ -1,6 +1,5 @@
 """Assuntos de coleta (scripts/images/subjects.py): listar com contagem de imagens, adicionar, editar e remover linhas do arquivo."""
 
-import importlib.util
 import re
 import shutil
 import time
@@ -30,6 +29,7 @@ def _parse_source() -> list:
 
 @router.get("")
 def list_subjects(q: str = "", status: str = "", user=Depends(auth.current_user)):
+    """Assuntos de coleta, com a quantidade de imagens de cada um."""
     cat = catalog.load()
     counts: dict = {}
     for e in cat["images"].values():
@@ -50,15 +50,18 @@ def list_subjects(q: str = "", status: str = "", user=Depends(auth.current_user)
 
 
 def _backup():
+    """Copia subjects.py antes de alterar."""
     shutil.copy2(config.SUBJECTS_PY, config.BACKUPS / f"subjects.{time.strftime('%Y%m%d-%H%M%S')}.py")
 
 
 def _clean(s: str) -> str:
+    """Texto seguro para entrar entre aspas no código."""
     return str(s).replace("\\", "").replace('"', "'").strip()
 
 
 @router.post("")
 def add(body: dict = Body(...), user=Depends(auth.editor)):
+    """Inclui um assunto."""
     slug = re.sub(r"[^a-z0-9_]", "_", str(body.get("slug", "")).lower()).strip("_")
     wiki, tags = _clean(body.get("wiki", "")), _clean(body.get("tags", ""))
     if not slug or not wiki:
@@ -78,6 +81,7 @@ def add(body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.put("/{slug}")
 def edit(slug: str, body: dict = Body(...), user=Depends(auth.editor)):
+    """Altera um assunto."""
     rows = [r for r in _parse_source() if r["slug"] == slug]
     if not rows:
         raise HTTPException(404)
@@ -92,6 +96,7 @@ def edit(slug: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.delete("/{slug}")
 def remove(slug: str, user=Depends(auth.editor)):
+    """Exclui um assunto."""
     rows = [r for r in _parse_source() if r["slug"] == slug]
     if not rows:
         raise HTTPException(404)

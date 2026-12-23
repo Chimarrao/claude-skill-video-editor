@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -13,10 +14,12 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
 def _roots() -> list:
+    """Pastas de projetos configuradas que existem."""
     return [Path(r).expanduser() for r in config.settings().get("projects_roots", []) if Path(r).expanduser().exists()]
 
 
 def _find() -> list:
+    """Todas as pastas animacao/ dos projetos."""
     found = []
     for r in _roots():
         for pat in ("*/animacao", "*/*/animacao"):
@@ -27,6 +30,7 @@ def _find() -> list:
 
 
 def _gate_status(a: Path) -> dict:
+    """Resultado dos gates, lido dos logs."""
     out = {}
     for name in ("gates_frames.log", "gates.log"):
         f = a / name
@@ -37,6 +41,7 @@ def _gate_status(a: Path) -> dict:
 
 
 def summary(a: Path) -> dict:
+    """Resumo de um projeto."""
     proj = a.parent
     plan = {}
     if (a / "plan.json").exists():
@@ -76,6 +81,7 @@ def summary(a: Path) -> dict:
 
 @router.get("")
 def list_projects(user=Depends(auth.current_user)):
+    """Todos os projetos, do mais recente ao mais antigo."""
     out = []
     for a in _find():
         try:
@@ -86,6 +92,7 @@ def list_projects(user=Depends(auth.current_user)):
 
 
 def _project(path: str) -> Path:
+    """Pasta animacao/ de um projeto conhecido; 404 para qualquer outro caminho."""
     a = Path(path)
     if a not in _find() and (a / "animacao") not in _find():
         raise HTTPException(404, "Projeto não encontrado nas pastas configuradas")
@@ -94,6 +101,7 @@ def _project(path: str) -> Path:
 
 @router.get("/detail")
 def detail(path: str, user=Depends(auth.current_user)):
+    """Plano, logs e arquivos de um projeto."""
     a = _project(path)
     plan_md = (a / "PLAN.md").read_text(encoding="utf8", errors="ignore")[:60000] if (a / "PLAN.md").exists() else ""
     logs = {}
@@ -107,6 +115,7 @@ def detail(path: str, user=Depends(auth.current_user)):
 
 @router.get("/file")
 def read(path: str, file: str, user=Depends(auth.current_user)):
+    """Conteúdo de um arquivo do projeto."""
     a = _project(path)
     p = (a / file).resolve()
     if not config.inside(p, a) or not p.is_file() or p.stat().st_size > 1_500_000:
@@ -116,8 +125,9 @@ def read(path: str, file: str, user=Depends(auth.current_user)):
 
 @router.post("/open")
 def open_in_finder(body: dict = Body(...), user=Depends(auth.editor)):
+    """Abre a pasta do projeto no gerenciador de arquivos."""
     a = _project(body.get("path", ""))
     target = a.parent if body.get("which") != "animacao" else a
-    subprocess.Popen(["open", str(target)])
+    subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(target)])
     audit.log(user["username"], "projeto.abrir", str(target))
     return dict(ok=True)

@@ -1,0 +1,428 @@
+"""Motor webdoc: linha do tempo, âncoras, propaganda, gates, receita e montagem do rascunho."""
+
+import os
+import shutil
+import types
+
+import anchors
+import numpy as np
+import project
+import promo
+import pytest
+import timeline
+from helpers import ENGINE, ROOT, load, make_tone, make_video, needs_ffmpeg, needs_tesseract, read_json, run_script, transcription, write_json
+from PIL import Image, ImageDraw, ImageFont
+
+build = load("template/webdoc_engine/build.py")
+make_spec = load("template/webdoc_engine/make_spec.py")
+sfx_mix = load("template/webdoc_engine/sfx_mix.py")
+postprocess = load("template/webdoc_engine/postprocess_draft.py")
+sync_images = load("template/webdoc_engine/sync_images.py")
+transcribe = load("template/webdoc_engine/transcribe.py")
+quality = load("template/webdoc_engine/gate_broll_quality.py")
+burned = load("template/webdoc_engine/gate_burned_text.py")
+sheets = load("template/webdoc_engine/broll_sheets.py")
+
+MICRO = 1_000_000
+
+
+# ---------- projeto ----------
+def test_config_is_validated(tmp_path):
+    """Sem arquivo ou sem os campos obrigatórios, o erro diz o que falta."""
+    with pytest.raises(project.ProjectError, match="falta projeto.json"):
+        project.load_config(tmp_path)
+    write_json(tmp_path / "projeto.json", {"nome": "V"})
+    with pytest.raises(project.ProjectError, match="slug"):
+        project.load_config(tmp_path)
+    write_json(tmp_path / "projeto.json", {"nome": "V", "slug": "v"})
+    assert project.load_config(tmp_path)["slug"] == "v"
+
+
+def test_find_source_by_video_id(tmp_path):
+    """Casa pelo começo do nome e ignora o que não é vídeo."""
+    (tmp_path / "abc - titulo.txt").touch()
+    (tmp_path / "abc - titulo.mp4").touch()
+    assert project.find_source("abc", tmp_path).suffix == ".mp4"
+    with pytest.raises(project.ProjectError):
+        project.find_source("zzz", tmp_path)
+
+
+def test_drafts_dir(monkeypatch, tmp_path):
+    """A variável manda; no Linux, sem ela, o erro sugere o Kdenlive."""
+    monkeypatch.setenv("CAPCUT_DRAFTS_DIR", str(tmp_path))
+    assert project.capcut_drafts_dir() == tmp_path
+    monkeypatch.delenv("CAPCUT_DRAFTS_DIR")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(project.platform, "system", lambda: "Darwin")
+    assert "CapCut" in str(project.capcut_drafts_dir())
+    monkeypatch.setattr(project.platform, "system", lambda: "Linux")
+    with pytest.raises(project.ProjectError, match="Kdenlive"):
+        project.capcut_drafts_dir()
+
+
+def test_json_and_cli(tmp_path, capsys):
+    """Gravação sem sobra de arquivo provisório; erro de projeto vira mensagem e código 1."""
+    project.write_json(tmp_path / "a.json", {"é": 1})
+    assert project.read_json(tmp_path / "a.json") == {"é": 1}
+    assert os.listdir(tmp_path) == ["a.json"]
+    assert project.read_json(tmp_path / "b.json", 7) == 7
+
+    def broken():
+        """Falha como um script mal configurado."""
+        raise project.ProjectError("falta X")
+
+    with pytest.raises(SystemExit) as stopped:
+        project.run_cli(broken)
+    assert stopped.value.code == 1 and "falta X" in capsys.readouterr().out
+    assert project.promo_files(None) == {}
+    assert project.skill_root(ENGINE) == ROOT
+
+
+# ---------- âncoras ----------
+def test_anchor_search_never_goes_back():
+    """Frase repetida casa com a ocorrência seguinte; acento e pontuação não importam."""
+    words = transcription("Olá, mundo! Olá mundo — de novo")["segments"][0]["words"]
+    times, missing = anchors.resolve_times([("a", "ola mundo"), ("b", "Olá mundo"), ("c", "não existe")], words)
+    assert times == {"a": 0.0, "b": 0.8}
+    assert missing == [("c", "não existe")]
+    assert anchors.find_phrase(["a"], "—") is None
+
+
+def test_parse_time():
+    """Nome, nome com ajuste e número."""
+    times = {"a_x": 10.0}
+    assert anchors.parse_time("a_x-.5", times) == 9.5
+    assert anchors.parse_time("a_x+1", times) == 11
+    assert anchors.parse_time(3, times) == 3
+    with pytest.raises(project.ProjectError):
+        anchors.parse_time("b", times)
+
+
+def test_load_anchors(tmp_path):
+    """Comentário e linha vazia são ignorados."""
+    (tmp_path / "a.txt").write_text("# nota\n\na=uma frase = estranha\n", encoding="utf8")
+    assert anchors.load_anchors(tmp_path / "a.txt") == [("a", "uma frase = estranha")]
+
+
+# ---------- propaganda ----------
+def test_promo_cut_with_long_silence():
+    """Silêncio longo: 0,7 s depois da última palavra e 0,28 s antes da próxima."""
+    words = transcription("fim da frase")["segments"][0]["words"] + transcription("volta aqui", start=5)["segments"][0]["words"]
+    cut = promo.compute_cut(words, "da frase", duration=30)
+    assert (cut.stop, cut.resume) == (1.8, 4.72)
+    assert promo.cut_problems(cut) == []
+    assert cut.to_final(1.0) == 1.0
+    assert cut.to_final(4.72) == pytest.approx(31.8)
+
+
+def test_promo_cut_with_short_silence_does_not_touch_words():
+    """Silêncio curto: o corte fica no meio, sem comer nenhuma das palavras."""
+    words = transcription("um dois tres quatro", gap=0.1)["segments"][0]["words"]
+    cut = promo.compute_cut(words, "dois")
+    assert cut.last_word_end <= cut.stop <= cut.resume <= cut.next_word_start
+
+
+def test_promo_errors_and_gate():
+    """Frase inexistente e propaganda no fim são erros; sobra de silêncio é apontada."""
+    words = transcription("um dois")["segments"][0]["words"]
+    for phrase in ("dez", "dois"):
+        with pytest.raises(project.ProjectError):
+            promo.compute_cut(words, phrase)
+    assert len(promo.cut_problems(promo.PromoCut(10, 20, 5, 25))) == 2
+    assert promo.cut_problems(promo.NO_PROMO) == [] and promo.NO_PROMO.shift == 0
+
+
+# ---------- linha do tempo ----------
+def test_blocks_fill_the_whole_video():
+    """Animação, prints e vãos cobrem o vídeo inteiro, sem sobreposição."""
+    pages = [{"k": "P", "s": 20, "e": 25}]
+    animation = timeline.animation_blocks([(2, 5), (6, 10), (18, 30)], pages, 60, 2.5)
+    assert [(block["k"], block["s"], block["e"]) for block in animation] == [("A", 2, 10), ("A", 18, 20), ("P", 20, 25), ("A", 25, 30)]
+    gaps = timeline.gaps_between(animation, 60)
+    assert gaps == [[0, 2], [10, 18], [30, 60]]
+    footage = timeline.footage_blocks(timeline.split_gaps(gaps, [40, 11], 2.5), 2.5, 12)
+    assert footage[0]["k"] == "G"
+    clips = [block for block in footage if block["k"] == "F"]
+    assert max(block["e"] - block["s"] for block in clips) <= 12.01
+    assert 40 in [block["s"] for block in clips] and 11 not in [block["s"] for block in clips]
+    covered = sorted(animation + footage, key=lambda block: block["s"])
+    assert all(before["e"] == pytest.approx(after["s"], abs=0.02) for before, after in zip(covered, covered[1:]))
+    assert timeline.overlaps(covered) == []
+    assert len(timeline.overlaps([{"k": "F", "s": 0, "e": 5}, {"k": "A", "s": 4, "e": 6}])) == 1
+
+
+def test_allocator_never_repeats_nor_uses_forbidden():
+    """Nenhum trecho repetido, nenhum proibido; sem espaço, erro."""
+    allocator = timeline.FootageAllocator({"A": 60}, {"A": [(10, 20)]})
+    taken = [(start, start + 8) for start in (allocator.take("A", 5, 8) for _ in range(4))]
+    spans = sorted(taken + [(10, 20)])
+    assert all(before[1] <= after[0] for before, after in zip(spans, spans[1:]))
+    with pytest.raises(timeline.NoFreeFootage):
+        for _ in range(5):
+            allocator.take("A", 0, 8)
+
+
+def test_allocate_clips_rules():
+    """Velocidade por fonte, reserva quando acaba e escolha fixa do usuário."""
+    rules = timeline.FootageRules({"A": "a", "B": "b"}, [(0, "A", 0), (20, "B", 5)], people={"B"}, fallback=["B"], fixed=[(40, "A", 3.5, 1.0)])
+    blocks = [{"k": "F", "s": 0, "e": 10}, {"k": "F", "s": 10, "e": 20}, {"k": "F", "s": 20, "e": 24}, {"k": "F", "s": 40, "e": 42}]
+    clips, warnings = timeline.allocate_clips(blocks, rules, timeline.FootageAllocator({"A": 25, "B": 300}, {}))
+    assert [clip["src"] for clip in clips] == ["A", "B", "B", "A"]
+    assert [clip["speed"] for clip in clips][2:] == [1.5, 1.0]
+    assert clips[0]["out"] - clips[0]["in"] == 20
+    assert clips[3]["in"] == 3.5 and clips[3]["fixo"] == 1
+    assert "sem trecho livre" in warnings[0]
+
+
+def test_windows_and_promo_cut():
+    """Janela longa é dividida; clipe que atravessa o corte recomeça sem voltar no tempo da fonte."""
+    windows = timeline.overlay_windows([{"k": "A", "s": 0, "e": 2 * timeline.MAX_WINDOW + 1}, {"k": "F", "s": 100, "e": 110}])
+    assert len(windows) == 3 and windows[-1]["e"] == 2 * timeline.MAX_WINDOW + 1
+    cut = promo.PromoCut(10, 12, 9.5, 12.2, 30)
+    clip = {"t": 8, "dur": 8, "in": 0, "out": 16, "speed": 2}
+    assert timeline.cut_clip(clip, cut) == {"t": 12, "dur": 4, "in": 8, "out": 16, "speed": 2}
+    assert timeline.cut_clip({**clip, "t": 10.2, "dur": 1}, cut) is None
+    assert timeline.cut_clip({**clip, "t": 0}, cut)["t"] == 0
+    assert timeline.crosses_cut({"s": 9, "e": 13}, cut) and not timeline.crosses_cut({"s": 12, "e": 13}, cut)
+    assert not timeline.crosses_cut({"s": 9, "e": 13}, promo.NO_PROMO)
+
+
+# ---------- receita ----------
+def test_spec_clips_and_parts(tmp_path):
+    """Fim da fonte, janela não renderizada e janela partida pela propaganda bloqueiam."""
+    clips = [{"t": 0, "dur": 5, "src": "A", "in": 0, "out": 10, "speed": 2}]
+    ready, errors = make_spec.spec_clips(clips, promo.NO_PROMO, {"A": "a.mp4"}, {"A": 60})
+    assert ready[0]["t_start"] == 0 and not errors
+    assert make_spec.spec_clips(clips, promo.NO_PROMO, {"A": "a.mp4"}, {"A": 10.2})[1]
+    assert not make_spec.spec_clips([{**clips[0], "fixo": 1}], promo.NO_PROMO, {"A": "a.mp4"}, {"A": 10.2})[1]
+    (tmp_path / "w000.mov").touch()
+    windows = [{"k": "A", "s": 0, "e": 5}, {"k": "A", "s": 8, "e": 14}]
+    parts, errors = make_spec.overlay_parts(windows, promo.PromoCut(10, 12, 9, 13), tmp_path)
+    assert parts[0]["duration"] == 5 and len(errors) == 2
+
+
+def test_quality_gate():
+    """Só 1080p passa; abaixo, só com exceção declarada; acima, tem de converter."""
+    assert quality.classify_height(1080)[0] == "ok"
+    assert quality.classify_height(720)[0] == "bad" and quality.classify_height(720, "só existe assim")[0] == "exception"
+    assert quality.classify_height(2160, "x")[0] == "bad"
+    heights = {"a": 1080, "b": 720, "c": 480}
+    failed, accepted = quality.check({"A": "a", "B": "b", "C": "c"}, {"A", "B", "C"}, {"b": "raro"}, heights.get)
+    assert [item[0] for item in failed] == ["C"] and [item[0] for item in accepted] == ["B"]
+
+
+# ---------- efeitos ----------
+def test_sfx_events_respect_the_cut():
+    """Efeito dentro do silêncio removido some; depois do corte, anda junto com a voz."""
+    cut = promo.PromoCut(10, 12, 9.5, 12.2, 30)
+    assert sfx_mix.placed_events([(5, "pop"), (11, "tick"), (12, "hit")], cut) == [(5, "pop"), (40, "hit")]
+    graph = sfx_mix.filter_graph([(1.5, "pop")], 10, promo_start=2)
+    assert "adelay=1500|1500" in graph and "[1:a]" in graph and "amix=inputs=2" in graph
+
+
+# ---------- transcrição ----------
+def test_transcription_helpers(tmp_path):
+    """Pedaços, assinatura e maiores silêncios."""
+    assert [transcribe.chunk_count(seconds) for seconds in (60, 60.04, 61, 10)] == [1, 1, 2, 1]
+    (tmp_path / "a.wav").write_bytes(b"1")
+    assert transcribe.audio_signature(tmp_path / "a.wav", "small") != transcribe.audio_signature(tmp_path / "a.wav", "medium")
+    words = [{"s": 0, "e": 1}, {"s": 3, "e": 4}, {"s": 4.5, "e": 5}]
+    assert transcribe.longest_silences(words, 1) == [(2, 1, 3)]
+
+
+@needs_ffmpeg
+def test_new_audio_discards_old_chunks(tmp_path, monkeypatch):
+    """Trocou o áudio, os pedaços antigos saem do caminho; mesmo áudio, ficam."""
+    monkeypatch.setattr(transcribe, "CHUNKS_DIR", tmp_path / "chunks")
+    monkeypatch.setattr(transcribe, "NARRATION", tmp_path / "pronto.wav")
+    monkeypatch.setattr(transcribe, "MONO_AUDIO", tmp_path / "a16.wav")
+    make_tone(tmp_path / "pronto.wav", 1)
+    assert transcribe.prepare("small") == pytest.approx(1, abs=0.05)
+    (tmp_path / "chunks/c00.json").write_text("{}")
+    transcribe.prepare("small")
+    assert (tmp_path / "chunks/c00.json").exists()
+    make_tone(tmp_path / "pronto.wav", 2)
+    transcribe.prepare("small")
+    assert not (tmp_path / "chunks/c00.json").exists()
+
+
+# ---------- imagens ----------
+def test_measure_detects_what_a_circle_would_cut():
+    """Círculo cabe (raio até 1); quadrado cheio passa de 1; vazio é 0."""
+    circle = Image.new("RGBA", (600, 600))
+    ImageDraw.Draw(circle).ellipse((0, 0, 599, 599), fill="red")
+    assert sync_images.measure(circle)[0] <= 1.02
+    assert sync_images.measure(Image.new("RGBA", (600, 600), "red"))[0] > 1.35
+    assert sync_images.measure(Image.new("RGBA", (600, 600)))[0] == 0
+    assert sync_images.measure(Image.new("RGBA", (300, 700), "red"))[2] == 700
+
+
+def test_quoted_names_and_copy(tmp_path):
+    """Só copia o que a cena cita e ainda não está no projeto."""
+    assert sync_images.quoted_names("ph('debian'); t(\"microsoft/windows/10\", 'Texto')") == ["debian", "microsoft/windows/10"]
+    public, target = tmp_path / "public", tmp_path / "logos"
+    public.mkdir()
+    target.mkdir()
+    Image.new("RGB", (10, 10)).save(public / "foto.jpg")
+    known = {"debian": {"path": "foto.jpg"}, "meu": {"path": "foto.jpg"}}
+    (target / "meu.png").touch()
+    catalog = types.SimpleNamespace(PUBLIC_DIR=public, load_catalog=dict, resolve=lambda _, name: known.get(name))
+    assert sync_images.copy_used_images("'debian' 'meu' 'x'", catalog, target) == ["debian"]
+    assert Image.open(target / "debian.png").format == "PNG"
+    (target / "meu.png").unlink()
+    (target / "v.svg").touch()
+    assert set(sync_images.measure_folder(target)) == {"debian", "v"}
+
+
+# ---------- texto queimado ----------
+def word(text, x, y, width, height, confidence=90):
+    """Palavra como o OCR devolve."""
+    return (text, x, y, width, height, confidence)
+
+
+def test_burned_text_word_rules():
+    """Texto grande, palavra de canal e legenda centralizada reprovam; interface e ruído de OCR passam."""
+    assert burned.word_findings([word("GRANDE", 100, 100, 300, 60)])
+    assert not burned.word_findings([word("EAS", 100, 100, 120, 60, 76)])
+    assert burned.word_findings([word("Subscribe", 10, 10, 90, 16)])
+    assert not burned.word_findings([word("terminal", 10, 10, 60, 12)])
+    line = [word("isto", 520, 600, 80, 30), word("aqui", 610, 600, 80, 30), word("fala", 700, 600, 80, 30)]
+    assert burned.caption_findings(line)
+    assert not burned.caption_findings([(text, x - 480, y, w, h, c) for text, x, y, w, h, c in line])
+    assert not burned.caption_findings([(text, x, y - 500, w, h, c) for text, x, y, w, h, c in line])
+
+
+def test_group_lines():
+    """Mesma altura e perto: uma linha; longe: duas."""
+    lines = burned.group_lines([word("b", 60, 10, 40, 20), word("a", 10, 11, 40, 20), word("c", 600, 10, 40, 20), word("d", 10, 200, 40, 20)])
+    assert ["".join(item[0] for item in line) for line in lines] == ["ab", "c", "d"]
+
+
+@needs_tesseract
+def test_burned_text_on_real_frames():
+    """Ponta a ponta com um quadro desenhado: legenda amarela sobre fundo escuro reprova; o fundo sozinho passa."""
+    canvas = Image.new("RGB", (burned.WIDTH, burned.HEIGHT), (30, 60, 40))
+    clean = np.asarray(canvas)[:, :, ::-1].copy()
+    ImageDraw.Draw(canvas).text((640, 620), "isto foi queimado no video", fill=(255, 230, 0), anchor="mm", font=ImageFont.load_default(44))
+    captioned = np.asarray(canvas)[:, :, ::-1].copy()
+    assert burned.analyze_frame(captioned)
+    assert not burned.analyze_frame(clean)
+    assert burned.same_frame(clean, clean) and not burned.same_frame(clean, captioned)
+
+
+# ---------- plano ----------
+def test_page_blocks(monkeypatch):
+    """Print vira bloco com as marcas no tempo da fala."""
+    monkeypatch.setattr(build.config, "PAGES", [("a_x", 5, "pagina", [(0, "a_x+1")])])
+    monkeypatch.setattr(build.project, "read_json", lambda path: {"arquivo": path.name})
+    blocks, pages = build.page_blocks({"a_x": 10.0})
+    assert blocks == [{"k": "P", "s": 10, "e": 15, "page": "pagina", "marks": [{"i": 0, "t": 11}]}]
+    assert pages == {"pagina": {"arquivo": "pagina.json"}}
+
+
+def test_footage_rules_sort_hints(monkeypatch):
+    """As dicas ficam em ordem de tempo."""
+    monkeypatch.setattr(build.config, "HINTS", [("b", "B", 3), ("a", "A", 1)])
+    assert [hint[1] for hint in build.footage_rules({"a": 1, "b": 2}).hints] == ["A", "B"]
+
+
+def test_sheet_times_and_layout():
+    """Instantes no meio de cada fatia; a folha tem as linhas necessárias."""
+    assert sheets.spread_times(10, 2) == [2.5, 7.5]
+    cells = [("a", Image.new("RGB", (20, 10)))] * 3
+    assert sheets.compose(cells, 2, (20, 10)).size == (40, 2 * (10 + sheets.LABEL_HEIGHT))
+
+
+# ---------- rascunho ----------
+def small_draft():
+    """Rascunho mínimo com as trilhas que o pós-processamento espera."""
+    def segment(identifier, material, start, duration):
+        """Segmento simples."""
+        span = {"start": start * MICRO, "duration": duration * MICRO}
+        return {"id": identifier, "material_id": material, "extra_material_refs": ["speed"], "target_timerange": span, "source_timerange": {"start": 0, "duration": duration * MICRO}}
+
+    def track(name, kind, *segments):
+        """Trilha com nome."""
+        return {"id": name, "name": name, "type": kind, "segments": list(segments)}
+
+    return {
+        "materials": {"videos": [{"id": "v", "path": "X/media/w000.mov"}, {"id": "a", "path": "X/media/avatar.mov"}], "audios": [{"id": "s", "path": "X/media/sfx.wav", "name": "sfx"}], "speeds": [{"id": "speed", "speed": 1}]},
+        "tracks": [
+            track("overlay", "video", segment("o1", "v", 0, 5), segment("o2", "v", 5, 5)), track("avatar", "video", segment("av", "a", 0, 10)),
+            track("final", "video", segment("f", "v", 25, 7)), track("narration", "audio", segment("n", "s", 0, 25)), track("SFX", "audio", segment("x", "s", 0, 25)),
+        ],
+    }
+
+
+@pytest.mark.parametrize("events,has_hits", [([(1, "pop"), (2, "hit"), (3, "zzz")], True), ([(1, "pop")], False)])
+def test_postprocess_transform(events, has_hits):
+    """Overlay separado, avatar contínuo, um segmento por efeito e legendas; sem "hit", não sobra trilha vazia."""
+    captions = {"tracks": [{"id": "leg", "type": "text", "segments": []}], "materials": {"texts": [{"id": "t"}]}}
+    draft = postprocess.transform(small_draft(), [{"k": "A"}, {"k": "P"}], events, {"pop": 100, "hit": 200}, captions)
+    tracks = {track.get("name") or track["type"]: track for track in draft["tracks"]}
+    assert len(tracks["animacao"]["segments"]) == len(tracks["prints"]["segments"]) == 1
+    avatar = [segment["target_timerange"] for segment in tracks["avatar"]["segments"]]
+    assert [(span["start"] // MICRO, span["duration"] // MICRO) for span in avatar] == [(0, 10), (10, 10), (20, 5)]
+    assert len(tracks["SFX"]["segments"]) == 1 and ("SFX hits" in tracks) == has_hits
+    assert all(track["segments"] for name, track in tracks.items() if name != "text")
+    # Nenhum material auxiliar é dividido entre segmentos novos
+    references = [reference for segment in tracks["avatar"]["segments"] for reference in segment["extra_material_refs"]]
+    assert len(set(references)) == 3 and set(references) <= {item["id"] for item in draft["materials"]["speeds"]}
+
+
+def test_postprocess_errors_and_captions():
+    """Quantidade de janelas diferente do plano é erro; legendas andam com a propaganda."""
+    with pytest.raises(project.ProjectError, match="janelas"):
+        postprocess.transform(small_draft(), [{"k": "A"}], [], {}, {"tracks": [], "materials": {}})
+    captions = {"tracks": [{"segments": [{"target_timerange": {"start": 1 * MICRO}}, {"target_timerange": {"start": 13 * MICRO}}]}]}
+    moved = postprocess.shift_captions(captions, promo.PromoCut(10, 12, 9.5, 12.2, 30))
+    assert [segment["target_timerange"]["start"] // MICRO for segment in moved["tracks"][0]["segments"]] == [1, 41]
+    assert captions["tracks"][0]["segments"][1]["target_timerange"]["start"] == 13 * MICRO
+
+
+def test_missing_media(tmp_path):
+    """Aponta mídia do rascunho que não existe e ignora recursos do próprio aplicativo."""
+    (tmp_path / "ok.wav").touch()
+    paths = [f"{postprocess.PLACEHOLDER}/ok.wav", f"{postprocess.PLACEHOLDER}/falta.wav", "/Applications/CapCut.app/x"]
+    for name in ("draft_info.json", "draft_content.json"):
+        (tmp_path / name).write_text(",".join(f'"path":"{path}"' for path in paths))
+    assert postprocess.missing_media(tmp_path) == [f"{tmp_path}/falta.wav"]
+
+
+# ---------- shell ----------
+def test_env_functions(tmp_path):
+    """`digest_of` muda com o conteúdo; `first_existing` devolve o primeiro que existe."""
+    import subprocess
+
+    (tmp_path / "a").write_text("1")
+    script = f'cd "{ENGINE}"; source ./env.sh >/dev/null 2>&1; digest_of "{tmp_path}/a"; echo; first_existing "{tmp_path}/nada" "{tmp_path}/a"'
+    outputs = []
+    for content in ("1", "2"):
+        (tmp_path / "a").write_text(content)
+        outputs.append(subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout.split())
+    assert outputs[0][-1] == str(tmp_path / "a")
+    assert outputs[0][0] != outputs[1][0]
+
+
+@needs_ffmpeg
+def test_new_project(tmp_path):
+    """Cria a pasta com o motor completo e a configuração; não sobrescreve um projeto existente."""
+    make_tone(tmp_path / "Video/pronto.wav", 1)
+    run_script("template/webdoc_engine/new_project.sh", tmp_path / "Video", "Slug", SKILL_ROOT=ROOT)
+    animation = tmp_path / "Video/animacao"
+    assert read_json(animation / "projeto.json")["slug"] == "Slug"
+    assert (animation / "engine/scene_body.js").exists() and (animation / "assemble.sh").exists()
+    assert not list(animation.rglob("__pycache__"))
+    (animation / "blocks.py").write_text("# meu trabalho")
+    run_script("template/webdoc_engine/new_project.sh", tmp_path / "Video", "Slug", check=False, SKILL_ROOT=ROOT)
+    assert (animation / "blocks.py").read_text() == "# meu trabalho"
+
+
+@needs_ffmpeg
+def test_burned_gate_reads_or_fails(tmp_path):
+    """Vídeo ilegível bloqueia: falha de leitura nunca vira aprovação."""
+    video = make_video(tmp_path / "v.mp4", seconds=2)
+    assert len(list(burned.read_frames(video, 0, 2, 2))) == 4
+    with pytest.raises(project.ProjectError):
+        list(burned.read_frames(tmp_path / "nada.mp4", 0, 2, 2))
+    assert shutil.which("ffprobe")

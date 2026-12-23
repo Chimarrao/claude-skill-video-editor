@@ -4,7 +4,7 @@ Uso: python webdoc_broll_summary.py [--assets ../Assets] [--name "Título do pro
 Colunas: tempo | recurso (B-roll / animação / imagem / lista curta / título / só preenchimento) | arquivo·trecho·velocidade (se B-roll) | observação.
 """
 
-import argparse, json, os, re, sys
+import argparse, json, os, re
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--assets", default="../Assets")

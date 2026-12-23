@@ -10,7 +10,7 @@ import numpy as np
 W, H, FPS = 96, 54, 10
 
 
-def energia_db(path, sr=16000, hop=160):
+def energy_levels(path, sr=16000, hop=160):
     """dB (RMS) por janela de `hop` amostras (10 ms em 16 kHz)."""
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-map", "a:0", "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"], capture_output=True, check=True).stdout
     a = np.frombuffer(raw, dtype=np.float32)
@@ -19,7 +19,7 @@ def energia_db(path, sr=16000, hop=160):
     return (20 * np.log10(r + 1e-9)).astype(np.float32)
 
 
-def miniaturas(path):
+def gray_frames(path):
     """Quadros em cinza WxH a FPS quadros/s: array (N, H, W) uint8."""
     p = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-i", path, "-map", "v:0", "-vf", f"fps={FPS},scale={W}:{H}:flags=area,format=gray", "-f", "rawvideo", "-"], stdout=subprocess.PIPE
@@ -31,8 +31,8 @@ def miniaturas(path):
 
 if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]
-    e = energia_db(src)
-    fr = miniaturas(src)
+    e = energy_levels(src)
+    fr = gray_frames(src)
     mov = np.abs(np.diff(fr.astype(np.int16), axis=0)).mean(axis=(1, 2)).astype(np.float32)
     np.savez_compressed(dst, energy_db=e, frames=fr, motion=mov, fps=FPS)
     print(f"energia {len(e)} janelas de 10 ms · {len(fr)} quadros a {FPS} fps · movimento médio {mov.mean():.2f}")

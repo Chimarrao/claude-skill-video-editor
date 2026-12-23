@@ -85,7 +85,8 @@ def clean(words):
     """Tira a pontuação do fim das palavras e a maiúscula de começo de frase; siglas e marcas (GB, macOS, iPhone) ficam."""
     words = [(re.sub(r"[.,;:!?…]+$", "", text), start, end) for text, start, end in words]
     first, start, end = words[0]
-    is_brand = first.isupper() or re.match(r"^[A-Z][a-z]*[A-Z0-9]", first)
+    # Letra sozinha ("O", "É") é palavra comum, não sigla
+    is_brand = (len(first) > 1 and first.isupper()) or re.match(r"^[A-Z][a-z]*[A-Z0-9]", first)
     if first[:1].isupper() and not is_brand:
         words[0] = (first[0].lower() + first[1:], start, end)
     return [word for word in words if word[0]]

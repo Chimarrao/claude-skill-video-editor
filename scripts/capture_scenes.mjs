@@ -1,12 +1,16 @@
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
+import {existsSync} from 'node:fs';
+// Chrome do sistema, no macOS ou no Linux; a variável CHROME tem prioridade
+const CHROME_PATHS = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+const chromePath = CHROME_PATHS.find((path) => path && existsSync(path));
 // uso: node capture_scenes.mjs <total_frames> <shots_file.json> [prefix]   (shots = [[name, segundos], ...])
 const total = Number(process.argv[2]);
 const shots = JSON.parse(fs.readFileSync(process.argv[3]));
 const prefix = process.argv[4] || 's_';
 const scale = 1745 / total;
 const browser = await puppeteer.launch({
-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  executablePath: chromePath,
   headless: 'new',
   args: ['--no-sandbox'],
   defaultViewport: {width: 1800, height: 1000},

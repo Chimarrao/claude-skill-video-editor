@@ -9,7 +9,7 @@ Faz: (1) acha vídeo bruto + .wav (vários candidatos → sai com código 3 e li
 Nunca sobrescreve um `*-limpo.mov` existente: se já houver, grava `*-limpo-auto.mov` (ou use --out). Relatório: work/fuse_report.json
 """
 
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from news_lib import *  # noqa
@@ -23,8 +23,8 @@ ap.add_argument("--target", type=float, default=-23.0)
 ap.add_argument("--limite-atraso-ms", type=float, default=20.0)
 args = ap.parse_args()
 
-pasta = os.path.abspath(args.pasta)
-vids, wavs = achar_candidatos(pasta)
+episode_dir = os.path.abspath(args.pasta)
+vids, wavs = find_candidates(episode_dir)
 video = args.video or (vids[0] if len(vids) == 1 else None)
 wav = args.wav or (wavs[0] if len(wavs) == 1 else None)
 if not video or not wav:
@@ -37,7 +37,7 @@ base = os.path.splitext(video)[0]
 out = args.out or base + "-limpo.mov"
 if not args.out and os.path.exists(out):
     out = base + "-limpo-auto.mov"  # nunca sobrescreve o -limpo.mov que o usuário já pode ter aberto no CapCut
-work = work_dir(pasta)
+work = work_dir(episode_dir)
 rep = dict(video=video, wav=wav, out=out)
 
 dv, dw = duration(video), duration(wav)
@@ -45,12 +45,12 @@ rep.update(dur_video=dv, dur_wav=dw)
 print(f"vídeo {dv:.3f}s · wav {dw:.3f}s")
 
 # (2) sincronia antes
-antes = medir_atraso(video, wav, min(dv, dw))
-rep["atraso_antes"] = antes
-print("atraso wav vs vídeo (t, ms, confiança):", antes)
-if min(c for _, _, c in antes) < 0.3:
+offset_before = measure_offset(video, wav, min(dv, dw))
+rep["atraso_antes"] = offset_before
+print("atraso wav vs vídeo (t, ms, confiança):", offset_before)
+if min(c for _, _, c in offset_before) < 0.3:
     print("AVISO: correlação fraca em algum ponto — confira a sincronia ouvindo/olhando antes de seguir")
-ds = [d for _, d, _ in antes]
+ds = [d for _, d, _ in offset_before]
 med = float(sorted(ds)[1])
 if max(ds) - min(ds) > 20:
     print("AVISO: o atraso varia entre os pontos (deriva); o script usa a mediana, mas confira")
@@ -91,14 +91,14 @@ print("fundido:", out)
 do = duration(out)
 rep["dur_out"] = do
 ok_dur = abs(do - dv) <= 0.15
-depois = medir_atraso(wav, out, min(do, dw))
-rep["atraso_depois"] = depois
+offset_after = measure_offset(wav, out, min(do, dw))
+rep["atraso_depois"] = offset_after
 print(f"duração fundido {do:.3f}s (bruto {dv:.3f}s) → {'ok' if ok_dur else 'DIVERGE'}")
-print("atraso fundido vs wav:", depois)
+print("atraso fundido vs wav:", offset_after)
 lo = loudness(out)
 rep["loudness_out"] = lo
 print("loudness do fundido:", lo)
-rep["ok"] = bool(ok_dur and all(abs(d) <= 20 for _, d, _ in depois))
+rep["ok"] = bool(ok_dur and all(abs(d) <= 20 for _, d, _ in offset_after))
 json.dump(rep, open(os.path.join(work, "fuse_report.json"), "w"), indent=1)
 print("RESULTADO:", "OK" if rep["ok"] else "FALHOU")
 sys.exit(0 if rep["ok"] else 1)

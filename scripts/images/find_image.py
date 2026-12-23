@@ -1,61 +1,85 @@
 #!/usr/bin/env python3
-"""Procura imagens no catálogo da biblioteca (assuntos, tags, tipo, proporção) para usar nas animações.
+"""Procura imagens no catálogo do banco privado.
 
-Uso:
-  python find_image.py windows xp                      # tudo que casa com as palavras (assunto, nome, tags)
-  python find_image.py linux --kind logo --aspect square
-  python find_image.py beos --sheet /tmp/beos.png       # também gera a folha de contato para OLHAR
-  python find_image.py --subjects                       # lista os assuntos (slug) e quantas imagens cada um tem
-Qualidade: `check` = pode estar fora do assunto (confira na folha); `low` fica oculto (--all mostra). Filtros: --kind logo|tela|foto|obj · --aspect tall|square|wide|ultrawide · --min-width N · --all (inclui qualidade `low`).
-Saída: nome do arquivo (use sem extensão em Item("nome"…)), dimensões, tipo, licença. Nomes: logo_<assunto>[_n], tela_…, foto_…, obj_….
-Imagens com `nonfree` (uso justo da Wikipédia) servem como ilustração, mas confira a fonte (source_url) se for monetizar com destaque.
+Uso: find_image.py windows xp                          tudo que casa com as palavras (assunto, nome, tags, descrição)
+     find_image.py linux --kind logo --aspect square
+     find_image.py beos --sheet /tmp/beos.png          também gera a folha de contato
+     find_image.py --subjects                          lista os assuntos e quantas imagens cada um tem
+Filtros: --kind logo|tela|foto|obj, --aspect tall|square|wide|ultrawide, --min-width N, --strict (só verificadas), --all (inclui descartadas).
+"CONFIRA" marca imagem que pode estar fora do assunto; "USO-JUSTO", imagem não livre. Para as imagens públicas, use image_catalog.py find.
 """
 
-import argparse, json, os, subprocess, sys
+import argparse
+import collections
+import json
+import subprocess
+import sys
+from pathlib import Path
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-CAT = os.path.join(ROOT, "database", "image_catalog.json")
-ap = argparse.ArgumentParser()
-ap.add_argument("palavras", nargs="*")
-ap.add_argument("--kind")
-ap.add_argument("--aspect")
-ap.add_argument("--min-width", type=int, default=0)
-ap.add_argument("--all", action="store_true", help="inclui imagens low (descartadas)")
-ap.add_argument("--strict", action="store_true", help="só imagens verificadas (ok), sem as marcadas check")
-ap.add_argument("--sheet")
-ap.add_argument("--subjects", action="store_true")
-a = ap.parse_args()
-cat = json.load(open(CAT, encoding="utf8"))
-if a.subjects:
-    cont = {}
-    for v in cat["images"].values():
-        if a.all or not v.get("quality", "ok").startswith("low"):
-            cont[v["subject"]] = cont.get(v["subject"], 0) + 1
-    for s in sorted(cont):
-        print(f"{s:34} {cont[s]}")
-    sys.exit(0)
-toks = [t.lower() for t in a.palavras]
-res = []
-for name, v in cat["images"].items():
-    q = v.get("quality", "ok")
-    if not a.all and q.startswith("low"):
-        continue
-    if a.strict and q != "ok":
-        continue
-    if a.kind and v["kind"] != a.kind:
-        continue
-    if a.aspect and v["aspect_class"] != a.aspect:
-        continue
-    if v["width"] < a.min_width:
-        continue
-    hay = " ".join([v["subject"].replace("_", " "), name.replace("_", " "), " ".join(v.get("tags", [])), v.get("description", "")]).lower()
-    if all(t in hay for t in toks):
-        res.append(v)
-res.sort(key=lambda v: (v["subject"], v["kind"], v["name"]))
-for v in res:
-    q = v.get("quality", "ok")
-    print(f"{v['name']:38} {v['width']:>5}x{v['height']:<5} {v['kind']:5} {v['aspect_class']:9} {'CONFIRA ' if q.startswith('check') else ''}{'USO-JUSTO ' if v['nonfree'] else ''}{v['license'][:28]}")
-print(f"\n{len(res)} imagem(ns)")
-if a.sheet and res:
-    pats = ",".join(v["name"] + ".*" for v in res[:60])
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "sheet.py"), pats, a.sheet])
+ROOT = Path(__file__).resolve().parents[2]
+CATALOG = ROOT / "database" / "image_catalog.json"
+# Máximo de imagens na folha de contato
+SHEET_LIMIT = 60
+
+
+def quality_of(entry):
+    """Qualidade registrada; sem registro, vale "ok"."""
+    return entry.get("quality", "ok")
+
+
+def searchable_text(name, entry):
+    """Texto onde as palavras são procuradas."""
+    parts = [entry["subject"].replace("_", " "), name.replace("_", " "), *entry.get("tags", []), entry.get("description", "")]
+    return " ".join(parts).lower()
+
+
+def search(images, words, kind=None, aspect=None, min_width=0, strict=False, include_low=False):
+    """Imagens que têm todas as palavras e passam nos filtros, por assunto, tipo e nome."""
+    found = []
+    for name, entry in images.items():
+        quality = quality_of(entry)
+        wrong_quality = (quality.startswith("low") and not include_low) or (strict and quality != "ok")
+        wrong_shape = (kind and entry["kind"] != kind) or (aspect and entry["aspect_class"] != aspect) or entry["width"] < min_width
+        if not wrong_quality and not wrong_shape and all(word.lower() in searchable_text(name, entry) for word in words):
+            found.append(entry)
+    return sorted(found, key=lambda entry: (entry["subject"], entry["kind"], entry["name"]))
+
+
+def subject_counts(images, include_low=False):
+    """Quantidade de imagens por assunto."""
+    return collections.Counter(entry["subject"] for entry in images.values() if include_low or not quality_of(entry).startswith("low"))
+
+
+def describe(entry):
+    """Linha do resultado."""
+    flags = ("CONFIRA " if quality_of(entry).startswith("check") else "") + ("USO-JUSTO " if entry["nonfree"] else "")
+    return f"{entry['name']:38} {entry['width']:>5}x{entry['height']:<5} {entry['kind']:5} {entry['aspect_class']:9} {flags}{entry['license'][:28]}"
+
+
+def main(arguments=None):
+    """Busca e mostra o resultado."""
+    parser = argparse.ArgumentParser(description="Busca no catálogo do banco de imagens")
+    parser.add_argument("words", nargs="*")
+    parser.add_argument("--kind")
+    parser.add_argument("--aspect")
+    parser.add_argument("--min-width", type=int, default=0)
+    parser.add_argument("--all", action="store_true", help="inclui as descartadas")
+    parser.add_argument("--strict", action="store_true", help="só as verificadas")
+    parser.add_argument("--sheet")
+    parser.add_argument("--subjects", action="store_true")
+    options = parser.parse_args(arguments)
+    images = json.loads(CATALOG.read_text(encoding="utf8"))["images"]
+    if options.subjects:
+        for subject, count in sorted(subject_counts(images, options.all).items()):
+            print(f"{subject:34} {count}")
+        return
+    found = search(images, options.words, options.kind, options.aspect, options.min_width, options.strict, options.all)
+    print("\n".join(describe(entry) for entry in found))
+    print(f"\n{len(found)} imagem(ns)")
+    if options.sheet and found:
+        patterns = ",".join(f"{entry['name']}.*" for entry in found[:SHEET_LIMIT])
+        subprocess.run([sys.executable, str(Path(__file__).with_name("sheet.py")), patterns, options.sheet], check=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -11,6 +11,7 @@ _lock = threading.Lock()
 
 
 def log(user: str, action: str, target: str = "", detail: str = "") -> None:
+    """Acrescenta uma linha ao registro de auditoria."""
     row = dict(ts=time.strftime("%Y-%m-%d %H:%M:%S"), user=user, action=action, target=target, detail=detail[:500])
     with _lock:
         with FILE.open("a", encoding="utf8") as f:
@@ -18,6 +19,7 @@ def log(user: str, action: str, target: str = "", detail: str = "") -> None:
 
 
 def tail(n: int = 200, q: str = "") -> list:
+    """Últimas `n` linhas, da mais nova para a mais velha; `q` filtra pelo texto."""
     if not FILE.exists():
         return []
     rows = []

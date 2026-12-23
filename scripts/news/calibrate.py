@@ -25,7 +25,7 @@ import plan_cuts as _pc
 
 _z = np.load(os.path.join(work, "features.npz"))
 _P = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "news_params.json")))
-words = [(w["s"], w["e"], w["w"]) for w in _pc.ajusta_palavras(_pc.carrega_palavras(tr), {k: _z[k] for k in _z.files}, _P)]
+words = [(w["s"], w["e"], w["w"]) for w in _pc.tighten_words(_pc.load_words(tr), {k: _z[k] for k in _z.files}, _P)]
 dur = mine["stats"]["dur_s"]
 gk, d = kept_segments(args.draft)
 G = rem_from_kept(gk, max(m["duration"] for m in d["materials"]["videos"]) / 1e6)
@@ -42,7 +42,7 @@ def txt(a, b):
     return " ".join(w for s, e, w in words if s >= a - 0.05 and e <= b + 0.05)
 
 
-def dentro_palavra(t):
+def distance_to_word(t):
     """Distância (s) até a palavra mais próxima; 0 se o ponto cai dentro de uma palavra."""
     return min((0.0 if s <= t <= e else min(abs(t - s), abs(t - e))) for s, e, _ in words)
 
@@ -56,34 +56,34 @@ print(f"RECALL (pontos do usuário reproduzidos ±{args.tol}s): {sum(rec)}/{len(
 print(f"PRECISÃO (pontos automáticos que o usuário também fez): {sum(pre)}/{len(mp)} = {100 * sum(pre) / max(1, len(mp)):.0f}%")
 
 
-def casa(r, R):
+def has_match(r, R):
     """Remoção r tem par em R com as DUAS bordas ≤ tol?"""
     return any(abs(r[0] - q[0]) <= args.tol and abs(r[1] - q[1]) <= args.tol for q in R)
 
 
-def palavras_removidas(R):
+def removed_word_indexes(R):
     """Índices das palavras cujo MEIO cai dentro de alguma remoção."""
     return {i for i, (s_, e_, _) in enumerate(words) if any(a <= (s_ + e_) / 2 <= b for a, b in R)}
 
 
-gw, mw = palavras_removidas(G), palavras_removidas(M)
+gw, mw = removed_word_indexes(G), removed_word_indexes(M)
 inter = len(gw & mw)
 print(f"PALAVRAS removidas — usuário {len(gw)} · skill {len(mw)} · em comum {inter}: recall {100 * inter / max(1, len(gw)):.0f}% · precisão {100 * inter / max(1, len(mw)):.0f}%")
-iguais = [r for r in G if casa(r, M)]
-perdidas = [r for r in G if not casa(r, M)]
-extras = [r for r in M if not casa(r, G) and r[0] > 0.01 and r[1] < dur - 0.05]
-print(f"\nREMOÇÕES iguais: {len(iguais)} · SÓ DO USUÁRIO (perdidas): {len(perdidas)} · SÓ AUTOMÁTICAS (extras): {len(extras)}")
+equal_cuts = [r for r in G if has_match(r, M)]
+missed_cuts = [r for r in G if not has_match(r, M)]
+extras = [r for r in M if not has_match(r, G) and r[0] > 0.01 and r[1] < dur - 0.05]
+print(f"\nREMOÇÕES iguais: {len(equal_cuts)} · SÓ DO USUÁRIO (perdidas): {len(missed_cuts)} · SÓ AUTOMÁTICAS (extras): {len(extras)}")
 print("\n--- PERDIDAS (usuário cortou, a skill não) ---")
-for a, b in perdidas:
+for a, b in missed_cuts:
     print(f"  {a:7.2f}–{b:7.2f} ({b - a:5.1f}s) «{txt(a, b)[:150]}»")
 print("\n--- EXTRAS (a skill cortou, o usuário não) ---")
 for a, b in extras:
-    motivo = next((r["reason"] for r in mine["removed"] if abs(r["start"] - a) < 1e-6), "?")
-    print(f"  {a:7.2f}–{b:7.2f} ({b - a:5.1f}s) [{motivo}] «{txt(a, b)[:150]}»")
-dp = [(t, dentro_palavra(t)) for t in mp]
-ruins = [(t, m) for t, m in dp if m < 0.08]
-print(f"\nCORTES AUTOMÁTICOS a < 80 ms de palavra: {len(ruins)}/{len(mp)} {[(round(t, 2), round(m * 1000)) for t, m in ruins][:10]}")
-dpg = [(t, dentro_palavra(t)) for t in gp]
+    reason_text = next((r["reason"] for r in mine["removed"] if abs(r["start"] - a) < 1e-6), "?")
+    print(f"  {a:7.2f}–{b:7.2f} ({b - a:5.1f}s) [{reason_text}] «{txt(a, b)[:150]}»")
+dp = [(t, distance_to_word(t)) for t in mp]
+bad_items = [(t, m) for t, m in dp if m < 0.08]
+print(f"\nCORTES AUTOMÁTICOS a < 80 ms de palavra: {len(bad_items)}/{len(mp)} {[(round(t, 2), round(m * 1000)) for t, m in bad_items][:10]}")
+dpg = [(t, distance_to_word(t)) for t in gp]
 print(f"(referência: cortes do usuário a < 80 ms de palavra: {sum(1 for _, m in dpg if m < 0.08)}/{len(gp)})")
 if args.json:
-    json.dump(dict(recall=sum(rec) / max(1, len(gp)), precision=sum(pre) / max(1, len(mp)), perdidas=perdidas, extras=extras, iguais=iguais, cortes_em_palavra=len(ruins)), open(args.json, "w"), indent=1)
+    json.dump(dict(recall=sum(rec) / max(1, len(gp)), precision=sum(pre) / max(1, len(mp)), perdidas=missed_cuts, extras=extras, iguais=equal_cuts, cortes_em_palavra=len(bad_items)), open(args.json, "w"), indent=1)

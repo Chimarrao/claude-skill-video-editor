@@ -42,7 +42,7 @@ MIN_SIDE = dict(logo=120, tela=480, foto=360, obj=300)
 
 def http(url, tries=4, binary=False):
     """GET com User-Agent identificável e retentativa: respeita o `Retry-After` do servidor em 429/5xx (espera crescente)."""
-    espera = 4.0
+    wait_seconds = 4.0
     for k in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*"})
@@ -52,17 +52,17 @@ def http(url, tries=4, binary=False):
         except urllib.error.HTTPError as e:
             if e.code in (429, 500, 502, 503, 504):
                 retry = e.headers.get("Retry-After")
-                pausa = min(float(retry), 90) if retry and retry.replace(".", "").isdigit() else espera
-                print(f"   (http {e.code}; espera {pausa:.0f}s) {url[:80]}", flush=True)
-                time.sleep(pausa)
-                espera *= 2
+                pause_seconds = min(float(retry), 90) if retry and retry.replace(".", "").isdigit() else wait_seconds
+                print(f"   (http {e.code}; espera {pause_seconds:.0f}s) {url[:80]}", flush=True)
+                time.sleep(pause_seconds)
+                wait_seconds *= 2
                 continue
             if e.code == 404:
                 return None
             raise
         except Exception:
-            time.sleep(espera)
-            espera *= 2
+            time.sleep(wait_seconds)
+            wait_seconds *= 2
     return None
 
 
@@ -155,6 +155,7 @@ def commons_search(query, limit=25):
 
 
 def norm_tokens(s):
+    """Palavras de um texto, em minúsculas e só com letras sem acento e números."""
     return [t for t in re.split(r"[^a-z0-9]+", s.lower()) if t]
 
 
@@ -191,7 +192,7 @@ def save_catalog(cat, shard=None, base=None):
 def merge_shards():
     """Junta os catálogos dos workers no principal. Duplicata por SHA-1 só é descartada se for outro NOME de arquivo (nunca apaga o arquivo de um nome já catalogado)."""
     cat = load_catalog()
-    vistos = {v["sha1"]: k for k, v in cat["images"].items()}
+    seen_keys = {v["sha1"]: k for k, v in cat["images"].items()}
     base = os.path.dirname(CATALOG)
     for f in sorted(os.listdir(base)):
         if re.match(r"image_catalog\.\d+\.json$", f):
@@ -199,12 +200,12 @@ def merge_shards():
             for k, v in extra["images"].items():
                 if k in cat["images"]:
                     continue
-                if v["sha1"] in vistos:
+                if v["sha1"] in seen_keys:
                     for g in os.listdir(LIB):
-                        if g.startswith(k + ".") and k != vistos[v["sha1"]]:
+                        if g.startswith(k + ".") and k != seen_keys[v["sha1"]]:
                             os.remove(os.path.join(LIB, g))
                     continue
-                vistos[v["sha1"]] = k
+                seen_keys[v["sha1"]] = k
                 cat["images"][k] = v
             for k, v in extra["subjects"].items():
                 cat["subjects"][k] = v
@@ -217,34 +218,34 @@ def repair(shard_k=0, shard_n=1):
     """Rebaixa os arquivos que estão no catálogo mas não existem em `images/private/originals/` (por título do arquivo, em lotes de 40), conferindo o SHA-1."""
     cat = load_catalog()
     files = set(os.listdir(LIB)) if os.path.isdir(LIB) else set()
-    faltam = sorted(k for k, v in cat["images"].items() if v["file"] not in files)
-    faltam = faltam[shard_k::shard_n]
-    print(f"{len(faltam)} arquivos a rebaixar (worker {shard_k}/{shard_n})", flush=True)
+    missing_items = sorted(k for k, v in cat["images"].items() if v["file"] not in files)
+    missing_items = missing_items[shard_k::shard_n]
+    print(f"{len(missing_items)} arquivos a rebaixar (worker {shard_k}/{shard_n})", flush=True)
     os.makedirs(LIB, exist_ok=True)
-    por_host = {}
-    for k in faltam:
+    by_host = {}
+    for k in missing_items:
         host, _, title = cat["images"][k]["source_key"].partition(":")
-        por_host.setdefault(host, []).append((k, title))
-    ok = ruins = 0
-    for host, itens in por_host.items():
-        for i in range(0, len(itens), 40):
-            lote = itens[i : i + 40]
-            d = api(host, action="query", titles="|".join(t for _, t in lote), prop="imageinfo", iiprop="url|size|mime|extmetadata", iiurlwidth=1280)
+        by_host.setdefault(host, []).append((k, title))
+    ok = bad_items = 0
+    for host, item_rows in by_host.items():
+        for i in range(0, len(item_rows), 40):
+            batch_items = item_rows[i : i + 40]
+            d = api(host, action="query", titles="|".join(t for _, t in batch_items), prop="imageinfo", iiprop="url|size|mime|extmetadata", iiurlwidth=1280)
             infos = {}
             for p in (d.get("query", {}).get("pages") or []):
                 it = info_to_item(p, host)
                 if it:
                     infos[it["title"]] = it
-            for k, t in lote:
+            for k, t in batch_items:
                 v = cat["images"][k]
                 it = infos.get(t)
                 if not it:
-                    ruins += 1
+                    bad_items += 1
                     print(f"   ? sem info: {t}", flush=True)
                     continue
                 data, ext = download(it)
                 if not data:
-                    ruins += 1
+                    bad_items += 1
                     continue
                 name = f"{k}.{v['file'].rsplit('.', 1)[1]}"
                 open(os.path.join(LIB, name), "wb").write(data)
@@ -253,7 +254,7 @@ def repair(shard_k=0, shard_n=1):
                     print(f"   ~ {name}: conteúdo mudou na fonte (SHA-1 diferente)", flush=True)
                 if ok % 25 == 0:
                     print(f"   {ok} rebaixados", flush=True)
-    print(f"reparo: {ok} rebaixados, {ruins} falharam")
+    print(f"reparo: {ok} rebaixados, {bad_items} falharam")
 
 
 def aspect_class(w, h):
@@ -348,6 +349,7 @@ def harvest(subject, cat, quotas):
 
 
 def main():
+    """Lê as opções e colhe, lista, junta ou conserta o catálogo."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", help="slugs separados por vírgula")
     ap.add_argument("--list", action="store_true")

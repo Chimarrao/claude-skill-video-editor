@@ -1,100 +1,52 @@
 #!/usr/bin/env python3
-"""Proxies leves (640x360, sem áudio, corte "cobrir" 16:9) SÓ dos trechos escolhidos, para a prévia do B-roll no editor do Motion Canvas.
-Uso (na pasta animacao/): python generate_proxies.py   (lê src/scenes/broll.json; grava src/videos/clip_NN.mp4 e src/videos/filler.mp4)
-Não mexe nos vídeos originais nem na montagem do CapCut."""
+"""Gera versões leves (640x360, sem áudio) só dos trechos de B-roll escolhidos, para a prévia no editor de animação.
 
-import json, os, subprocess, sys
+Uso, em animacao/: generate_proxies.py     (lê src/scenes/broll.json; grava src/videos/clip_NN.mp4 e filler.mp4)
+Não mexe nos vídeos originais nem na montagem do CapCut.
+"""
+
+import json
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
-CLIPS = json.load(open("src/scenes/broll.json"))
-os.makedirs("src/videos", exist_ok=True)
-VF = "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=30"
+VIDEOS = Path("src/videos")
+FILLER = Path(__file__).resolve().parents[2] / "assets" / "brand" / "background_filler.mp4"
+# Preenche 640x360 cortando o excesso, a 30 quadros por segundo
+VIDEO_FILTER = "scale=640:360:force_original_aspect_ratio=increase,crop=640:360,fps=30"
+ENCODING = ["-an", "-vf", VIDEO_FILTER, "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", "-g", "30"]
+WORKERS = 4
 
 
-def build_proxy(index):
-    """Gera (ou reaproveita, se a assinatura arquivo/in/out não mudou) o proxy 640x360 do clipe `index`."""
-    clip = CLIPS[index]
-    output = f"src/videos/clip_{index+1:02d}.mp4"
-    # a assinatura (arquivo, in, out) evita reaproveitar um proxy antigo quando o plano muda e o índice NN passa a apontar para outro trecho
-    signature = f"{clip['file']}|{clip['in']}|{clip['out']}"
-    sig_file = output + ".src"
-    if os.path.exists(output) and os.path.exists(sig_file) and open(sig_file).read() == signature:
+def signature_of(clip):
+    """Identifica o trecho: se o plano mudar e o número apontar para outro trecho, a versão leve antiga não serve."""
+    return f"{clip['file']}|{clip['in']}|{clip['out']}"
+
+
+def build_proxy(number, clip):
+    """Gera a versão leve de um clipe, ou reaproveita se o trecho for o mesmo."""
+    output = VIDEOS / f"clip_{number:02d}.mp4"
+    signature_file = output.with_name(f"{output.name}.src")
+    if output.exists() and signature_file.exists() and signature_file.read_text(encoding="utf8") == signature_of(clip):
         return output
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-ss",
-            str(clip["in"]),
-            "-t",
-            str(round(clip["out"] - clip["in"], 3)),
-            "-i",
-            clip["file"],
-            "-an",
-            "-vf",
-            VF,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "30",
-            "-pix_fmt",
-            "yuv420p",
-            "-g",
-            "30",
-            output,
-        ],
-        check=True,
-    )
-    open(sig_file, "w").write(signature)
+    span = ["-ss", str(clip["in"]), "-t", str(round(clip["out"] - clip["in"], 3))]
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *span, "-i", clip["file"], *ENCODING, str(output)], check=True)
+    signature_file.write_text(signature_of(clip), encoding="utf8")
     return output
 
 
-def build_filler():
-    """Gera o proxy do vídeo de preenchimento a partir do asset da skill."""
-    current = os.path.abspath(".")
-    while current != "/":
-        asset = os.path.join(
-            current, ".claude", "skills", "animacao-narracao", "assets", "brand", "background_filler.mp4"
-        )
-        if os.path.exists(asset):
-            break
-        current = os.path.dirname(current)
-    output = "src/videos/filler.mp4"
-    if not os.path.exists(output):
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-v",
-                "error",
-                "-i",
-                asset,
-                "-an",
-                "-vf",
-                VF,
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "30",
-                "-pix_fmt",
-                "yuv420p",
-                "-g",
-                "30",
-                output,
-            ],
-            check=True,
-        )
+def main():
+    """Gera todas as versões leves e o preenchimento."""
+    clips = json.loads(Path("src/scenes/broll.json").read_text(encoding="utf8"))
+    VIDEOS.mkdir(parents=True, exist_ok=True)
+    with ThreadPoolExecutor(WORKERS) as executor:
+        list(executor.map(build_proxy, range(1, len(clips) + 1), clips))
+    filler = VIDEOS / "filler.mp4"
+    if not filler.exists():
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(FILLER), *ENCODING, str(filler)], check=True)
+    megabytes = sum(path.stat().st_size for path in VIDEOS.iterdir()) / 1e6
+    print(f"{len(clips)} proxies + preenchimento em {VIDEOS}/ ({megabytes:.0f} MB)")
 
 
-with ThreadPoolExecutor(4) as executor:
-    list(executor.map(build_proxy, range(len(CLIPS))))
-build_filler()
-print(
-    f"{len(CLIPS)} proxies + preenchimento em src/videos/ ({sum(os.path.getsize('src/videos/'+f) for f in os.listdir('src/videos'))/1e6:.0f} MB)"
-)
+if __name__ == "__main__":
+    main()

@@ -3,7 +3,7 @@
 Rode em animacao/ depois de `plan.py` + (opcional) o teste verde. Cada mutação deve FALHAR na regra indicada.
 """
 
-import json, os, shutil, subprocess, sys, tempfile
+import json, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

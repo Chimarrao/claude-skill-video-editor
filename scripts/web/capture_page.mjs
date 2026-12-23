@@ -8,6 +8,10 @@
 // - `--find "texto1|texto2"` devolve em `marks` a caixa (x,y,w,h em px CSS) onde cada texto aparece, para destacar na animação.
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
+import {existsSync} from 'node:fs';
+// Chrome do sistema, no macOS ou no Linux; a variável CHROME tem prioridade
+const CHROME_PATHS = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+const chromePath = CHROME_PATHS.find((path) => path && existsSync(path));
 
 const args = process.argv.slice(2);
 const url = args[0];
@@ -26,7 +30,7 @@ const WAIT = +opt('wait', 2500);
 const SCALE = +opt('scale', 1.5);
 const DARK = args.includes('--dark');
 const FIND = (opt('find', '') || '').split('|').filter(Boolean);
-const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const chrome = chromePath;
 
 const browser = await puppeteer.launch({
   executablePath: chrome,

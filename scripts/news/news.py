@@ -13,10 +13,9 @@ SK = os.path.abspath(os.path.join(HERE, "..", ".."))
 ROOT = os.environ.get("NEWS_ROOT") or os.path.abspath(os.path.join(SK, "..", "..", "..", "News"))
 PY = sys.executable
 sys.path.insert(0, HERE)
-from news_lib import achar_candidatos
 
 
-def pasta_ep(nn):
+def find_episode(nn):
     """Pasta `NN - <tema>` do episódio."""
     c = sorted(glob.glob(os.path.join(ROOT, f"{int(nn):02d} - *")))
     if len(c) != 1:
@@ -32,12 +31,13 @@ def run(cmd, **kw):
         sys.exit(r.returncode)
 
 
-def fundido(pasta):
+def merged_file(episode_dir):
     """Arquivo `-limpo.mov` gerado pelo passo 1 (relatório fuse_report.json)."""
-    return json.load(open(os.path.join(pasta, "work", "fuse_report.json")))["out"]
+    return json.load(open(os.path.join(episode_dir, "work", "fuse_report.json")))["out"]
 
 
 def main():
+    """Roda a etapa pedida: prepare, cut ou deliver."""
     ap = argparse.ArgumentParser()
     ap.add_argument("etapa", choices=["prepare", "cut", "deliver"])
     ap.add_argument("nn")
@@ -45,29 +45,29 @@ def main():
     ap.add_argument("--wav")
     ap.add_argument("--vocab", default="", help="vocabulário da notícia (nomes, empresas, siglas) para a transcrição")
     a = ap.parse_args()
-    pasta = pasta_ep(a.nn)
-    tema = os.path.basename(pasta).split(" - ", 1)[1]
-    nome = f"News {int(a.nn):02d} - {tema}"
-    w = os.path.join(pasta, "work")
+    episode_dir = find_episode(a.nn)
+    topic = os.path.basename(episode_dir).split(" - ", 1)[1]
+    project_name = f"News {int(a.nn):02d} - {topic}"
+    w = os.path.join(episode_dir, "work")
     os.makedirs(w, exist_ok=True)
     if a.etapa == "prepare":
-        cmd = [PY, os.path.join(HERE, "fuse_audio.py"), pasta] + (["--video", a.video] if a.video else []) + (["--wav", a.wav] if a.wav else [])
+        cmd = [PY, os.path.join(HERE, "fuse_audio.py"), episode_dir] + (["--video", a.video] if a.video else []) + (["--wav", a.wav] if a.wav else [])
         run(cmd)
-        f = fundido(pasta)
+        f = merged_file(episode_dir)
         run([PY, os.path.join(HERE, "media_features.py"), f, os.path.join(w, "features.npz")])
-        run(["bash", os.path.join(HERE, "transcribe_news.sh"), pasta, f, a.vocab or tema])
+        run(["bash", os.path.join(HERE, "transcribe_news.sh"), episode_dir, f, a.vocab or topic])
     elif a.etapa == "cut":
-        run([PY, os.path.join(HERE, "plan_cuts.py"), pasta])
-        run([PY, os.path.join(HERE, "report_cuts.py"), pasta, "--nome", nome])
+        run([PY, os.path.join(HERE, "plan_cuts.py"), episode_dir])
+        run([PY, os.path.join(HERE, "report_cuts.py"), episode_dir, "--nome", project_name])
         print("AGORA: leia cortes.md e work/transcription.txt, revise (regras 3 e 6 = CONFIRA) e, se mudar algo, grave work/edits.json e rode `cut` de novo.")
     else:
-        f = fundido(pasta)
+        f = merged_file(episode_dir)
         cuts = os.path.join(w, "cuts.json")
-        previa = os.path.join(pasta, "PRONTO_auto.mp4")
-        run([PY, os.path.join(HERE, "render_preview.py"), f, cuts, previa])
-        run([PY, os.path.join(HERE, "build_news_draft.py"), f, cuts, nome])
-        run([PY, os.path.join(HERE, "validate_news.py"), pasta, f, previa, "--transcribe"])
-        run([PY, os.path.join(HERE, "report_cuts.py"), pasta, "--nome", nome])
+        preview_file = os.path.join(episode_dir, "PRONTO_auto.mp4")
+        run([PY, os.path.join(HERE, "render_preview.py"), f, cuts, preview_file])
+        run([PY, os.path.join(HERE, "build_news_draft.py"), f, cuts, project_name])
+        run([PY, os.path.join(HERE, "validate_news.py"), episode_dir, f, preview_file, "--transcribe"])
+        run([PY, os.path.join(HERE, "report_cuts.py"), episode_dir, "--nome", project_name])
 
 
 if __name__ == "__main__":

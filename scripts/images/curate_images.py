@@ -6,7 +6,7 @@ para o tipo, ou quase-duplicata (dHash) de outra do mesmo assunto. NÃO apaga na
 Uso: python curate_images.py [--only slug,slug]   (recalcula e grava database/image_catalog.json)
 """
 
-import argparse, json, os, sys
+import argparse, json, os
 import numpy as np
 from PIL import Image
 
@@ -21,7 +21,7 @@ def dhash(im, n=8):
     return (g[:, 1:] > g[:, :-1]).flatten()
 
 
-def analisa(path, kind):
+def assess_image(path, kind):
     """Devolve (motivo ou None, hash) para um arquivo."""
     try:
         im = Image.open(path)
@@ -37,8 +37,8 @@ def analisa(path, kind):
         return "quase transparente", None
     rgb = np.asarray(small.convert("RGB"), dtype=np.float32)
     lum = rgb.mean(axis=2)
-    visivel = lum[a > 0.1]
-    if visivel.std() < 5 and kind != "logo":
+    visible = lum[a > 0.1]
+    if visible.std() < 5 and kind != "logo":
         return "lisa/sem informação", None
     r = w / h
     if r > 8 or r < 0.12:
@@ -53,6 +53,7 @@ def analisa(path, kind):
 
 
 def main():
+    """Avalia as imagens (todas ou só os assuntos de --only) e grava a qualidade no catálogo."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
     args = ap.parse_args()
@@ -68,16 +69,16 @@ def main():
         if not os.path.exists(path):
             v["quality"] = "low:arquivo ausente"
             continue
-        motivo, hs = analisa(path, v["kind"])
-        if not motivo and hs is not None:
-            for outro, ho in hashes.get(v["subject"], []):
+        reason_text, hs = assess_image(path, v["kind"])
+        if not reason_text and hs is not None:
+            for other_name, ho in hashes.get(v["subject"], []):
                 if (hs != ho).sum() <= 4:
-                    motivo = f"quase-duplicata de {outro}"
+                    reason_text = f"quase-duplicata de {other_name}"
                     break
             else:
                 hashes.setdefault(v["subject"], []).append((name, hs))
-        v["quality"] = f"low:{motivo}" if motivo else "ok"
-        n_low += bool(motivo)
+        v["quality"] = f"low:{reason_text}" if reason_text else "ok"
+        n_low += bool(reason_text)
     json.dump(cat, open(CAT, "w", encoding="utf8"), ensure_ascii=False, indent=1, sort_keys=True)
     total = len(cat["images"])
     print(f"{total} imagens: {total - n_low} ok, {n_low} marcadas low")

@@ -10,7 +10,7 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException
 
 from . import audit, auth, config
 
@@ -23,6 +23,7 @@ _lock = threading.Lock()
 
 
 def _tests() -> list:
+    """Nomes dos testes disponíveis."""
     return sorted(p.name for p in (S / "scripts" / "tests").glob("test_*.py"))
 
 
@@ -42,6 +43,7 @@ def presets() -> dict:
 
 
 def _cmd(preset: str, p: dict):
+    """Comando e pasta de uma tarefa predefinida."""
     if preset == "harvest":
         a = [PY, str(S / "scripts/images/harvest_images.py")]
         if p.get("only"):
@@ -82,6 +84,7 @@ def _cmd(preset: str, p: dict):
 
 
 def _run(job: dict, cmd: list, cwd: Path):
+    """Executa a tarefa e grava o log e o resultado."""
     log = Path(job["log"])
     env = dict(os.environ, PYTHONUNBUFFERED="1")
     with log.open("wb") as lf:
@@ -100,10 +103,12 @@ def _run(job: dict, cmd: list, cwd: Path):
 
 
 def _persist(job: dict):
+    """Grava o estado da tarefa em disco."""
     (config.JOBS_DIR / f"{job['id']}.json").write_text(json.dumps({k: v for k, v in job.items() if k != "pid"}, ensure_ascii=False), encoding="utf8")
 
 
 def start(preset: str, params: dict, user: str) -> dict:
+    """Cria a tarefa e a põe para rodar em segundo plano."""
     cmd, cwd = _cmd(preset, params)
     jid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
     job = dict(id=jid, preset=preset, title=presets()[preset]["title"], params=params, user=user, status="running", started=time.time(), ended=None, code=None, log=str(config.JOBS_DIR / f"{jid}.log"), cmd=" ".join(map(str, cmd))[:300])
@@ -116,6 +121,7 @@ def start(preset: str, params: dict, user: str) -> dict:
 
 
 def _load_old():
+    """Recarrega as tarefas antigas; as que rodavam ficam como interrompidas."""
     for f in sorted(config.JOBS_DIR.glob("*.json")):
         try:
             j = json.loads(f.read_text(encoding="utf8"))
@@ -132,16 +138,19 @@ _load_old()
 
 @router.get("/presets")
 def get_presets(user=Depends(auth.current_user)):
+    """Tarefas disponíveis."""
     return presets()
 
 
 @router.get("")
 def list_jobs(user=Depends(auth.current_user)):
+    """Últimas 100 tarefas."""
     return sorted(JOBS.values(), key=lambda j: j["started"], reverse=True)[:100]
 
 
 @router.post("/run")
 def run(body: dict = Body(...), user=Depends(auth.editor)):
+    """Inicia uma tarefa; as que publicam exigem administrador."""
     preset = body.get("preset")
     if preset in ("publish", "git_commit", "externalize") and user["role"] != "admin":
         raise HTTPException(403, "Somente admin")
@@ -152,6 +161,7 @@ def run(body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.get("/{jid}")
 def get_job(jid: str, offset: int = 0, user=Depends(auth.current_user)):
+    """Estado e log da tarefa, a partir de `offset`."""
     j = JOBS.get(jid)
     if not j:
         raise HTTPException(404)
@@ -167,6 +177,7 @@ def get_job(jid: str, offset: int = 0, user=Depends(auth.current_user)):
 
 @router.post("/{jid}/cancel")
 def cancel(jid: str, user=Depends(auth.editor)):
+    """Interrompe uma tarefa."""
     j, p = JOBS.get(jid), PROCS.get(jid)
     if not j or not p:
         raise HTTPException(404, "Tarefa não está rodando")
@@ -181,6 +192,7 @@ def cancel(jid: str, user=Depends(auth.editor)):
 
 @router.delete("/{jid}")
 def delete_job(jid: str, user=Depends(auth.editor)):
+    """Apaga uma tarefa terminada."""
     j = JOBS.get(jid)
     if not j or j["status"] == "running":
         raise HTTPException(400, "Não existe ou está rodando")

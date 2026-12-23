@@ -19,17 +19,20 @@ for r in (system.router, images.router, subjects.router, database.router, skills
 
 @app.get("/api/health")
 def health():
+    """Diz que o servidor está no ar."""
     return dict(ok=True, skill=str(config.SKILL_ROOT), port=config.PORT)
 
 
 @app.exception_handler(Exception)
 async def unhandled(request, exc):
+    """Erro não previsto vira uma resposta legível."""
     return JSONResponse(status_code=500, content=dict(detail=f"Erro interno: {type(exc).__name__}: {exc}"))
 
 
 # front compilado (SPA): qualquer rota que não seja /api cai no index.html
 @app.get("/{path:path}")
 def spa(path: str):
+    """Entrega o front; caminhos desconhecidos caem na página principal."""
     dist = config.FRONT_DIST
     if not dist.exists():
         return JSONResponse(status_code=503, content=dict(detail="Front não compilado: rode `npm run build` em admin/frontend"))
@@ -40,6 +43,7 @@ def spa(path: str):
 
 
 def main():
+    """Sobe o servidor."""
     import threading
 
     auth.load_users()  # cria admin/admin na primeira execução

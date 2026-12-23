@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
-"""Monta um projeto NOVO no CapCut (Mac) a partir de um spec JSON: voz + B-roll (velocidade por segmento, com buracos)
-+ overlay .mov com alpha numa 2ª trilha de vídeo por cima. Baseado no gerador do VideoGen (test2/services/capcut-draft/cli.py):
-clona um draft que abre no CapCut (aqui: scripts/capcut/template_draft, cópia mínima) e reescreve draft_info.json.
+"""Monta um projeto novo no CapCut a partir de uma receita JSON: voz, B-roll com velocidade por trecho e overlay com transparência.
 
-Uso:  python3 build_draft.py spec.json [--no-backup] [--force]
-(apelidos antigos ainda aceitos: --without-backup, --force)
+Uso: build_draft.py spec.json [--no-backup] [--force]
+  --no-backup  apaga o rascunho anterior de mesmo nome em vez de guardar uma cópia
+  --force      roda mesmo com o CapCut aberto (ele reescreve rascunhos abertos)
+
 spec.json:
-{ "nome": "Título do vídeo", "voz": "/abs/pronto.wav", "overlay": "/abs/animacao/output/project.mov" | null,
-  "cover_frame": "/abs/frame.png" | null (senão extrai da voz/overlay), "preenchimento": "/abs/outro_fundo.mp4" (opcional),
-  "clipes": [ {"arquivo": "/abs/Assets/x.mp4", "in": 12.0, "out": 30.0,      # trecho da FONTE (s)
-               "velocidade": 2.0,                                           # 1.0 | 1.5 | 2.0 (aplicada no CapCut)
-               "t_start": 85.4,                                            # posição na timeline (s); buracos permitidos
-               "item": "Rust"} ] }
-Ordem das trilhas (de baixo p/ cima): 1) "preenchimento" = vídeo de preenchimento (spec "preenchimento", padrão ../../assets/fundo_preenchimento.mp4)
-contínuo cobrindo 100% da narração (cópias em sequência, última recortada, 1x, mudo) — NUNCA tem buraco (o CapCut não aceita vazio na 1ª trilha);
-2) "clipes" = os trechos de B-roll nas posições exatas, 1.5x/2x, mudos, COM buracos (onde aparece o preenchimento de baixo; é onde o usuário coloca vídeo na mão);
-3) "overlay" = .mov alpha; 4) "narracao". Opcional no spec: "janelas" e "menu_duration" (de plan.json) só para o resumo por item.
-Formato (descoberto no VideoGen e confirmado aqui): IDs = UUID MAIÚSCULO; tempos em microssegundos; mídia copiada para <draft>/media e
-referenciada por `##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##/media/<arq>`; speed no segmento + material `speeds`;
-source_timerange.duration = (out-in); target_timerange.duration = (out-in)/velocidade."""
+  name            nome do projeto
+  voice           áudio da narração
+  filler          vídeo de fundo contínuo (opcional)
+  overlay         vídeo com transparência, ou overlay_parts: [{file, start, duration}]
+  clips           [{file, in, out, speed, t_start, item}]: trecho da fonte, velocidade e posição no vídeo, em segundos
+  sfx             {file, volume}: trilha de efeitos (opcional)
+  brand           música, avatar, propaganda e vinheta (opcional; precisa do pacote privado)
+  cover_frame     imagem da capa (opcional)
+  windows         janelas do plano, só para o resumo por item
+
+Trilhas, de baixo para cima: "filler" cobre o vídeo inteiro, porque o CapCut não aceita vazio na primeira trilha; "clips" pode ter buracos;
+"overlay" fica por cima; "narration" é o áudio.
+Formato do CapCut: ids em UUID maiúsculo, tempos em microssegundos e mídia copiada para <rascunho>/media.
+Variáveis: CAPCUT_DRAFTS_DIR (pasta dos rascunhos), CAPCUT_TEST=1 (atalho em vez de cópia), CAPCUT_RESUME=1 (aproveita mídia já copiada)."""
 
 import argparse
 import json

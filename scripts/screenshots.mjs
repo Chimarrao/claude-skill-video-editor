@@ -2,11 +2,15 @@
 // Uso (copie para uma pasta com `npm i puppeteer-core`): node screenshots.mjs <frames_totais> <shots.json> [prefixo]   (shots = [[nome, segundos], ...]; 30 fps)
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
+import {existsSync} from 'node:fs';
+// Chrome do sistema, no macOS ou no Linux; a variável CHROME tem prioridade
+const CHROME_PATHS = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+const chromePath = CHROME_PATHS.find((path) => path && existsSync(path));
 const total = Number(process.argv[2]);
 const shots = JSON.parse(fs.readFileSync(process.argv[3]));
 const pref = process.argv[4] || 's_';
 const escala = 1745 / total;
-const b = await puppeteer.launch({executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--no-sandbox'], defaultViewport: {width: 1800, height: 1000}});
+const b = await puppeteer.launch({executablePath: chromePath, headless: 'new', args: ['--no-sandbox'], defaultViewport: {width: 1800, height: 1000}});
 const p = await b.newPage();
 p.on('pageerror', e => console.log('PAGEERR', e.message));
 p.on('console', m => {

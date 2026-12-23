@@ -1,91 +1,90 @@
 #!/usr/bin/env python3
-"""Análise das IMAGENS da pasta Assets/ (Webdoc com B-roll): dimensão, proporção, transparência, tamanho, uso sugerido e folha de contato.
-Uso (em animacao/): python analyze_images.py [folder] [--output images_analysis.json] [--contact-sheet sheet_images.png]
-Uso sugerido (heurística; CONFIRA a folha de contato — o conteúdo só você enxerga):
-  tela        largura >= 700 px e sem transparência → entra como Screenshot('asset:arquivo', 'legenda curta') (print/foto com legenda, parada, sem zoom)
-  low_screen  400–699 px → serve em Tela com largura reduzida (o plan.py nunca estica além da resolução)
-  logo        transparente (ou quadrada pequena) → FreeLogo/Logo/grafo (cartão branco se escuro/opaco)
-  descartar   < 400 px, ou proporção > 4:1 (banner), ou arquivo mínimo
-Nunca esticar imagem além da resolução nem aplicar zoom lento de enchimento."""
+"""Analisa as imagens de uma pasta: tamanho, proporção, transparência e uso sugerido, com folha de contato para conferir.
 
-import argparse, json, os, sys, warnings
+Uso, em animacao/: analyze_images.py [pasta=../Assets] [--output images_analysis.json] [--contact-sheet sheet_images.png]
+Usos sugeridos (é um palpite pelos números; o conteúdo só se confere na folha):
+  screen      largura de 700 px ou mais, opaca: entra como tela
+  low_screen  de 400 a 699 px: entra como tela pequena, nunca esticada
+  logo        com transparência
+  discard     menor que 400 px, ou faixa muito comprida
+"""
 
-warnings.filterwarnings("ignore")
-from PIL import Image, ImageDraw
+import argparse
+import json
+import sys
+from pathlib import Path
 
-parser = argparse.ArgumentParser()
-parser.add_argument("folder", nargs="?", default="../Assets")
-parser.add_argument("--output", default="images_analysis.json")
-parser.add_argument("--contact-sheet", default="sheet_images.png")
-args = parser.parse_args()
-EXT = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif")
-files = sorted(f for f in os.listdir(args.folder) if f.lower().endswith(EXT) and not f.startswith("."))
-results = []
-for f in files:
-    path = os.path.join(args.folder, f)
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from common.media import grid_sheet, on_background  # noqa: E402
+
+EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif")
+# Limites, em pixels, para descartar e para usar como tela cheia
+MIN_SIDE, SCREEN_WIDTH = 400, 700
+# Proporção acima da qual a imagem é uma faixa
+MAX_RATIO = 4
+# Células da folha e fundo que deixa ver a transparência
+CELL, COLUMNS, CELL_COLOR = 300, 5, (70, 70, 70)
+
+
+def has_transparency(image):
+    """A imagem tem mesmo pixels transparentes? (Ter canal alfa não basta.)"""
+    if image.mode not in ("RGBA", "LA") and "transparency" not in image.info:
+        return False
+    return image.convert("RGBA").getchannel("A").getextrema()[0] < 250
+
+
+def suggest_use(width, height, transparent):
+    """Uso sugerido pelas dimensões e pela transparência."""
+    ratio = width / height
+    if min(width, height) < MIN_SIDE or ratio > MAX_RATIO or ratio < 1 / MAX_RATIO:
+        return "discard"
+    if transparent:
+        return "logo"
+    return "screen" if width >= SCREEN_WIDTH else "low_screen"
+
+
+def analyze(path):
+    """Ficha de uma imagem; arquivo ilegível vira "discard" com o erro."""
     try:
         image = Image.open(path)
-        w, h = image.size
-        mode = image.mode
-        alpha = False
-        if mode in ("RGBA", "LA") or "transparency" in image.info:
-            # confere o canal alfa real (paleta pode enganar)
-            extreme_alpha = image.convert("RGBA").getchannel("A").getextrema()
-            alpha = extreme_alpha[0] < 250
-        rgb = image.convert("RGB").resize((32, 32))
-        px = list(rgb.getdata())
-        brightness = sum(0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in px) / len(px)
-        aspect = w / h
-        if min(w, h) < 400 or aspect > 4 or aspect < 0.25:
-            usage = "discard"
-        elif alpha:
-            usage = "logo"
-        elif w >= 700:
-            usage = "screen"
-        else:
-            usage = "low_screen"
-        if alpha and min(w, h) >= 400 and w >= 700 and aspect > 1.2:
-            usage = "logo"  # banner transparente largo: provável logo/wordmark
-        results.append(
-            dict(
-                file=f,
-                width=w,
-                height=h,
-                proportion=round(aspect, 2),
-                transparent=alpha,
-                luminosity=round(brightness),
-                kb=os.path.getsize(path) // 1024,
-                use=usage,
-            )
-        )
-    except Exception as e:
-        results.append(dict(file=f, error=str(e), use="discard"))
-json.dump(results, open(args.output, "w"), ensure_ascii=False, indent=1)
-# folha de contato para conferir o conteúdo de olho (só a imagem mostra o real)
-W, H, cols = 360, 270, 5
-rows = max(1, (len(files) + cols - 1) // cols)
-sheet = Image.new("RGB", (W * cols, H * rows), (30, 30, 30))
-draw = ImageDraw.Draw(sheet)
-for k, r in enumerate(results):
-    x, y = (k % cols) * W, (k // cols) * H
-    try:
-        image = Image.open(os.path.join(args.folder, r["file"])).convert("RGBA")
-        image.thumbnail((W - 8, H - 34))
-        # fundo cinza para ver transparência na miniatura
-        background = Image.new("RGBA", image.size, (70, 70, 70, 255))
-        background.alpha_composite(image)
-        sheet.paste(background.convert("RGB"), (x + 4, y + 4))
-    except Exception:
-        pass
-    draw.rectangle((x, y + H - 28, x + W, y + H), fill=(0, 0, 0))
-    draw.text(
-        (x + 4, y + H - 24),
-        f"{r['file'][:30]} {r.get('width','?')}x{r.get('height','?')} {r['use']}",
-        fill=(255, 255, 0),
-    )
-sheet.save(args.contact_sheet)
-print(f"{len(results)} imagens -> {args.output}, {args.contact_sheet}")
-for r in results:
-    print(
-        f"  {r['use']:10s} {r.get('width','?')}x{r.get('height','?')} {'alfa ' if r.get('transparent') else ''}{r['file']}"
-    )
+        transparent = has_transparency(image)
+        pixels = image.convert("L").resize((32, 32))
+    except (OSError, ValueError) as error:
+        return {"file": path.name, "error": str(error), "use": "discard"}
+    width, height = image.size
+    brightness = sum(value * count for value, count in enumerate(pixels.histogram())) / (32 * 32)
+    return {
+        "file": path.name, "width": width, "height": height, "proportion": round(width / height, 2), "transparent": transparent,
+        "luminosity": round(brightness), "kb": path.stat().st_size // 1024, "use": suggest_use(width, height, transparent),
+    }
+
+
+def sheet_cell(folder, result):
+    """Miniatura e legenda de uma ficha."""
+    caption = f"{result['file'][:30]} {result.get('width', '?')}x{result.get('height', '?')} {result['use']}"
+    if "error" in result:
+        return None, caption
+    return on_background(Image.open(folder / result["file"]), CELL, CELL_COLOR), caption
+
+
+def main(arguments=None):
+    """Analisa a pasta, grava as fichas e a folha."""
+    parser = argparse.ArgumentParser(description="Analisa as imagens de uma pasta")
+    parser.add_argument("folder", nargs="?", default="../Assets", type=Path)
+    parser.add_argument("--output", default="images_analysis.json", type=Path)
+    parser.add_argument("--contact-sheet", default="sheet_images.png")
+    options = parser.parse_args(arguments)
+    files = sorted(path for path in options.folder.iterdir() if path.suffix.lower() in EXTENSIONS and not path.name.startswith("."))
+    results = [analyze(path) for path in files]
+    options.output.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf8")
+    grid_sheet([sheet_cell(options.folder, result) for result in results], COLUMNS, CELL, CELL).save(options.contact_sheet)
+    print(f"{len(results)} imagens -> {options.output}, {options.contact_sheet}")
+    for result in results:
+        alpha = "alfa " if result.get("transparent") else ""
+        print(f"  {result['use']:10s} {result.get('width', '?')}x{result.get('height', '?')} {alpha}{result['file']}")
+
+
+if __name__ == "__main__":
+    main()

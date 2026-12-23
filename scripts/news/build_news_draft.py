@@ -18,6 +18,7 @@ f2us = lambda n: int(round(n * 1_000_000 / FPS))
 
 
 def main():
+    """Cria o projeto do CapCut com os trechos mantidos; nunca sobrescreve um existente."""
     ap = argparse.ArgumentParser()
     ap.add_argument("fundido")
     ap.add_argument("cuts")

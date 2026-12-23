@@ -1,5 +1,9 @@
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
+import {existsSync} from 'node:fs';
+// Chrome do sistema, no macOS ou no Linux; a variável CHROME tem prioridade
+const CHROME_PATHS = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+const chromePath = CHROME_PATHS.find((path) => path && existsSync(path));
 try {
   const preview = JSON.parse(fs.readFileSync('src/scenes/preview.json', 'utf8'));
   if (preview.active)
@@ -9,7 +13,7 @@ try {
 } catch (e) {}
 const OUT = process.env.OUT || '/tmp/none';
 const browser = await puppeteer.launch({
-  executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  executablePath: chromePath,
   headless: 'new',
   args: [
     '--no-sandbox',

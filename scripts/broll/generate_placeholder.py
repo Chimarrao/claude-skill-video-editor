@@ -1,63 +1,62 @@
 #!/usr/bin/env python3
-"""Gera um vídeo-placeholder (fundo escuro + texto) para trechos SEM B-roll aproveitável, para o usuário trocar à mão no CapCut.
-Uso: generate_placeholder.py "<subject>" --output ../Assets/_placeholders/ph_x.mp4 [--duration 60] [--detail "o que colocar aqui"]
-No plan_data.py use como clipe normal: ('item', '<saida>', 0, <dur_do_trecho>, 1.0, <t_start>)."""
+"""Gera um vídeo de aviso (fundo escuro e texto) para trechos sem B-roll aproveitável, que o usuário troca à mão no CapCut.
 
-import argparse, os, subprocess
+Uso: generate_placeholder.py "<assunto>" --output ph.mp4 [--duration 60] [--detail "o que colocar aqui"]
+"""
+
+import argparse
+import subprocess
+import tempfile
+from pathlib import Path
+
 from PIL import Image, ImageDraw, ImageFont
 
-parser = argparse.ArgumentParser()
-parser.add_argument("subject")
-parser.add_argument("--output", required=True)
-parser.add_argument("--duration", type=float, default=60)
-parser.add_argument("--detail", default="")
-args = parser.parse_args()
-os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)
-img = Image.new("RGB", (1920, 1080), (46, 20, 20))
-draw = ImageDraw.Draw(img)
+WIDTH, HEIGHT, FPS = 1920, 1080, 30
+BACKGROUND, ACCENT = (46, 20, 20), (249, 38, 114)
+# Fontes do macOS e do Linux, na ordem de preferência
+FONTS = (
+    "/System/Library/Fonts/Helvetica.ttc",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+)
 
 
 def load_font(size):
-    # procura fonte do sistema para o texto ficar legível
-    """Procura uma fonte do sistema para o texto ficar legível."""
-    for f in ("/System/Library/Fonts/Helvetica.ttc", "/System/Library/Fonts/Supplemental/Arial.ttf"):
-        if os.path.exists(f):
-            return ImageFont.truetype(f, size)
-    return ImageFont.load_default()
+    """Primeira fonte do sistema que existir, para o texto ficar legível."""
+    path = next((font for font in FONTS if Path(font).exists()), None)
+    return ImageFont.truetype(path, size) if path else ImageFont.load_default(size)
 
 
-draw.rectangle((60, 60, 1860, 1020), outline=(249, 38, 114), width=8)
-draw.text((960, 380), "B-ROLL MANUAL", font=load_font(120), fill=(249, 38, 114), anchor="mm")
-draw.text((960, 540), args.subject, font=load_font(72), fill=(255, 255, 255), anchor="mm")
-if args.detail:
-    draw.text((960, 650), args.detail, font=load_font(44), fill=(200, 200, 200), anchor="mm")
-draw.text(
-    (960, 900), "substitua este trecho por um vídeo seu", font=load_font(40), fill=(150, 150, 150), anchor="mm"
-)
-png_path = args.output + ".png"
-img.save(png_path)
-subprocess.run(
-    [
-        "ffmpeg",
-        "-y",
-        "-loop",
-        "1",
-        "-framerate",
-        "30",
-        "-t",
-        str(args.duration),
-        "-i",
-        png_path,
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        "-r",
-        "30",
-        args.output,
-    ],
-    capture_output=True,
-    check=True,
-)
-os.remove(png_path)
-print(args.output)
+def placeholder_image(subject, detail=""):
+    """Desenha o aviso."""
+    image = Image.new("RGB", (WIDTH, HEIGHT), BACKGROUND)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((60, 60, WIDTH - 60, HEIGHT - 60), outline=ACCENT, width=8)
+    lines = [(380, "B-ROLL MANUAL", 120, ACCENT), (540, subject, 72, (255, 255, 255)), (650, detail, 44, (200, 200, 200))]
+    lines.append((900, "substitua este trecho por um vídeo seu", 40, (150, 150, 150)))
+    for top, text, size, color in lines:
+        if text:
+            draw.text((WIDTH // 2, top), text, font=load_font(size), fill=color, anchor="mm")
+    return image
+
+
+def main(arguments=None):
+    """Grava o vídeo."""
+    parser = argparse.ArgumentParser(description="Vídeo de aviso para trecho sem B-roll")
+    parser.add_argument("subject")
+    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--duration", type=float, default=60)
+    parser.add_argument("--detail", default="")
+    options = parser.parse_args(arguments)
+    options.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as folder:
+        picture = Path(folder) / "placeholder.png"
+        placeholder_image(options.subject, options.detail).save(picture)
+        command = ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS), "-t", str(options.duration), "-i", str(picture)]
+        subprocess.run([*command, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", str(FPS), str(options.output)], check=True)
+    print(options.output)
+
+
+if __name__ == "__main__":
+    main()

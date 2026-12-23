@@ -34,8 +34,8 @@ def removed(kept, dur):
 if __name__ == "__main__":
     kept, d = kept_segments(sys.argv[1])
     dur = max(m["duration"] for m in d["materials"]["videos"]) / 1e6
-    ordem = all(kept[i][0] < kept[i + 1][0] for i in range(len(kept) - 1))
+    is_ordered = all(kept[i][0] < kept[i + 1][0] for i in range(len(kept) - 1))
     rem = removed(kept, dur)
-    print(f"{len(kept)} trechos mantidos · {sum(b - a for a, b in kept):.1f}s de {dur:.1f}s ({100 * sum(b - a for a, b in kept) / dur:.0f}%) · ordem crescente: {ordem} · {len(rem)} remoções")
+    print(f"{len(kept)} trechos mantidos · {sum(b - a for a, b in kept):.1f}s de {dur:.1f}s ({100 * sum(b - a for a, b in kept) / dur:.0f}%) · ordem crescente: {is_ordered} · {len(rem)} remoções")
     if "--json" in sys.argv:
         json.dump(dict(kept=kept, removed=rem, dur=dur), open(sys.argv[sys.argv.index("--json") + 1], "w"))

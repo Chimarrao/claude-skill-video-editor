@@ -11,6 +11,7 @@ router = APIRouter(prefix="/api/db", tags=["db"])
 
 
 def _conn(path, ro=True):
+    """Abre um banco, só para leitura por padrão; 404 se não existir."""
     if not path.exists():
         raise HTTPException(404, f"{path.name} não existe")
     c = sqlite3.connect(f"file:{path}?mode={'ro' if ro else 'rw'}", uri=True, timeout=20)
@@ -20,6 +21,7 @@ def _conn(path, ro=True):
 
 @router.get("/overview")
 def overview(user=Depends(auth.current_user)):
+    """Números dos dois bancos: tamanho, tabelas e linhas."""
     out = {}
     for label, path in (("privado", config.ASSETS_DB), ("publico", config.PUBLIC_DB)):
         if not path.exists():
@@ -54,6 +56,7 @@ def overview(user=Depends(auth.current_user)):
 
 @router.get("/transcripts")
 def transcripts(user=Depends(auth.current_user)):
+    """Transcrições guardadas, sem o texto."""
     c = _conn(config.ASSETS_DB)
     try:
         rows = [dict(r) for r in c.execute("SELECT sha1, model, aligned, file, bytes, duration, language, created, note, LENGTH(json) AS json_bytes FROM transcripts ORDER BY created DESC")]
@@ -65,6 +68,7 @@ def transcripts(user=Depends(auth.current_user)):
 
 @router.get("/transcripts/{sha1}")
 def transcript(sha1: str, aligned: int = 0, user=Depends(auth.current_user)):
+    """Texto de uma transcrição."""
     c = _conn(config.ASSETS_DB)
     r = c.execute("SELECT json FROM transcripts WHERE sha1=? AND aligned=?", (sha1, aligned)).fetchone()
     c.close()
@@ -79,6 +83,7 @@ def transcript(sha1: str, aligned: int = 0, user=Depends(auth.current_user)):
 
 @router.delete("/transcripts/{sha1}")
 def delete_transcript(sha1: str, user=Depends(auth.admin_only)):
+    """Apaga uma transcrição."""
     c = _conn(config.ASSETS_DB, ro=False)
     n = c.execute("DELETE FROM transcripts WHERE sha1=?", (sha1,)).rowcount
     c.commit()
@@ -89,6 +94,7 @@ def delete_transcript(sha1: str, user=Depends(auth.admin_only)):
 
 @router.get("/videos")
 def videos(user=Depends(auth.current_user)):
+    """Vídeos registrados."""
     c = _conn(config.ASSETS_DB)
     try:
         rows = [dict(r) for r in c.execute("SELECT * FROM videos")]
@@ -100,6 +106,7 @@ def videos(user=Depends(auth.current_user)):
 
 @router.get("/variations")
 def variations(user=Depends(auth.current_user)):
+    """Variações de lista guardadas."""
     c = _conn(config.ASSETS_DB)
     try:
         rows = [dict(r) for r in c.execute("SELECT id, name, usage, description, chosen, note, origin, created, thumb_file, LENGTH(code) AS code_bytes FROM list_variations ORDER BY id")]
@@ -111,6 +118,7 @@ def variations(user=Depends(auth.current_user)):
 
 @router.get("/variations/{vid}/thumb")
 def variation_thumb(vid: str, user=Depends(auth.current_user)):
+    """Miniatura de uma variação."""
     c = _conn(config.ASSETS_DB)
     r = c.execute("SELECT thumb_file FROM list_variations WHERE id=?", (vid,)).fetchone()
     c.close()

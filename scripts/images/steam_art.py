@@ -17,6 +17,7 @@ CDN = "https://cdn.akamai.steamstatic.com/steam/apps/{id}/{k}.jpg"
 
 
 def get(url):
+    """Baixa uma URL; None se falhar."""
     try:
         return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30).read()
     except Exception:
@@ -24,12 +25,14 @@ def get(url):
 
 
 def search(term):
+    """Até 5 jogos da loja para um termo: (código, nome)."""
     u = "https://store.steampowered.com/api/storesearch/?" + urllib.parse.urlencode(dict(term=term, cc="us", l="en"))
     d = json.loads(get(u) or b"{}")
     return [(i["id"], i["name"]) for i in d.get("items", [])[:5]]
 
 
 def register(cat, name, kind, slug, src):
+    """Registra no catálogo uma arte já baixada."""
     from PIL import Image
 
     f = os.path.join(LIB, name)
@@ -43,6 +46,7 @@ def register(cat, name, kind, slug, src):
 
 
 def main(args):
+    """Busca o código de um jogo (--search) ou baixa a arte dos jogos pedidos."""
     if args and args[0] == "--search":
         print(search(" ".join(args[1:])))
         return

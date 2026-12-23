@@ -319,6 +319,7 @@ def WebPage(img, url=None, y=0, mark=None, at=None, width=1400):
     marks = info.get("marks") or {}
 
     def resolve(v, what):
+        """Converte um texto da página no retângulo dele; números passam direto."""
         if isinstance(v, str):
             if not marks.get(v):
                 raise SystemExit(f"WebPage '{img}': texto '{v}' ({what}) não está no .json (use --find '{v}' ao capturar)")
@@ -879,8 +880,9 @@ def layout(items, dir_, W=1720, H=900, smax=1.5, links=()):
                 pos[i] = center + (k - (len(level) - 1) / 2) * step
     # LIGAÇÃO ÚNICA = SETA RETA: pai com um só filho (e filho com um só pai) ficam alinhados na coordenada transversal,
     # desde que o filho caiba na posição do pai sem encostar nos vizinhos do nível (senão tenta mover o pai).
-    def livre(i, valor):
-        return all(abs(valor - pos[j]) >= (width(i) + width(j)) / 2 + GAPB - 1e-6 for j in levels[depth[i]] if j != i)
+    def allow_valley(i, position_value):
+        """A posição não encosta em nenhum vizinho do mesmo nível."""
+        return all(abs(position_value - pos[j]) >= (width(i) + width(j)) / 2 + GAPB - 1e-6 for j in levels[depth[i]] if j != i)
 
     for _ in range(3):
         for i in base:
@@ -888,9 +890,9 @@ def layout(items, dir_, W=1720, H=900, smax=1.5, links=()):
                 p_ = parents[i][0]
                 if abs(pos[i] - pos[p_]) < 1:
                     continue
-                if livre(i, pos[p_]):
+                if allow_valley(i, pos[p_]):
                     pos[i] = pos[p_]
-                elif livre(p_, pos[i]):
+                elif allow_valley(p_, pos[i]):
                     pos[p_] = pos[i]
     # coordenada de profundidade
     thickness = {d: max(along(i) for i in levels[d]) for d in levels}
@@ -939,16 +941,16 @@ def resolve_image(it):
 
 def check_arrows(where, items, edges):
     """Falha de qualidade (WARNINGS → erro em STRICT) se uma seta cortar rótulo/ícone ou houver sobreposição; ver geometry.py."""
-    erros = geometry.problems(items, edges)
-    if erros:
-        WARNINGS.append(f"[{where}] " + "; ".join(erros))
+    errors_found = geometry.problems(items, edges)
+    if errors_found:
+        WARNINGS.append(f"[{where}] " + "; ".join(errors_found))
 
 
 def edge_style(pairs, a, b, dy):
     """Estilo da seta: RETA para ligação única, alinhada ou com até 2 ramos (V); cotovelo/barramento só para leques de 3+ ramos ou 3+ pais."""
     kids = sum(1 for x, _ in pairs if x == a)
-    pais = sum(1 for _, y in pairs if y == b)
-    return "straight" if dy < 8 or (kids <= 2 and pais <= 2) else "elbow"
+    parent_ids = sum(1 for _, y in pairs if y == b)
+    return "straight" if dy < 8 or (kids <= 2 and parent_ids <= 2) else "elbow"
 
 
 def bus_edges(items, out, pairs, LR):
@@ -1187,9 +1189,9 @@ def build_text(c, t0, t1):
     ), [(f"{c['id']}-in", t0)]
 
 
-def resolve_times_pieces(c, pieces, t0, t1, piso):
+def resolve_times_pieces(c, pieces, t0, t1, floor_value):
     """Resolve beats das peças (palavra seguinte à anterior), aplica piso (menu) e permanência mínima."""
-    cur = max(t0, piso)
+    cur = max(t0, floor_value)
     search = t0
     times = []
     for p in pieces:
@@ -1210,7 +1212,7 @@ def resolve_times_pieces(c, pieces, t0, t1, piso):
                 raise SystemExit(f"{c['id']}: palavra '{at}' nao achada entre {search:.1f} e {t1:.1f}")
             t = round(cand[0]["start"] - LEAD, 2)
             search = t
-        t = max(t, cur, piso)
+        t = max(t, cur, floor_value)
         times.append(t)
         cur = t
     out_t = t1 - EXIT_TIME
@@ -1219,7 +1221,7 @@ def resolve_times_pieces(c, pieces, t0, t1, piso):
     for b in reversed(beats):
         new[b] = min(b, ceiling)
         ceiling = new[b] - MIN_INTERVAL
-    ant = max(t0, piso)
+    ant = max(t0, floor_value)
     for b in beats:
         new[b] = max(new[b], ant)
         ant = new[b]
@@ -1242,10 +1244,10 @@ def resolve_times_pieces(c, pieces, t0, t1, piso):
 def build_composite(c, t0, t1):
     """Monta uma cena composta (item de lista, seção ou bloco): menu/cartela, peças por slot, tempos, ampliação do grafo, checagens de clipe/avatar/gigante."""
     pieces = c["pieces"]
-    piso = t0 + (MENU_DURATION if c.get("menu") else 0)
-    times, names = resolve_times_pieces(c, pieces, t0, t1, piso)
+    floor_value = t0 + (MENU_DURATION if c.get("menu") else 0)
+    times, names = resolve_times_pieces(c, pieces, t0, t1, floor_value)
     # GUARDA: peça precisa caber ENTRE clipes (>= 2.5 s de exibição antes do próximo clipe / da próxima peça do mesmo slot); senão é descartada
-    manter = []
+    keep_items = []
     for k, (p, t) in enumerate(zip(pieces, times)):
         end = t1 - EXIT_TIME
         for a_, b_ in JC.get(c["id"], []):
@@ -1261,9 +1263,9 @@ def build_composite(c, t0, t1):
                 f"[{c['id']}] peça {p['kind']} em {t:.1f}s DESCARTADA: só {max(end - t, 0):.1f}s livres antes do próximo clipe/peça"
             )
         else:
-            manter.append(k)
-    pieces = [pieces[k] for k in manter]
-    times = [times[k] for k in manter]
+            keep_items.append(k)
+    pieces = [pieces[k] for k in keep_items]
+    times = [times[k] for k in keep_items]
     out = []
     for p, t in zip(pieces, times):
         props = dict(p["props"])
@@ -1795,8 +1797,8 @@ if __name__ == "__main__":
     names = [n for n, _ in events]
     assert len(names) == len(set(names))
     ts = [t for _, t in events]
-    ruins = [(n, t) for (n, t), p in zip(events, [0] + ts) if t < p]
-    assert not ruins, ruins
+    bad_items = [(n, t) for (n, t), p in zip(events, [0] + ts) if t < p]
+    assert not bad_items, bad_items
     pct_cob = 100 * (tot_img + tot_txt) / DUR  # cobertura (títulos de peças já estão dentro dos itens)
     for _t, _d in TITLES_PIECES:
         tot_txt += _d
@@ -1914,7 +1916,7 @@ if __name__ == "__main__":
 
         # proporção vídeo × animação (o usuário corta animação e estica B-roll: o padrão é VÍDEO; animação é tempero)
         tot_it = tot_cl = 0.0
-        viol = []
+        violations = []
         for it_id, (begin_, end_, tp_) in windows.items():
             if tp_ != "item":
                 continue
@@ -1923,11 +1925,11 @@ if __name__ == "__main__":
             tot_it += ut
             tot_cl += cl
             if ut > 0 and (ut - cl) / ut > 0.5:
-                viol.append(f"{it_id} {(ut - cl) / ut * 100:.0f}%")
+                violations.append(f"{it_id} {(ut - cl) / ut * 100:.0f}%")
         r_an = (tot_it - tot_cl) / tot_it if tot_it else 0
         print(
             f"Animação/vazio nos itens: {r_an * 100:.1f}% (máx. {CFG['ANIM_MAX'] * 100:.0f}%)"
-            + (f" · itens > 50%: {', '.join(viol)}" if viol else "")
+            + (f" · itens > 50%: {', '.join(violations)}" if violations else "")
         )
         if r_an > CFG["ANIM_MAX"] and os.environ.get("STRICT", "1") == "1":
             raise SystemExit(

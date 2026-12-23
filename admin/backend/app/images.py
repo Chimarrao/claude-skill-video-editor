@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from typing import List, Optional
 
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 from PIL import Image
 
@@ -34,6 +34,7 @@ def assets_db():
 
 
 def view(name: str, e: dict) -> dict:
+    """Dados de uma imagem no formato da listagem."""
     return dict(
         name=name,
         kind=e.get("kind"),
@@ -70,6 +71,7 @@ def list_images(
     size: int = 60,
     user=Depends(auth.current_user),
 ):
+    """Lista paginada, com filtros e ordenação."""
     imgs = catalog.images()
     words = [w for w in q.lower().split() if w]
     out = []
@@ -115,6 +117,7 @@ def list_images(
 
 @router.get("/facets")
 def facets(user=Depends(auth.current_user)):
+    """Contagens por tipo, qualidade, licença e assunto, para os filtros."""
     imgs = catalog.images()
     kinds, quals, lic, subs = {}, {}, {}, {}
     nonfree = pub = 0
@@ -133,11 +136,13 @@ def facets(user=Depends(auth.current_user)):
 
 @router.get("/subjects")
 def subject_names(user=Depends(auth.current_user)):
+    """Todos os assuntos, em ordem alfabética."""
     return sorted({e.get("subject") for e in catalog.images().values() if e.get("subject")})
 
 
 @router.get("/duplicates")
 def duplicates(user=Depends(auth.current_user)):
+    """Grupos de imagens com o mesmo conteúdo."""
     by = {}
     for n, e in catalog.images().items():
         if e.get("sha1"):
@@ -168,6 +173,7 @@ def _find_usages(name: str, limit: int = 30) -> list:
 
 @router.get("/{name}")
 def detail(name: str, user=Depends(auth.current_user)):
+    """Tudo sobre uma imagem."""
     e = catalog.images().get(name)
     if not e:
         raise HTTPException(404, "Imagem não está no catálogo")
@@ -187,6 +193,7 @@ def detail(name: str, user=Depends(auth.current_user)):
 
 @router.get("/{name}/file")
 def raw_file(name: str, user=Depends(auth.current_user)):
+    """Arquivo original da imagem."""
     e = catalog.images().get(name)
     if not e or not catalog.file_of(e).exists():
         raise HTTPException(404, "Arquivo não encontrado")
@@ -196,6 +203,7 @@ def raw_file(name: str, user=Depends(auth.current_user)):
 
 @router.get("/{name}/thumb")
 def thumb(name: str, w: int = 320, user=Depends(auth.current_user)):
+    """Miniatura, guardada em cache."""
     e = catalog.images().get(name)
     if not e:
         raise HTTPException(404)
@@ -219,6 +227,7 @@ def thumb(name: str, w: int = 320, user=Depends(auth.current_user)):
 
 
 def _apply_fields(e: dict, body: dict) -> dict:
+    """Aplica os campos editáveis e devolve o que mudou."""
     changed = {}
     for k in ("subject", "license", "source_url", "artist"):
         if k in body and body[k] != e.get(k):
@@ -247,6 +256,7 @@ def _apply_fields(e: dict, body: dict) -> dict:
 
 @router.patch("/{name}")
 def edit(name: str, body: dict = Body(...), user=Depends(auth.editor)):
+    """Edita os metadados de uma imagem."""
     data = catalog.load()
     e = data["images"].get(name)
     if not e:
@@ -264,6 +274,7 @@ def edit(name: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 
 def _remove_files(name: str, e: dict) -> list:
+    """Apaga os arquivos da imagem; devolve a lista do que apagou."""
     removed = []
     cand = [catalog.file_of(e)]
     cand += [p for x in catalog.EXTS for p in config.IMG_DIR.glob(f"*/*/{name}.{x}")]
@@ -277,6 +288,7 @@ def _remove_files(name: str, e: dict) -> list:
 
 
 def delete_one(name: str, user: dict, data: dict) -> dict:
+    """Remove a imagem do catálogo, do disco e do banco."""
     e = data["images"].pop(name, None)
     if e is None:
         return dict(name=name, ok=False)
@@ -288,6 +300,7 @@ def delete_one(name: str, user: dict, data: dict) -> dict:
 
 @router.delete("/{name}")
 def delete(name: str, user=Depends(auth.editor)):
+    """Exclui uma imagem."""
     data = catalog.load()
     if name not in data["images"]:
         raise HTTPException(404)
@@ -300,6 +313,7 @@ def delete(name: str, user=Depends(auth.editor)):
 
 @router.post("/{name}/rename")
 def rename(name: str, body: dict = Body(...), user=Depends(auth.editor)):
+    """Muda o nome da imagem, do arquivo e do registro no banco."""
     new = re.sub(r"[^a-z0-9_]", "_", str(body.get("new", "")).lower()).strip("_")
     data = catalog.load()
     e = data["images"].get(name)
@@ -333,6 +347,7 @@ def rename(name: str, body: dict = Body(...), user=Depends(auth.editor)):
 
 
 def _new_name(kind: str, subject: str, data: dict) -> str:
+    """Próximo nome livre para um tipo e assunto."""
     base = f"{kind}_{re.sub(r'[^a-z0-9]+', '_', subject.lower()).strip('_') or 'sem_assunto'}"
     n, k = base, 1
     while n in data["images"]:
@@ -342,6 +357,7 @@ def _new_name(kind: str, subject: str, data: dict) -> str:
 
 
 def _register(raw: bytes, kind: str, subject: str, license: str, nonfree: bool, tags: list, source_url: str, name: Optional[str], artist: str, user: dict) -> dict:
+    """Valida, grava e registra uma imagem nova."""
     data = catalog.load()
     try:
         im = Image.open(io.BytesIO(raw))
@@ -410,6 +426,7 @@ async def upload(
     name: str = Form(""),
     user=Depends(auth.editor),
 ):
+    """Recebe imagens enviadas pelo navegador."""
     if kind not in KINDS:
         raise HTTPException(400, "kind inválido")
     out = []
@@ -427,6 +444,7 @@ async def upload(
 
 @router.post("/from-url")
 def from_url(body: dict = Body(...), user=Depends(auth.editor)):
+    """Baixa e registra uma imagem da internet."""
     url = str(body.get("url", "")).strip()
     if not url.lower().startswith(("http://", "https://")):
         raise HTTPException(400, "URL inválida")
@@ -446,6 +464,7 @@ def from_url(body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.post("/bulk")
 def bulk(body: dict = Body(...), user=Depends(auth.editor)):
+    """Aplica uma ação a várias imagens."""
     names = body.get("names") or []
     action = body.get("action")
     value = body.get("value")
@@ -488,6 +507,7 @@ def bulk(body: dict = Body(...), user=Depends(auth.editor)):
 
 @router.post("/export")
 def export_zip(body: dict = Body(...), user=Depends(auth.current_user)):
+    """Baixa várias imagens num .zip."""
     names = body.get("names") or []
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:

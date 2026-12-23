@@ -11,6 +11,7 @@ router = APIRouter(prefix="/api/git", tags=["git"])
 
 
 def git(*args, timeout=40) -> str:
+    """Roda um comando git na pasta da skill e devolve a saída."""
     r = subprocess.run(["git", *args], cwd=str(config.SKILL_ROOT), capture_output=True, text=True, timeout=timeout)
     if r.returncode != 0 and not args[0] in ("rev-list", "diff"):
         raise HTTPException(500, (r.stderr or r.stdout).strip()[:400])
@@ -19,6 +20,7 @@ def git(*args, timeout=40) -> str:
 
 @router.get("/status")
 def status(user=Depends(auth.current_user)):
+    """Branch, arquivos alterados e tamanho do repositório."""
     porcelain = git("status", "--porcelain=v1", "-b").splitlines()
     branch = porcelain[0][3:] if porcelain else ""
     files = [dict(code=l[:2], path=l[3:]) for l in porcelain[1:]]
@@ -35,6 +37,7 @@ def status(user=Depends(auth.current_user)):
 
 @router.get("/log")
 def log(n: int = 60, user=Depends(auth.current_user)):
+    """Últimos commits."""
     out = []
     for line in git("log", f"-{min(n, 300)}", "--format=%h\x1f%s\x1f%an\x1f%ad\x1f%b\x1e", "--date=format:%Y-%m-%d %H:%M", "--shortstat").split("\x1e"):
         line = line.strip("\n")
@@ -50,6 +53,7 @@ def log(n: int = 60, user=Depends(auth.current_user)):
 
 @router.get("/commit/{h}")
 def commit(h: str, user=Depends(auth.current_user)):
+    """Resumo de um commit."""
     if not h.replace("~", "").isalnum():
         raise HTTPException(400)
     return dict(stat=git("show", "--stat", "--format=%h %s%n%an · %ad%n%n%b", "--date=format:%Y-%m-%d %H:%M", h)[:20000])
@@ -57,6 +61,7 @@ def commit(h: str, user=Depends(auth.current_user)):
 
 @router.get("/diff")
 def diff(path: str = "", user=Depends(auth.current_user)):
+    """Alterações ainda não gravadas, de um arquivo ou de todos."""
     args = ["diff", "--stat"] if not path else ["diff", "--", path]
     return dict(text=git(*args)[:60000])
 

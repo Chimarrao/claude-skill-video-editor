@@ -10,8 +10,7 @@ Categorias (rótulos CLIP em inglês): desktop (OK), jogo, pessoa, text_edited, 
 O OCR (tesseract) conta palavras GRANDES (altura > 4,5% do quadro): texto de edição (título/legenda) costuma ser grande; UI de sistema tem texto pequeno.
 """
 
-import argparse, glob, json, os, subprocess, sys, tempfile
-import numpy as np
+import argparse, json, os, subprocess, sys, tempfile
 from PIL import Image
 import cv2
 import torch
