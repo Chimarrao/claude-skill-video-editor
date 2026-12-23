@@ -24,3 +24,6 @@ admin/backend/venv/
 admin/frontend/node_modules/
 admin/frontend/dist/
 admin/data/
+
+# chaves dos serviços (o modelo sem valores é o .env.example)
+.env
