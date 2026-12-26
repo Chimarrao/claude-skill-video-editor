@@ -79,10 +79,17 @@ if [ -n "$unseen" ]; then
   stop "OLHAR as folhas acima (clipes $unseen) e depois: python3 gate_burned_text.py --approve all"
 fi
 
-# 5b. Clipe parado e barra de máquina virtual na borda: só de novo se o plano mudou
-if outdated .clips_ok .plan_ok blocks.py gate_static_clips.py gate_edge_strips.py; then
+# 5b. Resolução real, clipe parado e barra de máquina virtual na borda: só de novo se o plano mudou
+if outdated .clips_ok .plan_ok blocks.py gate_real_resolution.py gate_static_clips.py gate_edge_strips.py; then
   need_time 90
   rm -f .clips_ok
+  python3 gate_real_resolution.py $(($(remaining) - 30))
+  case $? in
+    0) ;;
+    2) stop "conferência da resolução real incompleta" 2 ;;
+    *) stop "B-roll ampliado de resolução menor: trocar a fonte (ou LOWRES_OK, com o motivo)" ;;
+  esac
+  need_time 80
   python3 gate_static_clips.py || stop "B-roll parado: trocar o trecho (ou STATIC_OK no blocks.py, depois de olhar)"
   python3 gate_edge_strips.py || stop "faixa na borda do B-roll: gate_edge_strips.py --fix (ou EDGE_OK, depois de olhar)"
   touch .clips_ok

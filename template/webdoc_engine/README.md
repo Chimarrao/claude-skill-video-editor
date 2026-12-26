@@ -28,6 +28,7 @@ Sem áudio ainda: `anchors.py narracao.txt` confere as âncoras e `mock_gates.sh
 | `sync_images.py` | copia do catálogo as imagens citadas na cena e mede cada uma |
 | `gate_broll_quality.py`, `gate_burned_text.py` | resolução; texto, selo e rabisco de terceiros |
 | `gate_static_clips.py`, `gate_edge_strips.py` | clipe parado; barra de máquina virtual sobrando na borda |
+| `gate_real_resolution.py` | 1080p só no nome: vídeo ampliado de 720p ou 480p |
 
 ### Kdenlive (desligado por padrão)
 
@@ -44,6 +45,7 @@ a propaganda: deixe pelo menos `MIN_F` segundos de vão em volta dela.
 legenda, selo ou rabisco de outro autor.
 - `gate_burned_text.py` lê todos os clipes e exige a revisão visual das folhas (`--sheets`, depois `--approve`). O OCR não vê tudo: olhe as folhas.
 - As folhas trazem a fala embaixo de cada clipe. Confira clipe a clipe se a imagem MOSTRA o que é dito (sistema, versão, programa certo): limpo e errado também reprova.
+- `gate_real_resolution.py` mede o detalhe da imagem, não a etiqueta do arquivo. Rode `--file VÍDEO...` logo depois de baixar: fonte ampliada se troca antes de escolher trechos.
 - `gate_static_clips.py` reprova B-roll imóvel por mais de 3 s do vídeo final. Exceção olhada: `STATIC_OK` no `blocks.py`.
 - `gate_edge_strips.py` acusa a barra da máquina virtual no topo ou no pé; `--fix` recorta a borda e grava uma fonte nova. Exceção olhada: `EDGE_OK`. Crédito do `links_broll.txt` continua sendo o do vídeo original.
 - Assunto muda no meio de um bloco longo: divida com `CUTS` e escolha um trecho para cada parte.

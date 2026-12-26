@@ -23,6 +23,7 @@ quality = load("template/webdoc_engine/gate_broll_quality.py")
 burned = load("template/webdoc_engine/gate_burned_text.py")
 static = load("template/webdoc_engine/gate_static_clips.py")
 edges = load("template/webdoc_engine/gate_edge_strips.py")
+resolution = load("template/webdoc_engine/gate_real_resolution.py")
 sheets = load("template/webdoc_engine/broll_sheets.py")
 
 MICRO = 1_000_000
@@ -570,3 +571,61 @@ def test_sheet_rows_carry_the_narration(tmp_path, monkeypatch):
     assert burned.spoken_phrases() == {1: "1:01  Fedora KDE"}
     strip = burned.caption_strip(600, "1:01  Olá, configuração")
     assert strip.shape == (40, 600, 3) and strip.max() > 200
+
+
+# ---------- resolução real ----------
+def screen_frame():
+    """Quadro Full HD com texto miúdo, como uma tela gravada.
+
+    Returns:
+        ndarray: O quadro, em cinza.
+    """
+    image = Image.new("L", (1920, 1080), 30)
+    draw = ImageDraw.Draw(image)
+    for row in range(0, 1080, 18):
+        draw.text((20, row), "sudo dnf upgrade --refresh | kernel 7.1 " * 8, fill=220, font=ImageFont.load_default(size=13))
+    return np.asarray(image)
+
+
+def enlarge(frame, height):
+    """O mesmo quadro reduzido a uma altura e ampliado para Full HD.
+
+    Args:
+        frame (ndarray): Quadro em cinza.
+        height (int): Altura intermediária, em pixels.
+
+    Returns:
+        ndarray: O quadro ampliado.
+    """
+    small = Image.fromarray(frame).resize((round(height * 16 / 9), height), Image.BOX)
+    return np.asarray(small.resize((1920, 1080), Image.BICUBIC))
+
+
+def test_real_resolution_tells_an_enlarged_frame():
+    """Tela gravada em 1080p passa; a mesma ampliada de 720p ou 480p é apontada; tela lisa não prova nada."""
+    frame = screen_frame()
+    assert resolution.upscaled_from(resolution.measure([frame])) is None
+    assert resolution.upscaled_from(resolution.measure([enlarge(frame, 720)])) == 720
+    assert resolution.upscaled_from(resolution.measure([enlarge(frame, 480)])) == 480
+    flat = resolution.measure([np.full((1080, 1920), 40, np.uint8)])
+    assert flat is None and "a olho" in resolution.describe(flat)
+
+
+@needs_ffmpeg
+def test_real_resolution_of_files_and_cache(tmp_path, monkeypatch, capsys):
+    """Num arquivo comprimido o resultado se mantém; a medida guardada não é refeita, e sem tempo o clipe fica pendente."""
+    frame = screen_frame()
+    for name, picture in (("real", frame), ("falso", enlarge(frame, 720))):
+        Image.fromarray(picture).save(tmp_path / f"{name}.png")
+        command = ["ffmpeg", "-v", "error", "-loop", "1", "-i", str(tmp_path / f"{name}.png"), "-t", "2", "-r", "5", "-pix_fmt", "yuv420p", str(tmp_path / f"{name}.mp4")]
+        edges.subprocess.run(command, check=True)
+    assert resolution.check_files([tmp_path / "real.mp4"]) == 0
+    assert resolution.check_files([tmp_path / "falso.mp4"]) == 1
+    assert "na verdade 720p" in capsys.readouterr().out
+    monkeypatch.setattr(resolution, "CACHE_FILE", tmp_path / "medidas.json")
+    monkeypatch.setattr(resolution.project, "find_source", lambda name: tmp_path / f"{name}.mp4")
+    clips = [{"src": "F", "in": 0, "out": 1.5}]
+    assert resolution.measure_clips(clips, {"F": "falso"}, 0) == [False]
+    measured = resolution.measure_clips(clips, {"F": "falso"}, float("inf"))
+    assert resolution.upscaled_from(measured[0]) == 720
+    assert resolution.measure_clips(clips, {"F": "falso"}, 0) == [list(measured[0])]
