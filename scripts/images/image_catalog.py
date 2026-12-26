@@ -136,13 +136,14 @@ def rank_variant(image, use, year=None):
         year (Optional[int]): Época de que o vídeo fala.
 
     Returns:
-        tuple: Chave de ordenação, menor é melhor: época, exceção de qualidade, layout, contraste no fundo escuro e nome mais simples.
+        tuple: Chave de ordenação, menor é melhor: época, preferida (só quando não há época), exceção de qualidade, layout, contraste no fundo escuro e nome mais simples.
     """
     name = identifier(image).rsplit("/", 1)[1]
     layout, color = parse_variant(name)
     order = LAYOUTS_BY_USE[use]
     distance = 0 if year is None else abs(image["year"] - year) if image.get("year") else UNKNOWN_YEAR_DISTANCE
-    return distance, "exception" in image, order.index(layout) if layout in order else len(order), color in DARK_COLORS, name.count("_"), name
+    unwanted = year is None and not image.get("preferred")
+    return distance, unwanted, "exception" in image, order.index(layout) if layout in order else len(order), color in DARK_COLORS, name.count("_"), name
 
 
 def resolve(catalog, name, use="bubble", year=None):
@@ -255,7 +256,7 @@ def add_image(source, target, public_dir=PUBLIC_DIR, alias=None, exception=None,
         public_dir (Path): Pasta da biblioteca.
         alias (Optional[str]): Apelido curto.
         exception (Optional[dict]): Argumentos de image_quality.make_exception, para imagem abaixo do mínimo.
-        **metadata: Outros dados: license, source_url, artist, year, description.
+        **metadata: Outros dados: license, source_url, artist, year, description, preferred.
 
     Returns:
         Path: O arquivo criado.
@@ -312,6 +313,7 @@ def build_parser():
     add.add_argument("--artist")
     add.add_argument("--year", type=int, help="ano da foto ou da versão da logo")
     add.add_argument("--description")
+    add.add_argument("--preferred", action="store_true", default=None, help="a escolhida da pasta quando o vídeo não fala de uma época")
     add.add_argument("--reason", help="por que aceitar uma imagem abaixo do mínimo")
     add.add_argument("--approved-by", choices=image_quality.APPROVERS, default="ia")
     add.add_argument("--searched", default="", help="onde a versão melhor foi procurada")
@@ -328,7 +330,7 @@ def run_add(options):
         int: 1 se a imagem foi recusada.
     """
     exception = {"reason": options.reason, "approved_by": options.approved_by, "searched": options.searched} if options.reason else None
-    details = {name: getattr(options, name) for name in ("license", "source_url", "artist", "year", "description")}
+    details = {name: getattr(options, name) for name in ("license", "source_url", "artist", "year", "description", "preferred")}
     try:
         print(add_image(options.source, options.target, alias=options.alias, exception=exception, **details))
     except CatalogError as error:

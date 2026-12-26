@@ -620,3 +620,12 @@ def test_background_video_has_the_asked_length(tmp_path):
     background.build_video(background.IMAGE, tmp_path / "fundo.mp4", 65)
     assert media.duration_of(tmp_path / "fundo.mp4") == pytest.approx(65, abs=0.1)
     assert [path.name for path in tmp_path.iterdir()] == ["fundo.mp4"]
+
+
+def test_preferred_photo_only_without_year():
+    """Sem época vale a foto preferida; com época, a mais próxima."""
+    folder = "photos/people/fulano/"
+    images = [{"path": folder + "2002_1.jpg", "year": 2002}, {"path": folder + "2014_1.jpg", "year": 2014, "preferred": True}]
+    catalog = {"images": images, "aliases": {}}
+    assert image_catalog.resolve(catalog, "people/fulano")["year"] == 2014
+    assert image_catalog.resolve(catalog, "people/fulano", year=2003)["year"] == 2002

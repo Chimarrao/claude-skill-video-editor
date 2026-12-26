@@ -9876,6 +9876,36 @@
    "description": "Silhueta vermelha de framboesa com duas folhas e um furo em estrela no centro; a folha esquerda encosta na borda."
   },
   {
+   "path": "logos/pipewire/icon_blue.png",
+   "width": 1024,
+   "height": 1024,
+   "real_side": 1024,
+   "license": "CC0-1.0 (marca registrada do dono)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:PipeWire_logo.svg",
+   "artist": "Jakub Steiner",
+   "description": "Símbolo do PipeWire: letras p e w em azul-claro, desenhadas como trilhas de circuito com pontos de solda, sobre quadrado azul; bom para bolhas."
+  },
+  {
+   "path": "logos/pipewire/icon_wordmark_right_black.png",
+   "width": 2205,
+   "height": 480,
+   "real_side": 2205,
+   "license": "CC0-1.0 (marca registrada do dono)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:PipeWire_logo.svg",
+   "artist": "Jakub Steiner",
+   "description": "Símbolo pw do PipeWire em retângulo azul, com a palavra pipewire em preto ao lado; para fundo claro."
+  },
+  {
+   "path": "logos/pipewire/icon_wordmark_right_white.png",
+   "width": 2205,
+   "height": 480,
+   "real_side": 2205,
+   "license": "CC0-1.0 (marca registrada do dono)",
+   "source_url": "https://commons.wikimedia.org/wiki/File:PipeWire_logo_with_light_text.svg",
+   "artist": "Jakub Steiner",
+   "description": "Símbolo pw do PipeWire em retângulo azul, com a palavra pipewire em branco ao lado; para fundo escuro."
+  },
+  {
    "path": "logos/pix/icon_teal.png",
    "width": 1000,
    "height": 1000,
@@ -15930,6 +15960,18 @@
    "description": "Linus Torvalds, 2011. Linuxcon2011 - São Paulo / Brazil Linus Torvalds - Linux kernel creator"
   },
   {
+   "path": "photos/people/linus_torvalds/2014_1.jpg",
+   "width": 975,
+   "height": 1357,
+   "real_side": 678,
+   "license": "CC BY-SA 4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:LinuxCon_Europe_Linus_Torvalds_03_(cropped).jpg",
+   "artist": "Krd (recorte: Von Sprat)",
+   "year": 2014,
+   "description": "Retrato de Linus Torvalds sorrindo, de óculos e camiseta preta, com microfone de rosto, na LinuxCon Europe 2014.",
+   "preferred": true
+  },
+  {
    "path": "photos/people/linus_torvalds/2018_1.jpg",
    "width": 843,
    "height": 1280,
@@ -16813,6 +16855,7 @@
   "onedrive_antigo": "logos/microsoft/onedrive/icon_blue_outline",
   "onedrive_cheio": "logos/microsoft/onedrive/icon_blue",
   "onedrive_nome": "logos/microsoft/onedrive/wordmark_blue",
+  "pipewire": "logos/pipewire/icon_blue",
   "powershell": "logos/microsoft/powershell/icon_blue",
   "proton": "logos/wine/proton/icon_pink",
   "puppy": "logos/puppy_linux/icon_gray_on_white_disc",
