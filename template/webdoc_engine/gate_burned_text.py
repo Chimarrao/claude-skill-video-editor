@@ -10,7 +10,8 @@ São duas travas, as duas obrigatórias (make_spec.py não gera a receita sem el
      RABISCO  traço vermelho feito à mão (sublinhado, seta, círculo)
      PALAVRA  subscribe, inscreva-se, patreon... em qualquer tamanho legível
    Achado bloqueia: ou o trecho sai (--apply) ou é liberado, depois de olhar, em ocr_ok.json.
-2. VISUAL: --sheets gera folhas de contato de todos os clipes; quem edita OLHA e registra com --approve.
+2. VISUAL: --sheets gera folhas de contato de todos os clipes, com a fala embaixo; quem edita OLHA se está limpo e se MOSTRA o que é dito,
+   e registra com --approve.
    A aprovação vale só para aquele trecho exato: mudou o clipe, revisa de novo.
 
 Uso:
@@ -32,7 +33,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
+import anchors
 import project
 
 # Muda quando as regras mudam: resultados antigos deixam de valer
@@ -477,6 +480,50 @@ def scan_source(letter, budget):
 
 
 # ---------- revisão visual ----------
+def spoken_phrases():
+    """Fala do narrador durante cada clipe, para conferir se a imagem mostra o que está sendo dito.
+
+    Returns:
+        dict: Número do clipe e o texto, com o instante na narração.
+    """
+    words = anchors.load_words()
+    clips = project.read_json(project.ANIMATION_DIR / "plan.json")["clips"]
+    phrases = {}
+    for number, clip in enumerate(clips, start=1):
+        inside = " ".join(word["w"] for word in words if clip["t"] - 0.3 <= word["s"] < clip["t"] + clip["dur"])
+        phrases[number] = f"{int(clip['t'] // 60)}:{int(clip['t'] % 60):02d}  {inside}"
+    return phrases
+
+
+def caption_font():
+    """Fonte da faixa com a fala. A embutida do Pillow não tem acentos, então fica por último.
+
+    Returns:
+        FreeTypeFont: A primeira fonte do sistema que existir, no Linux ou no Mac.
+    """
+    for name in ("DejaVuSans.ttf", "Arial Unicode.ttf", "Arial.ttf"):
+        try:
+            return ImageFont.truetype(name, 22)
+        except OSError:
+            continue
+    return ImageFont.load_default(size=22)
+
+
+def caption_strip(width, text):
+    """Faixa com a fala, para ficar embaixo dos quadros do clipe.
+
+    Args:
+        width (int): Largura, em pixels.
+        text (str): A fala.
+
+    Returns:
+        ndarray: A faixa, em BGR.
+    """
+    strip = Image.new("RGB", (width, 40), (20, 20, 20))
+    ImageDraw.Draw(strip).text((10, 6), text, font=caption_font(), fill=(255, 210, 60))
+    return np.asarray(strip)[:, :, ::-1]
+
+
 def make_sheets():
     """Gera as folhas de contato com todos os clipes do plano. Devolve os caminhos.
 
@@ -484,7 +531,7 @@ def make_sheets():
         list: Os caminhos.
     """
     SHEETS_DIR.mkdir(exist_ok=True)
-    clips = plan_clips()
+    clips, spoken = plan_clips(), spoken_phrases()
     paths = []
     for page in range(0, len(clips), CLIPS_PER_SHEET):
         rows = []
@@ -497,7 +544,7 @@ def make_sheets():
             row = np.hstack(thumbs)
             cv2.rectangle(row, (0, 0), (210, 30), (0, 0, 0), -1)
             cv2.putText(row, f"g{number:02d} {letter} {start:.0f}s", (6, 22), 0, 0.7, (255, 255, 255), 2)
-            rows.append(row)
+            rows += [row, caption_strip(row.shape[1], spoken[number])]
         path = SHEETS_DIR / f"revisao_{page // CLIPS_PER_SHEET + 1}.jpg"
         cv2.imwrite(str(path), np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 82])
         paths.append(path)

@@ -21,6 +21,8 @@ sync_images = load("template/webdoc_engine/sync_images.py")
 transcribe = load("template/webdoc_engine/transcribe.py")
 quality = load("template/webdoc_engine/gate_broll_quality.py")
 burned = load("template/webdoc_engine/gate_burned_text.py")
+static = load("template/webdoc_engine/gate_static_clips.py")
+edges = load("template/webdoc_engine/gate_edge_strips.py")
 sheets = load("template/webdoc_engine/broll_sheets.py")
 
 MICRO = 1_000_000
@@ -500,3 +502,71 @@ def test_mention_piece_uses_its_own_audio():
     """A menção curta usa o áudio com o próprio nome."""
     assert project.promo_files("mencao_vps", "/x")["audio"].name == "audio_mencao_vps.wav"
     assert project.promo_files("vps", "/x")["audio"].name == "audio_promo_vps.wav"
+
+
+# ---------- clipe parado, borda e fala nas folhas ----------
+def test_longest_still_ignores_the_cursor():
+    """Só o cursor andando é tela parada; uma janela nova é movimento."""
+    still = [np.full((180, 320), 60, np.uint8) for _ in range(9)]
+    for position, frame in enumerate(still):
+        frame[position * 5 : position * 5 + 6, 10:16] = 255
+    assert static.longest_still(still, 0.5) == 4.0
+    still[4][20:120, 40:200] = 200
+    assert static.longest_still(still, 0.5) < 4.0
+
+
+def test_static_limit_and_exceptions():
+    """Clipe curto tem limite menor, e a exceção vale só para o trecho inteiro."""
+    assert static.is_static(3.5, 10) and not static.is_static(3.0, 10)
+    assert static.is_static(1.9, 2.4)
+    clip = {"src": "K", "in": 57, "out": 65}
+    assert static.is_accepted(clip, {"K": [(56, 66)]})
+    assert not static.is_accepted(clip, {"K": [(60, 66)]}) and not static.is_accepted(clip, {})
+
+
+def test_strip_height_finds_the_virtual_machine_bar():
+    """Barra curta na borda acusa; painel de ponta a ponta e imagem limpa, não."""
+    frame = np.full((edges.HEIGHT, edges.WIDTH), 60)
+    assert edges.strip_height(frame) == 0
+    panel = frame.copy()
+    panel[:8] = 230
+    assert edges.strip_height(panel) == 0
+    bar = frame.copy()
+    bar[:7, 300:1500] = 230
+    assert abs(edges.strip_height(bar) - 7) <= 1
+    assert edges.strip_height(bar[::-1]) == 0
+
+
+def test_longest_run_tolerates_small_gaps():
+    """Falha pequena não quebra a sequência; falha grande quebra."""
+    marks = np.zeros(100, bool)
+    marks[10:30] = marks[35:50] = marks[80:90] = True
+    assert edges.longest_run(marks, 12) == 40
+    assert edges.longest_run(marks, 2) == 20
+    assert edges.longest_run(np.zeros(5, bool), 2) == 0
+
+
+@needs_ffmpeg
+def test_edges_are_found_and_trimmed(tmp_path, monkeypatch):
+    """O --fix grava uma fonte Full HD sem a faixa."""
+    source = tmp_path / "Assets" / "videos" / "abc.mp4"
+    source.parent.mkdir(parents=True)
+    bar = "color=c=0x303060:s=1920x1080:r=5:d=2,drawbox=x=300:y=0:w=1200:h=7:color=white:t=fill"
+    edges.subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", bar, "-pix_fmt", "yuv420p", str(source)], check=True)
+    monkeypatch.setattr(edges.project, "VIDEO_DIR", tmp_path)
+    assert "topo" in edges.find_strips(source, 0, 1.8)
+    edges.trim_edges(source, 0, 1.8, "limpo")
+    clean = source.with_name("limpo.mp4")
+    assert edges.find_strips(clean, 0, 1.6) == {}
+    assert project.video_height(clean) == 1080
+
+
+def test_sheet_rows_carry_the_narration(tmp_path, monkeypatch):
+    """A faixa mostra as palavras ditas durante o clipe, com o instante."""
+    write_json(tmp_path / "plan.json", {"clips": [{"t": 61.0, "dur": 2.0}]})
+    monkeypatch.setattr(burned.project, "ANIMATION_DIR", tmp_path)
+    words = [{"w": "antes", "s": 50.0}, {"w": "Fedora", "s": 61.2}, {"w": "KDE", "s": 62.0}, {"w": "depois", "s": 63.5}]
+    monkeypatch.setattr(burned.anchors, "load_words", lambda: words)
+    assert burned.spoken_phrases() == {1: "1:01  Fedora KDE"}
+    strip = burned.caption_strip(600, "1:01  Olá, configuração")
+    assert strip.shape == (40, 600, 3) and strip.max() > 200

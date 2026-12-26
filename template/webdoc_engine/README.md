@@ -27,6 +27,7 @@ Sem áudio ainda: `anchors.py narracao.txt` confere as âncoras e `mock_gates.sh
 | `build.py`, `make_spec.py`, `postprocess_draft.py` | plano; receita do CapCut; trilhas, avatar, efeitos e legendas |
 | `sync_images.py` | copia do catálogo as imagens citadas na cena e mede cada uma |
 | `gate_broll_quality.py`, `gate_burned_text.py` | resolução; texto, selo e rabisco de terceiros |
+| `gate_static_clips.py`, `gate_edge_strips.py` | clipe parado; barra de máquina virtual sobrando na borda |
 
 ### Kdenlive (desligado por padrão)
 
@@ -42,6 +43,10 @@ a propaganda: deixe pelo menos `MIN_F` segundos de vão em volta dela.
 **B-roll.** Sempre 1080p: nunca ampliar; 4K se converte com `scripts/broll/convert_to_1080.sh`. A 2x, ou 1,5x com gente em cena. Sem marca d'água,
 legenda, selo ou rabisco de outro autor.
 - `gate_burned_text.py` lê todos os clipes e exige a revisão visual das folhas (`--sheets`, depois `--approve`). O OCR não vê tudo: olhe as folhas.
+- As folhas trazem a fala embaixo de cada clipe. Confira clipe a clipe se a imagem MOSTRA o que é dito (sistema, versão, programa certo): limpo e errado também reprova.
+- `gate_static_clips.py` reprova B-roll imóvel por mais de 3 s do vídeo final. Exceção olhada: `STATIC_OK` no `blocks.py`.
+- `gate_edge_strips.py` acusa a barra da máquina virtual no topo ou no pé; `--fix` recorta a borda e grava uma fonte nova. Exceção olhada: `EDGE_OK`. Crédito do `links_broll.txt` continua sendo o do vídeo original.
+- Assunto muda no meio de um bloco longo: divida com `CUTS` e escolha um trecho para cada parte.
 - Texto legítimo da interface vai para `ocr_ok.json` depois de olhado; o resto vai para `BAD`.
 
 **Imagens.** Vêm do catálogo da skill (seção abaixo). O gate reprova logo cortada pelo círculo (`LOGOCUT`) e logo com menos de 500 px (`LOGOLOW`).
