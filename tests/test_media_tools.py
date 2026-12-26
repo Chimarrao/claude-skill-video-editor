@@ -99,6 +99,31 @@ def test_slow_clip_gate(tmp_path):
     run_script("scripts/quality/gate_slow_clips.py", spec, "--strict")
 
 
+@needs_ffmpeg
+def test_slow_clip_exceptions(tmp_path):
+    """Clipe liberado pelo nome passa; vídeo que não existe nunca vira aprovação."""
+    video = make_video(tmp_path / "still.mp4", seconds=8, source="color=gray")
+    clip = {"file": str(video), "in": 0, "out": 8, "speed": 1, "item": "abertura"}
+    spec = write_json(tmp_path / "spec.json", {"clips": [clip]})
+    run_script("scripts/quality/gate_slow_clips.py", spec, "--strict", "--allow", "abertura")
+    assert run_script("scripts/quality/gate_slow_clips.py", spec, "--strict", "--allow", "outro", check=False).returncode == 1
+    write_json(spec, {"clips": [{**clip, "file": str(tmp_path / "sumiu.mp4")}]})
+    assert run_script("scripts/quality/gate_slow_clips.py", spec, "--strict", check=False).returncode == 1
+
+
+def test_every_gate_is_called():
+    """Gate que ninguém chama não protege nada: cada um tem que estar no comando que roda todos do seu motor."""
+    runners = {
+        "scripts/quality": ["scripts/quality/run_gates.sh"],
+        "template/webdoc_engine": ["template/webdoc_engine/assemble.sh", "template/webdoc_engine/build.py", "template/webdoc_engine/make_spec.py"],
+    }
+    for folder, files in runners.items():
+        calls = "".join((ROOT / file).read_text(encoding="utf8") for file in files)
+        gates = [path.stem for path in (ROOT / folder).glob("gate_*.py")]
+        assert gates and [gate for gate in gates if gate not in calls] == []
+
+
+
 def test_frame_rules():
     """Preto e liso reprovam; terminal escuro com texto passa."""
     rules = load("scripts/quality/frame_rules.py")

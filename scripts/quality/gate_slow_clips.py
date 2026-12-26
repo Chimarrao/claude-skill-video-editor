@@ -2,8 +2,9 @@
 """Gate de clipes parados: trecho de B-roll a 1x, longo e com pouco movimento deve ir a 2x ou ser trocado.
 
 Mede o movimento de cada trecho do capcut_spec.json (diferença média entre quadros a 2 por segundo, 64x36, cinza).
-Uso, em animacao/: gate_slow_clips.py [capcut_spec.json] [--thr 1.6] [--min-dur 6] [--strict]
-Só avisa; com --strict sai com erro.
+Uso, em animacao/: gate_slow_clips.py [capcut_spec.json] [--thr 1.6] [--min-dur 6] [--strict] [--allow item1,item2]
+Só avisa; com --strict (como o run_gates.sh chama) sai com erro, também se um vídeo da receita não existir.
+--allow libera clipes parados de propósito, pelo nome que aparece no relatório.
 """
 
 import argparse
@@ -67,24 +68,27 @@ def main(arguments=None):
     parser.add_argument("--thr", type=float, default=1.6, help="movimento abaixo do qual o trecho é parado")
     parser.add_argument("--min-dur", type=float, default=6.0)
     parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--allow", default="", help="clipes parados de propósito, separados por vírgula")
     options = parser.parse_args(arguments)
-    slow = 0
+    allowed = {name for name in options.allow.split(",") if name}
+    slow = missing = 0
     for clip in json.loads(Path(options.spec).read_text(encoding="utf8"))["clips"]:
         speed = clip.get("speed") or 1.0
         duration = (clip["out"] - clip["in"]) / speed
         if not Path(clip["file"]).exists():
+            missing += 1
             print(f"AVISO arquivo não encontrado: {clip['file']}")
             continue
         if speed > 1.0 or duration < options.min_dur:
             continue
         motion = measure(clip["file"], clip["in"], min(duration * speed, MAX_MEASURED))
-        is_slow = motion < options.thr
-        slow += is_slow
         label = clip.get("item") or Path(clip["file"]).name[:30]
+        is_slow = motion < options.thr and label not in allowed
+        slow += is_slow
         advice = "  → parado: acelere para 2x ou troque o trecho" if is_slow else ""
         print(f"{'AVISO' if is_slow else 'ok   '} {label:28s} {duration:5.1f}s mov={motion:.2f}{advice}")
     print(f"\n{slow} clipe(s) parado(s) a 1x" if slow else "\nsem clipes parados a 1x")
-    return 1 if slow and options.strict else 0
+    return 1 if (slow or missing) and options.strict else 0
 
 
 if __name__ == "__main__":

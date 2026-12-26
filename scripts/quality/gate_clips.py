@@ -253,6 +253,9 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--fit", default="broll_fit.json", help="saída do fit_broll.py")
     options = parser.parse_args(arguments)
+    if not Path(options.fit).exists():
+        print(f"❌ falta {options.fit}: rode o fit_broll.py antes")
+        return 1
     clips = [Range(*row[:4]) for row in json.loads(Path(options.fit).read_text(encoding="utf8"))]
     errors, warnings = inspect(clips, clip_zooms())
     for error in errors:
