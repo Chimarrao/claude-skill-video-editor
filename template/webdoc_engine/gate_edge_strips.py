@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 import gate_static_clips
+import origins
 import project
 
 # Tamanho em que os quadros são medidos: Full HD, porque a faixa tem poucos pixels
@@ -151,6 +152,7 @@ def main():
     if "--fix" in sys.argv:
         letter, start, end, name = sys.argv[sys.argv.index("--fix") + 1:][:4]
         trim_edges(project.find_source(blocks.SRC[letter]), float(start), float(end), name)
+        origins.register(name, blocks.SRC[letter])
         return 0
     allowed = getattr(blocks, "EDGE_OK", {})
     clips = project.read_json(project.ANIMATION_DIR / "plan.json")["clips"]

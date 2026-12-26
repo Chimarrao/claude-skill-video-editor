@@ -4,6 +4,7 @@
 # Uso: IDS="id1 id2" download_1080.sh <pasta dos vídeos>
 # Variáveis: T=150         segundos por download
 #            WORK_DIR      pasta provisória (padrão: a temporária do sistema)
+# Anota ID, título, canal e duração em fontes.tsv, ao lado da pasta dos vídeos: é de lá que sai o crédito.
 # Vídeo que já existe abaixo de 1080p é baixado de novo, e o antigo vai para _lixo_720/.
 set -uo pipefail
 
@@ -39,6 +40,7 @@ for id in ${IDS:?defina IDS="id1 id2"}; do
   current="$(video_of "$folder" "$id")"
   if [ -n "$current" ] && [ "$(height_of "$current")" -ge 1080 ]; then continue; fi
   limited "${T:-150}" "$downloader" -q --no-warnings -f 'bv*[height<=1080]+ba/b[height<=1080]' -S 'res:1080,fps' \
+    --print-to-file "%(id)s	%(title)s	%(channel)s	%(duration_string)s" "$(dirname "$folder")/fontes.tsv" \
     --merge-output-format mp4 -o "$work/%(id)s - %(title).80s.%(ext)s" "https://www.youtube.com/watch?v=$id" 2>&1 | tail -1
   fresh="$(video_of "$work" "$id")"
   if [ -z "$fresh" ]; then

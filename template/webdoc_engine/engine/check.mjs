@@ -1,5 +1,5 @@
 // gate: (1) DROP; (2) sobreposição entre peças de animação (bolha/rótulo/selo/texto/card) em qualquer instante; (3) peças fora do centro (desequilíbrio)
-import {createRequire} from 'module';const rq=createRequire(process.env.NODE_PATH+'/x.js');const puppeteer=rq('puppeteer-core');import path from 'path';
+import {createRequire} from 'module';const rq=createRequire(process.env.NODE_PATH+'/x.js');const puppeteer=rq('puppeteer-core');import path from 'path';import fs from 'fs';
 const HERE=path.dirname(decodeURIComponent(new URL(import.meta.url).pathname));
 const b=await puppeteer.launch({executablePath:process.env.CHROME,headless:true,args:['--no-sandbox','--allow-file-access-from-files','--disable-gpu']});
 const p=await b.newPage();await p.setViewport({width:1280,height:720});p.on('pageerror',e=>console.log('ERR',e.message));
@@ -16,6 +16,8 @@ console.log('DROP:',(await p.evaluate('window.DROP')).join(' | '));
  const fi=await p.evaluate(async()=>{await Promise.all([...document.images].map(i=>i.decode().catch(()=>0)));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.getAttribute('src'))});
  console.log('IMAGEM QUE NÃO ABRIU (arquivo faltando):',fi.length?fi.join(' | '):'nenhuma');
  if(lc.length||lo.length||tb.length||dr.length||fi.length)process.exitCode=1}
+// nomes com logo na base (sync_images.py): escritos na tela sem a logo por perto, reprovam
+const baseLogos=fs.existsSync(HERE+'/logos_base.json')?JSON.parse(fs.readFileSync(HERE+'/logos_base.json','utf8')):{};await p.evaluate(n=>{window.LOGO_BASE=n},Object.keys(baseLogos));const semLogo=new Map();
 const END=await p.evaluate('window.DUR');const bad=new Map();const bal=[];const esticada=new Map();
 for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
  const r=await p.evaluate(()=>{const op=e=>{let o=1;for(let x=e;x&&x!==document.body;x=x.parentElement)o*=parseFloat(getComputedStyle(x).opacity);return o};
@@ -27,19 +29,26 @@ for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
   // imagem exibida maior que a própria resolução (saída 1920 = 1,5x a página); svg não perde qualidade
   const est=[...document.images].filter(i=>i.naturalWidth&&!/\.svg/.test(i.src)&&!i.closest('#bg,#av')&&op(i)>.3).map(i=>{const q=i.getBoundingClientRect(),a=q.width/i.naturalWidth,c=q.height/i.naturalHeight;
    const escala=(getComputedStyle(i).objectFit==='cover'?Math.max(a,c):Math.min(a,c))*1.5;return [decodeURIComponent(i.src.split('/assets/').pop()),escala,q.width]}).filter(x=>x[2]>0);
+  // texto que é só o nome (com ou sem versão no fim); vale a logo do mesmo conjunto ou outra dela já visível na tela
+  const nome=s=>s.normalize('NFD').toLowerCase().replace(/[^a-z0-9. ]/g,'').replace(/ v?[0-9.]+$/,'').replace(/[^a-z0-9]/g,''),base=window.LOGO_BASE_SET||(window.LOGO_BASE_SET=new Set(window.LOGO_BASE));
+  const vis=[...document.images].filter(i=>!i.closest('#bg,#av')&&op(i)>.3).map(i=>nome(decodeURIComponent(i.getAttribute('src'))));
+  const sem=v.flatMap(x=>[x.e,...x.e.querySelectorAll('*')].filter(e=>!e.children.length&&op(e)>.55).map(e=>[e,nome(e.textContent||'')])).filter(([e,n])=>{if(!base.has(n))return false;
+   let topo=e;while(topo.parentElement&&topo.parentElement.id!=='hud'&&topo.parentElement!==document.body)topo=topo.parentElement;return !topo.querySelector('img,svg')&&!vis.some(s=>s.includes(n))}).map(([e,n])=>[e.textContent.trim(),n]);
   let l=1e9,rr=-1e9;v.forEach(x=>{if(x.r.width<1100){l=Math.min(l,x.r.left);rr=Math.max(rr,x.r.right)}});
-  return {out,l,rr,n:v.length,est}});
+  return {out,l,rr,n:v.length,est,sem}});
+ r.sem.forEach(([tx,n])=>{if(!semLogo.has(tx))semLogo.set(tx,[t,n])});
  r.est.forEach(([n,e,w])=>{if(e>(esticada.get(n)||[0])[0])esticada.set(n,[e,t,w])});
  r.out.forEach(([a,c,ar])=>{const k=a+' x '+c;if(!bad.has(k))bad.set(k,[t,ar])});
  if(r.n>=2&&Math.abs((r.l+r.rr)/2-640)>110)bal.push([+t.toFixed(2),Math.round((r.l+r.rr)/2)]);}
 console.log('SOBREPOSIÇÕES:',bad.size);if(bad.size)process.exitCode=1;for(const [k,[t,a]] of bad)console.log('  t=',t.toFixed(1),k,a+'px²');
+console.log('NOME SEM LOGO, e ela existe na base (pôr a logo, ou LOGO_OK no blocks.py):',semLogo.size?[...semLogo].map(([tx,[t,n]])=>tx+' (t='+t.toFixed(1)+', '+baseLogos[n]+')').join(' | '):'nenhum');if(semLogo.size)process.exitCode=1;
 {const LIM=1.15,ex=await p.evaluate('window.IMAGENS_EXCECAO||[]');const g=[...esticada].filter(([,[e]])=>e>LIM).map(([n,[e,t]])=>n+' '+e.toFixed(2)+'x (t='+t.toFixed(1)+')');
  console.log('IMAGEM ESTICADA além da resolução dela (trocar por maior ou mostrar menor):',g.length?g.join(' | '):'nenhuma');if(g.length)process.exitCode=1;
  const gr=[...esticada].filter(([n,[,,w]])=>w>1280*.45&&ex.some(x=>n.includes(x))).map(([n])=>n);
  console.log('IMAGEM DE EXCEÇÃO grande demais (até 45% da largura, com moldura de arquivo):',gr.length?gr.join(' | '):'nenhuma');if(gr.length)process.exitCode=1}
 let runs=0,cur=0,last=-9;for(const [t] of bal){cur=(t-last<=.3)?cur+.25:0;if(cur>=3&&cur<3.25){runs++;console.log('  desequilíbrio t≈',t.toFixed(1),'centro',bal.find(b=>b[0]==t)[1])}last=t}
 console.log('DESEQUILIBRADOS (>=3s seguidos fora do centro):',runs);if(runs)process.exitCode=1;
-import fs from 'fs';const _sc=fs.readFileSync(decodeURIComponent(new URL('./scene.js',import.meta.url).pathname),'utf8');const _g=[...new Set(_sc.match(/[→←↔⇄⇒⇔➜➔⟶⟷]/g)||[])];
+const _sc=fs.readFileSync(decodeURIComponent(new URL('./scene.js',import.meta.url).pathname),'utf8');const _g=[...new Set(_sc.match(/[→←↔⇄⇒⇔➜➔⟶⟷]/g)||[])];
 {const _gl=(_sc.match(/(text-?[sS]hadow|box-?[sS]hadow)\s*:\s*['"`]?[^;'"`]*rgba\((?!0\s*,\s*0\s*,\s*0)[^)]*\)/g)||[]);console.log('BRILHO-COLORIDO translúcido (proibido: no CapCut vira mancha; usar sombra preta ou painel opaco):',_gl.length?_gl.length+' ocorrência(s)':'nenhum');if(_gl.length)process.exitCode=1}
 console.log('SETAS-GLIFO em texto (proibido; usar a seta desenhada `arr`):',_g.length?_g.join(' '):'nenhuma');if(_g.length)process.exitCode=1;
 await b.close();

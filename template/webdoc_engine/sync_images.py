@@ -19,12 +19,15 @@ import sys
 import numpy as np
 from PIL import Image
 
+import brand_names
 import project
 
 # Pasta das imagens dentro do projeto
 IMAGES_DIR = project.ANIMATION_DIR / "engine" / "assets" / "logos"
 # Arquivo com o código da cena
 SCENE_FILE = project.ANIMATION_DIR / "engine" / "scene_body.js"
+# Nomes que têm logo na base, para o check.mjs acusar o que foi escrito sem ela. Fora do logos_medidas.js: a base cresce, e isso não pode refazer o render
+LOGO_NAMES_FILE = project.ANIMATION_DIR / "engine" / "logos_base.json"
 # Lado da imagem reduzida usada na medição, em pixels
 MEASURE_SIDE = 200
 # Opacidade mínima para um pixel contar como desenho (0 a 255)
@@ -183,6 +186,15 @@ def measure_folder(images_dir=IMAGES_DIR):
     return measures
 
 
+def write_logo_names():
+    """Grava os nomes com logo na base, sem os que o vídeo liberou em `LOGO_OK = {"nome"}` no blocks.py."""
+    import blocks
+
+    released = {brand_names.compact(name) for name in getattr(blocks, "LOGO_OK", ())}
+    names = {name: where for name, where in brand_names.load_names().items() if name not in released and name not in brand_names.GENERIC_NAMES}
+    project.write_json(LOGO_NAMES_FILE, names)
+
+
 def main():
     """Copia as imagens usadas e grava as medidas.
 
@@ -198,6 +210,7 @@ def main():
     output = project.ANIMATION_DIR / "engine" / "logos_medidas.js"
     exceptions = used_exceptions(scene_code, image_catalog)
     output.write_text(f"window.LOGOS_MEDIDAS={json.dumps(measures)};window.IMAGENS_EXCECAO={json.dumps(sorted(exceptions))};", encoding="utf8")
+    write_logo_names()
     print(f"imagens: {len(copied)} copiadas do catálogo, {len(measures)} medidas")
     for name, exception in exceptions.items():
         print(f"  exceção de qualidade em uso: {name} ({exception['approved_by']}: {exception['reason']})")

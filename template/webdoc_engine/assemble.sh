@@ -76,6 +76,7 @@ fi
 unseen=$(python3 -c "import gate_burned_text as gate; print(*gate.unreviewed_clips())")
 if [ -n "$unseen" ]; then
   python3 gate_burned_text.py --sheets
+  python3 gate_subject.py $(($(remaining) > 30 ? $(remaining) - 20 : 5))
   stop "OLHAR as folhas acima (clipes $unseen) e depois: python3 gate_burned_text.py --approve all"
 fi
 
@@ -131,6 +132,7 @@ fi
 # 8. Efeitos sonoros e receita
 node engine/ev.mjs || stop "eventos da cena"
 python3 sfx_mix.py || stop "efeitos sonoros"
+python3 gate_credits.py --write || stop "créditos do B-roll: canal desconhecido (anotar em Assets/fontes.tsv)"
 python3 make_spec.py || stop "receita do rascunho"
 if [ "${STOP_AT_SPEC:-0}" = 1 ]; then echo "PRONTO até a receita"; exit 0; fi
 
@@ -147,6 +149,7 @@ need_time 30
 touch .rascunho_liberado
 python3 "$skill/scripts/capcut/build_draft.py" capcut_spec.json > rascunho.log 2>&1 || { tail -3 rascunho.log | cut -c1-300; stop "build_draft.py"; }
 python3 postprocess_draft.py || stop "ajustes finais do rascunho"
+python3 gate_draft.py || stop "o rascunho montado não bate com o plano"
 rm -f .rascunho_liberado
 
 # 10. Kdenlive (opcional)

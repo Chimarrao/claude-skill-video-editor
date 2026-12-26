@@ -24,6 +24,11 @@ burned = load("template/webdoc_engine/gate_burned_text.py")
 static = load("template/webdoc_engine/gate_static_clips.py")
 edges = load("template/webdoc_engine/gate_edge_strips.py")
 resolution = load("template/webdoc_engine/gate_real_resolution.py")
+brands = load("template/webdoc_engine/brand_names.py")
+origins = load("template/webdoc_engine/origins.py")
+credits = load("template/webdoc_engine/gate_credits.py")
+subject = load("template/webdoc_engine/gate_subject.py")
+draft_gate = load("template/webdoc_engine/gate_draft.py")
 sheets = load("template/webdoc_engine/broll_sheets.py")
 
 MICRO = 1_000_000
@@ -629,3 +634,121 @@ def test_real_resolution_of_files_and_cache(tmp_path, monkeypatch, capsys):
     measured = resolution.measure_clips(clips, {"F": "falso"}, float("inf"))
     assert resolution.upscaled_from(measured[0]) == 720
     assert resolution.measure_clips(clips, {"F": "falso"}, 0) == [list(measured[0])]
+
+
+# ---------- nomes com logo na base ----------
+NAMES = dict.fromkeys(("fedora", "bazzite", "steamos", "kde", "kdelinux", "arch", "meta"), "logos/x")
+
+
+def test_brand_names_from_folders():
+    """Produto vale sozinho e com a marca; palavra comum e versão só valem com a marca."""
+    assert brands.names_of_folder("meta/whatsapp") == {"metawhatsapp", "whatsapp"}
+    assert brands.names_of_folder("google/photos") == {"googlephotos"}
+    assert brands.names_of_folder("microsoft/windows/10") == {"microsoftwindows10", "windows10"}
+    assert "pipewire" in brands.load_names(ROOT)
+
+
+def test_brand_names_in_text():
+    """Junta palavras, ignora genéricos e, na fala, exige maiúscula."""
+    assert brands.find_names("o KDE Linux chegou".split(), NAMES) == {"kde", "kdelinux"}
+    assert brands.find_names("a meta do Fedora".split(), NAMES, capitalized=True) == {"fedora"}
+    assert brands.find_versions("Fedora 45, e Fedora 44.1".split(), NAMES) == {"fedora": {"45", "44"}}
+
+
+@pytest.mark.parametrize(
+    ("speech", "title", "screen", "expected"),
+    [
+        ("O Bazzite é assim", "SteamOS vs Bazzite on a PC", "Steam Library", "COMPARA"),
+        ("O Bazzite é assim", "SteamOS vs Bazzite on a PC", "Welcome to Bazzite", None),
+        ("O Fedora 45 chegou", "Fedora 43 Kinoite review", "", "VERSÃO"),
+        ("O Fedora 45 chegou", "Fedora 43 Kinoite review", "Fedora 45", None),
+        ("O Arch é difícil", "Bazzite 44 Review", "Files", "NOME"),
+        ("e assim por diante", "Bazzite 44 Review", "", None),
+    ],
+)
+def test_subject_warning(speech, title, screen, expected):
+    """Avisa de sistema errado, versão errada e comparação que a tela não confirma."""
+    words = subject.split_words(speech)
+    spoken, versions = brands.find_names(words, NAMES, capitalized=True), brands.find_versions(words, NAMES)
+    found = subject.judge(spoken, versions, subject.split_words(title), subject.split_words(screen), NAMES)
+    assert found is None if expected is None else found.startswith(expected)
+
+
+def test_title_can_settle_the_subject():
+    """O OCR só é dispensado quando o título cita o nome, sem comparar e com a versão certa."""
+    settles = lambda title, versions: subject.title_settles({"fedora"}, versions, subject.split_words(title), NAMES)
+    assert settles("Fedora 45 Review", {"fedora": {"45"}})
+    assert not settles("Fedora 43 Review", {"fedora": {"45"}})
+    assert not settles("Fedora vs Arch", {}) and not settles("Arch Review", {})
+
+
+# ---------- créditos ----------
+def test_credits_follow_the_plan(tmp_path, monkeypatch, capsys):
+    """Acusa o que falta e o que sobra; --write corrige; recorte leva o crédito do vídeo original; canal desconhecido para."""
+    first, second, third = "aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"
+    blocks = types.ModuleType("blocks")
+    blocks.SRC = {"A": first, "B": "recorte", "S": "video_proprio"}
+    monkeypatch.setitem(credits.sys.modules, "blocks", blocks)
+    monkeypatch.setattr(credits.project, "ANIMATION_DIR", tmp_path)
+    monkeypatch.setattr(credits, "CREDITS_FILE", tmp_path / "links.txt")
+    monkeypatch.setattr(credits, "SOURCES_FILE", tmp_path / "fontes.tsv")
+    monkeypatch.setattr(credits.origins, "ORIGINS_FILE", tmp_path / "origens.json")
+    credits.origins.register("recorte", second)
+    write_json(tmp_path / "plan.json", {"clips": [{"src": letter} for letter in "ABSA"]})
+    (tmp_path / "links.txt").write_text(credits.render({first: "Canal A", third: "Canal C"}), encoding="utf8")
+    monkeypatch.setattr(credits.sys, "argv", ["gate", "--write"])
+    assert credits.main() == 1 and "canal desconhecido" in capsys.readouterr().out
+    (tmp_path / "fontes.tsv").write_text(f"{second}\tTítulo\tCanal B\t5:00\n", encoding="utf8")
+    monkeypatch.setattr(credits.sys, "argv", ["gate"])
+    assert credits.main() == 1
+    monkeypatch.setattr(credits.sys, "argv", ["gate", "--write"])
+    assert credits.main() == 0
+    assert credits.read_credits((tmp_path / "links.txt").read_text(encoding="utf8")) == {first: "Canal A", second: "Canal B"}
+
+
+# ---------- rascunho montado ----------
+def planned_draft():
+    """Rascunho mínimo, com propaganda de 10 s no meio, que passa em tudo.
+
+    Returns:
+        tuple: Rascunho, receita, palavras e corte.
+    """
+    cut = promo.PromoCut(stop=10, resume=12, last_word_end=9.9, next_word_start=12.1, duration=10)
+    span = lambda start, duration: {"start": int(start * MICRO), "duration": int(duration * MICRO)}
+    make = lambda material, start, duration, source=0, speed=1: {
+        "material_id": material, "target_timerange": span(start, duration), "source_timerange": span(source, duration * speed), "speed": speed,
+    }
+    videos = [{"id": name, "path": f"/x/{name}.mp4"} for name in ("fonte", "w000", "avatar", "final")]
+    tracks = [
+        {"type": "video", "name": "clips", "segments": [make("fonte", 2, 4, 30, 2), make("fonte", 21, 4, 50, 2)]},
+        {"type": "video", "name": "animacao", "segments": [make("w000", 6, 3)]},
+        {"type": "video", "name": "avatar", "segments": [make("avatar", 0, 20), make("avatar", 20, 8)]},
+        {"type": "video", "name": "final", "segments": [make("final", 28, 5)]},
+        {"type": "text", "name": "", "segments": [make("nada", 0, 9.9), make("nada", 20, 8)]},
+    ]
+    clips = [{"item": "f01", "file": "/y/fonte.mp4", "in": 30, "speed": 2, "t_start": 2}, {"item": "f02", "file": "/y/fonte.mp4", "in": 50, "speed": 2, "t_start": 13}]
+    words = [{"w": "a", "s": time, "e": time + 0.4} for time in (1, 5, 9, 11, 13, 18)]
+    return {"materials": {"videos": videos}, "tracks": tracks}, {"clips": clips, "overlay_parts": [{"file": "/y/w000.mp4", "start": 6}]}, words, cut
+
+
+def test_draft_that_matches_the_plan():
+    """Rascunho certo passa, com o que vem depois da propaganda já deslocado."""
+    assert draft_gate.check_draft(*planned_draft()) == []
+
+
+@pytest.mark.parametrize(
+    ("track", "segment", "span", "expected"),
+    [(0, 1, (22, 4), "CLIPE f02"), (0, 0, (2, 25), "TRILHA clips"), (1, 0, (7, 3), "CLIPE animação"), (2, 0, (0, 12), "AVATAR"), (4, 1, (25, 3), "LEGENDA")],
+)
+def test_draft_problems(track, segment, span, expected):
+    """Cada defeito é apontado pelo nome."""
+    draft, *others = planned_draft()
+    draft["tracks"][track]["segments"][segment]["target_timerange"] = {"start": span[0] * MICRO, "duration": span[1] * MICRO}
+    assert any(problem.startswith(expected) for problem in draft_gate.check_draft(draft, *others))
+
+
+def test_draft_with_another_excerpt():
+    """Trecho ou velocidade diferente do plano também é problema."""
+    draft, *others = planned_draft()
+    draft["tracks"][0]["segments"][0]["speed"] = 1
+    assert "velocidade" in draft_gate.check_draft(draft, *others)[0]
