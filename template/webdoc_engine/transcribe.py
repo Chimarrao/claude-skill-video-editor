@@ -6,6 +6,9 @@ em pedaços de até 30 s cortados nos silêncios, retomável (rodar de novo até
 
 A qualidade vem antes da velocidade: a transcrição daqui usa sempre um modelo large, que leva alguns minutos por minuto de áudio.
 
+O Groq às vezes pula um trecho quando recebe os nomes do vídeo: intervalo longo que tem som é transcrito de novo, sem os nomes.
+Com o mesmo áudio, a transcrição pronta é aproveitada, e correções feitas à mão em transcription.json não se perdem.
+
 Uso: transcribe.py [segundos_por_chamada=130]
     WHISPER_ENGINE=local         não usa o Groq
     vocabulario.txt (opcional)   nomes próprios do vídeo, separados por vírgula
@@ -30,8 +33,18 @@ MAX_CHUNK = 30
 CUT_SEARCH = 10
 # Duração de cada medida de volume, em segundos
 VOLUME_STEP = 0.1
+# Intervalo entre palavras, em segundos, a partir do qual se confere se a fala foi pulada
+HOLE_SECONDS = 3.0
+# O intervalo tem fala quando esta parte dele passa do volume mínimo (fração do volume típico da narração)
+HOLE_SPOKEN_SHARE = 0.35
+# Volume mínimo de fala, em fração do volume típico
+HOLE_MIN_VOLUME = 0.3
+# Folga de áudio antes e depois do intervalo pulado, em segundos: dá contexto ao modelo
+HOLE_MARGIN = 12.0
 # Pasta dos pedaços já transcritos
 CHUNKS_DIR = project.ANIMATION_DIR / "chunks"
+# Marca de que o Groq já transcreveu este áudio
+ONLINE_DONE = CHUNKS_DIR / "online.ok"
 # Narração final do vídeo e a versão mono 16 kHz que o modelo usa
 NARRATION = project.VIDEO_DIR / "pronto.wav"
 # Versão mono em 16 kHz, a que o modelo ouve
@@ -123,6 +136,8 @@ def prepare(model):
     if not same_audio:
         for old in CHUNKS_DIR.glob("c*.json"):
             old.replace(old.with_suffix(".json.antigo"))
+        if ONLINE_DONE.exists():
+            ONLINE_DONE.replace(ONLINE_DONE.with_suffix(".antigo"))
     if not same_audio or not MONO_AUDIO.exists():
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(NARRATION), "-ac", "1", "-ar", "16000", str(MONO_AUDIO)], check=True)
         signature_file.write_text(signature)
@@ -182,10 +197,85 @@ def transcribe_online(duration, vocabulary):
     if os.environ.get("WHISPER_ENGINE") == "local" or not groq_speech.is_available():
         return None
     try:
-        phrases = groq_speech.transcribe_file(MONO_AUDIO, duration, vocabulary)
+        segments = from_groq(groq_speech.transcribe_file(MONO_AUDIO, duration, vocabulary))
+        return fill_holes(segments, measure_volume(MONO_AUDIO), lambda offset, length: from_groq(groq_speech.transcribe_block(MONO_AUDIO, offset, length)))
     except groq_speech.SpeechUnavailable as error:
         print(f"Groq indisponível ({error}): transcrevendo aqui")
         return None
+
+
+def spoken_holes(words, volumes):
+    """Intervalos longos entre palavras em que o áudio tem fala: trechos que o modelo pulou.
+
+    Args:
+        words (list): Palavras da transcrição, em ordem.
+        volumes (list): Medidas de measure_volume.
+
+    Returns:
+        list: Pares (início, fim), em segundos.
+    """
+    minimum = sorted(volumes)[len(volumes) // 2] * HOLE_MIN_VOLUME
+    edges = [(before["e"], after["s"]) for before, after in zip(words, words[1:])]
+    holes = []
+    for start, end in edges:
+        if end - start < HOLE_SECONDS:
+            continue
+        inside = volumes[round(start / VOLUME_STEP):round(end / VOLUME_STEP)]
+        if sum(volume > minimum for volume in inside) > HOLE_SPOKEN_SHARE * len(inside):
+            holes.append((start, end))
+    return holes
+
+
+def insert_words(segments, hole, phrases):
+    """Encaixa num intervalo as palavras que faltavam, sem repetir as das pontas.
+
+    Args:
+        segments (list): Frases da transcrição.
+        hole (tuple): Início e fim do intervalo, em segundos.
+        phrases (list): Frases do trecho transcrito de novo.
+
+    Returns:
+        list: As frases, em ordem.
+    """
+    start, end = hole
+    found = [{**phrase, "words": [word for word in phrase["words"] if start - 0.05 <= word["s"] and word["e"] <= end + 0.05]} for phrase in phrases]
+    pieces = []
+    for segment in segments:
+        # A frase que atravessa o intervalo é dividida nele
+        for words in ([word for word in segment["words"] if word["s"] < end - 0.01], [word for word in segment["words"] if word["s"] >= end - 0.01]):
+            pieces.append({**segment, "words": words})
+    joined = [piece for piece in pieces + found if piece["words"]]
+    joined = [{"s": piece["words"][0]["s"], "e": piece["words"][-1]["e"], "text": " ".join(word["w"] for word in piece["words"]), "words": piece["words"]} for piece in joined]
+    return sorted(joined, key=lambda piece: piece["s"])
+
+
+def fill_holes(segments, volumes, transcribe):
+    """Transcreve de novo, sem os nomes do vídeo, os trechos falados que ficaram sem palavras.
+
+    Args:
+        segments (list): Frases da transcrição.
+        volumes (list): Medidas de measure_volume.
+        transcribe (callable): Recebe início e duração e devolve as frases do trecho.
+
+    Returns:
+        list: As frases, com os trechos recuperados.
+    """
+    for start, end in spoken_holes([word for segment in segments for word in segment["words"]], volumes):
+        offset = max(0.0, start - HOLE_MARGIN)
+        segments = insert_words(segments, (start, end), transcribe(offset, end + HOLE_MARGIN - offset))
+        print(f"trecho pulado recuperado: {start:.1f}s a {end:.1f}s")
+    return segments
+
+
+def from_groq(phrases):
+    """Converte as frases do Groq para o formato da transcrição.
+
+    Args:
+        phrases (list): Frases com start, end, text e words.
+
+    Returns:
+        list: Frases com s, e, text e words.
+    """
     return [
         {"s": phrase["start"], "e": phrase["end"], "text": phrase["text"], "words": [{"w": word["word"], "s": word["start"], "e": word["end"]} for word in phrase["words"]]}
         for phrase in phrases
@@ -217,10 +307,14 @@ def main():
 
     model_name = pick_local_model(os.environ.get("WHISPER_MODEL"))
     duration, vocabulary = prepare(model_name), read_vocabulary()
+    if ONLINE_DONE.exists() and (project.ANIMATION_DIR / "transcription.json").exists():
+        print("transcrição completa (a mesma de antes: o áudio não mudou)")
+        return 0
     started_here = any(CHUNKS_DIR.glob("c*.json"))
     online = None if started_here else transcribe_online(duration, vocabulary)
     if online:
         save(online)
+        ONLINE_DONE.touch()
         return 0
     chunks = plan_chunks(measure_volume(MONO_AUDIO), duration)
     total = len(chunks)

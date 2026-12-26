@@ -59,7 +59,7 @@ def grab_thumbnail(path, seconds, size, folder):
     """
     output = Path(folder) / f"{abs(hash((str(path), seconds)))}.jpg"
     command = ["ffmpeg", "-v", "error", "-y", "-ss", f"{seconds:.2f}", "-i", str(path), "-frames:v", "1"]
-    command += ["-vf", f"scale={size[0]}:{size[1]}:force_original_aspect_ratio=decrease,pad={size[0]}:{size[1]}:(ow-iw)/2:(oh-ih)/2", str(output)]
+    command += ["-vf", f"scale={size[0]}:{size[1]}:force_original_aspect_ratio=decrease,format=rgb24,pad={size[0]}:{size[1]}:(ow-iw)/2:(oh-ih)/2", str(output)]
     subprocess.run(command, check=False)
     if not output.exists():
         return Image.new("RGB", size, (90, 90, 90))

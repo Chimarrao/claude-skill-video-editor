@@ -117,7 +117,8 @@ def register(project, draft):
         draft (dict): JSON do rascunho.
     """
     root_file = DRAFTS / "root_meta_info.json"
-    if not root_file.exists() and os.environ.get("CAPCUT_TEST") == "1":
+    # Numa pasta de saída que não é a do CapCut (para mover depois), a lista ainda não existe
+    if not root_file.exists() and os.environ.get("CAPCUT_DRAFTS_DIR"):
         root_file.write_text(json.dumps({"all_draft_store": [], "draft_ids": []}))
     shutil.copy2(root_file, DRAFTS / f"root_meta_info.json.bak_{timestamp()}")
     root = json.loads(root_file.read_text(encoding="utf8"))

@@ -158,7 +158,7 @@ def build_parser():
 
 
 def main(arguments=None):
-    """Executa o comando pedido; sem comando, faz o sync. Devolve o código de saída.
+    """Executa o comando pedido; sem comando, mostra a ajuda (o sync grava no banco e só roda quando pedido). Devolve o código de saída.
 
     Args:
         arguments (Optional[list]): Argumentos; None usa os da linha de comando.
@@ -166,7 +166,7 @@ def main(arguments=None):
     Returns:
         int: Código de saída.
     """
-    options = build_parser().parse_args(arguments or sys.argv[1:] or ["sync"])
+    options = build_parser().parse_args(arguments or sys.argv[1:] or ["--help"])
     try:
         return options.run(options) or 0
     except (stock_videos.VideoError, video_cloud.DriveError) as error:

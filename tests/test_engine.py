@@ -466,3 +466,37 @@ def test_burned_gate_reads_or_fails(tmp_path):
     with pytest.raises(project.ProjectError):
         list(burned.read_frames(tmp_path / "nada.mp4", 0, 2, 2))
     assert shutil.which("ffprobe")
+
+
+def test_faded_logo_gets_a_light_disc():
+    """Logo sem contraste com o disco azul é medida como apagada."""
+    from PIL import Image
+
+    assert sync_images.measure(Image.new("RGBA", (600, 600), (0, 0, 0, 255)))[4] == 1
+    assert sync_images.measure(Image.new("RGBA", (600, 600), (255, 255, 255, 255)))[4] == 0
+
+
+def test_skipped_speech_is_found_and_filled():
+    """Trecho falado que ficou sem palavras é transcrito de novo e encaixado na ordem."""
+    transcribe = load("template/webdoc_engine/transcribe.py")
+    words = [{"w": "antes", "s": 1.0, "e": 2.0}, {"w": "depois", "s": 8.0, "e": 9.0}, {"w": "fim", "s": 14.0, "e": 15.0}]
+    segments = [{"s": 1.0, "e": 15.0, "text": "antes depois fim", "words": words}]
+    # Som alto até 9 s e silêncio de verdade entre 9 e 14 s
+    volumes = [100] * 90 + [0] * 50 + [100] * 60
+    assert transcribe.spoken_holes(words, volumes) == [(2.0, 8.0)]
+    answer = [{"s": 1.0, "e": 9.0, "text": "", "words": [{"w": "antes", "s": 1.0, "e": 2.0}, {"w": "meio", "s": 4.0, "e": 5.0}, {"w": "depois", "s": 8.0, "e": 9.0}]}]
+    filled = transcribe.fill_holes(segments, volumes, lambda offset, length: answer)
+    assert [word["w"] for segment in filled for word in segment["words"]] == ["antes", "meio", "depois", "fim"]
+
+
+def test_segments_never_overlap_in_a_track():
+    """Segmento que invade o seguinte é encurtado."""
+    postprocess = load("template/webdoc_engine/postprocess_draft.py")
+    pieces = [{"target_timerange": {"start": start, "duration": 10}, "source_timerange": {"start": 0, "duration": 10}} for start in (0, 6, 30)]
+    assert [piece["target_timerange"]["duration"] for piece in postprocess.trim_overlaps(pieces)] == [6, 10, 10]
+
+
+def test_mention_piece_uses_its_own_audio():
+    """A menção curta usa o áudio com o próprio nome."""
+    assert project.promo_files("mencao_vps", "/x")["audio"].name == "audio_mencao_vps.wav"
+    assert project.promo_files("vps", "/x")["audio"].name == "audio_promo_vps.wav"

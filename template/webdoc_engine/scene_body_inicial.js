@@ -5,10 +5,10 @@ const slide=(d,cx,to,at)=>tl.to(d,{x:to-cx,duration:.5,ease:'power2.inOut',immed
 const offs=(d,off)=>gsap.set(d,{x:off});
 const M=(a,off,b)=>Math.min(T[a]+off,T[b]-.3);
 function seqRow(items,tt,te,sp,cy,ar){const n=items.length;cy=cy||290;sp=sp||250;te=Math.min(te,tt[n-1]+(n>3?3.3:3.8));
- const px=(i,c)=>640+(i-(c-1)/2)*sp;
- items.forEach(([lg,lb,col,strike],i)=>{const d=bub(px(i,n),cy,lg,lb,tt[i],te,col||'#fff',{s:150,strike:strike});
+ const S=n<=3&&sp>=320?190:150,px=(i,c)=>640+(i-(c-1)/2)*sp;
+ items.forEach(([lg,lb,col,strike],i)=>{const d=bub(px(i,n),cy,lg,lb,tt[i],te,col||'#fff',{s:S,strike:strike});
   offs(d,px(i,i+1)-px(i,n));for(let k=i+1;k<n;k++)slide(d,px(i,n),px(i,k+1),tt[k]-.15)});
- if(ar===1&&n<=3)for(let i=1;i<n;i++)arr(px(i-1,n)+92,px(i,n)-92,cy,tt[n-1]+.35,te,GRN);
+ if(ar===1&&n<=3)for(let i=1;i<n;i++)arr(px(i-1,n)+S/2+17,px(i,n)-S/2-17,cy,tt[n-1]+.35,te,GRN);
  if(ar==='vs'&&n===2){const tv=tt[1]+.35;if(te-tv>.8){const v=mk('ant','VS',null,{position:'absolute',left:600,top:cy-40,width:80,height:80,borderRadius:'50%',background:'rgba(5,11,22,.95)',border:'4px solid #fff',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'38px',color:'#fff',zIndex:6});reg(v,'txt');gsap.set(v,{opacity:0,scale:.5});tl.to(v,{opacity:1,scale:1,duration:.35,ease:'back.out(1.8)',immediateRender:false},tv);tl.to(v,{opacity:0,duration:.3,immediateRender:false},te)}}}
 /* chip de texto com ícone (imagem) — sem glifo de seta */
 const chip=(icon,txt,col)=>`<span style="display:inline-flex;align-items:center;gap:16px;background:rgba(5,11,22,.92);border:3px solid ${col||'#fff'};border-radius:40px;padding:10px 28px">${icon?`<img src="${L(icon)}" style="width:46px;height:46px">`:''}<span style="font:800 36px Inter,sans-serif;color:#fff">${txt}</span></span>`;

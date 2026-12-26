@@ -21,7 +21,7 @@ Sem áudio ainda: `anchors.py narracao.txt` confere as âncoras e `mock_gates.sh
 
 | Arquivo | Papel |
 |---|---|
-| `projeto.json` | nome, slug, propaganda (`promo`, `promo_apos`) ou `null` para vídeo sem propaganda |
+| `projeto.json` | nome, slug, propaganda (`promo`, `promo_apos`) — a menção curta é `mencao_vps` — ou `null` para vídeo sem propaganda |
 | `blocks.py` | fontes de B-roll (`SRC`), fontes com gente (`PEOPLE`), reservas (`ALT`), trechos proibidos (`BAD`), escolhas do usuário (`FIXED`), dicas (`HINTS`), páginas (`PAGES`) |
 | `project.py`, `anchors.py`, `promo.py`, `timeline.py` | caminhos e configuração; frases e tempos; corte da propaganda; distribuição dos blocos |
 | `build.py`, `make_spec.py`, `postprocess_draft.py` | plano; receita do CapCut; trilhas, avatar, efeitos e legendas |
@@ -56,6 +56,9 @@ Carimbos sempre retos. Rótulos com o mesmo tamanho em todo o vídeo; texto long
 
 **Som.** Whoosh só quando algo se destaca (até ~12 por vídeo). Um segmento por efeito, em trilha separada e volume baixo.
 
+**Rascunho sem acesso ao CapCut.** Com `CAPCUT_DRAFTS_DIR=<outra pasta>` o rascunho sai completo nela (mídia junto); basta mover a pasta do projeto para a de
+rascunhos do CapCut. `CAPCUT_DRAFT_ROOT_STR` é o caminho final no Mac.
+
 **Rascunho.** Antes de refazer, ler o rascunho atual do usuário e guardar uma cópia. As legendas dele (`legendas_usuario.json`) têm prioridade sobre as
 automáticas. O último gate confere se toda mídia citada existe.
 
@@ -82,6 +85,8 @@ Na cena, cite o apelido (`'debian'`), a pasta (`'microsoft/windows/10'`, e a mel
 - **Setas** (`arr`, ou `seqRow(itens,t0,t1,sp,cy,1)`): sempre que a fala encadeia antes → depois ou causa → efeito, em linhas de 2 ou 3 itens. Nunca glifo
   de seta no texto. Linha de 5 itens: espaçamento de até 260 e rótulos curtos.
 - **Conceito técnico falado** (hash, tamanho de página de memória...) pede animação que mostra o mecanismo, não um ícone com texto.
+- **Lista**: `place('1º LUGAR','logo','Nome',t0,t1,cor)` abre cada item; `steps(t0,t1,y,'TÍTULO',[['Texto',instante,cor,risca?],...])` liga etapas por
+  setas; `vthumb('foto_capa','Título do vídeo',t0,t1)` mostra a capa de um vídeo do canal citado na fala (baixe com `yt-dlp --write-thumbnail`).
 - **Terminal** `term(t0,t1,opts)`: abre no tamanho máximo e rola conforme entram comandos, com a barra lateral. Passos: `{t,cm}` comentário, `{t,cmd,mk,mt}`
   comando com marca-texto no instante `mt`, `{t,out,c:'ok|warn|err|dim'}` saída.
   `term(t('a_x',-.3),t('a_y',-.5),{title:'deploy@servidor: ~',col:GRN,pages:[{lines:[{t:t('a_x'),cmd:'sudo apt update',mk:'apt update',mt:t('a_x',1)}]}]})`

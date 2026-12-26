@@ -9,6 +9,8 @@ for(const s of spec){if(only&&s.id!==only)continue;
  try{await p.goto(s.url,{waitUntil:'networkidle2',timeout:50000})}catch(e){console.log(s.id,'goto',e.message)}
  await new Promise(r=>setTimeout(r,(s.wait||6)*1000));
  if(s.hide)await p.evaluate(sel=>sel.forEach(q=>document.querySelectorAll(q).forEach(e=>e.style.display='none')),s.hide);
+ // aviso de cookies: some sozinho (caixa fixa pequena que fala em cookies)
+ await p.evaluate(()=>{for(const e of document.querySelectorAll('body *')){const c=getComputedStyle(e);if((c.position==='fixed'||c.position==='sticky')&&/cookie/i.test(e.textContent)&&e.textContent.length<1500)e.style.display='none'}});
  const norm=t=>t.replace(/\s+/g,' ').trim().toLowerCase();
  const find=async(phrase,scroll)=>p.evaluate((ph,scroll)=>{
   const n=t=>t.replace(/\s+/g,' ').toLowerCase();const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);const nodes=[];let full='';
@@ -16,7 +18,7 @@ for(const s of spec){if(only&&s.id!==only)continue;
   const i=full.indexOf(n(ph));if(i<0)return null;const j=i+n(ph).length;
   const loc=o=>{for(let k=nodes.length-1;k>=0;k--)if(nodes[k][1]<=o)return [nodes[k][0],Math.min(o-nodes[k][1],nodes[k][0].nodeValue.length)]};
   const [a,ao]=loc(i),[z,zo]=loc(j-1);const r=document.createRange();r.setStart(a,ao);r.setEnd(z,Math.min(zo+1,z.nodeValue.length));
-  if(scroll){r.startContainer.parentElement.scrollIntoView({block:'center'})}
+  if(scroll){r.startContainer.parentElement.scrollIntoView({block:'center',behavior:'instant'})}
   return true},phrase,scroll);
  if(s.scroll){const ok=await find(s.scroll,true);if(!ok)console.log('!! scroll nao achou',s.id,s.scroll);await new Promise(r=>setTimeout(r,800))}
  const out=[];

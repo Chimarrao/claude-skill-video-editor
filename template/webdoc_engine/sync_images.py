@@ -6,8 +6,9 @@ escolhida) ou pelo caminho completo (`microsoft/windows/10/icon_wordmark_right_b
 `people/linus_torvalds@1995` pega a mais próxima daquele ano.
 
 Gera engine/logos_medidas.js, usado pela função ph() da cena e pelos gates LOGO CORTADA e LOGO EM BAIXA:
-    {nome: [raio, área cheia, lado em px, é vetor]}
+    {nome: [raio, área cheia, lado em px, é vetor, parte apagada]}
     raio = distância do centro ao pixel opaco mais afastado, em fração do meio lado; acima de 1, o círculo cortaria.
+    parte apagada = fração do desenho sem contraste com o disco azul da bolha; a partir de 0,5 a bolha usa disco claro.
 """
 
 import json
@@ -28,6 +29,10 @@ SCENE_FILE = project.ANIMATION_DIR / "engine" / "scene_body.js"
 MEASURE_SIDE = 200
 # Opacidade mínima para um pixel contar como desenho (0 a 255)
 OPAQUE = 60
+# Cor média do disco azul da bolha
+DISC_COLOR = (35, 69, 117)
+# Contraste (fórmula da WCAG) abaixo do qual um pixel se perde no disco
+MIN_CONTRAST = 2.7
 
 
 def quoted_names(scene_code):
@@ -42,8 +47,37 @@ def quoted_names(scene_code):
     return sorted(set(re.findall(r"""['"]([a-z0-9][a-z0-9_./@-]*)['"]""", scene_code)))
 
 
+def luminance(pixels):
+    """Luminância relativa (0 a 1) de cores RGB, pela fórmula da WCAG.
+
+    Args:
+        pixels (ndarray): Cores de 0 a 255, na última dimensão.
+
+    Returns:
+        ndarray: As luminâncias.
+    """
+    channels = np.asarray(pixels, dtype=np.float32) / 255
+    linear = np.where(channels <= 0.04045, channels / 12.92, ((channels + 0.055) / 1.055) ** 2.4)
+    return linear @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+
+
+def faded_share(rgba):
+    """Fração dos pixels opacos sem contraste com o disco azul da bolha.
+
+    Args:
+        rgba (Image): Imagem RGBA reduzida.
+
+    Returns:
+        float: De 0 a 1.
+    """
+    pixels = np.asarray(rgba)
+    colors, disc = luminance(pixels[pixels[:, :, 3] > OPAQUE][:, :3]), luminance(DISC_COLOR)
+    contrast = (np.maximum(colors, disc) + 0.05) / (np.minimum(colors, disc) + 0.05)
+    return float((contrast < MIN_CONTRAST).mean())
+
+
 def measure(image):
-    """Mede uma imagem PIL: [raio, área cheia, maior lado, 0].
+    """Mede uma imagem PIL: [raio, área cheia, maior lado, 0, parte apagada].
 
     Args:
         image (Image): A imagem.
@@ -61,10 +95,10 @@ def measure(image):
     canvas[top : top + small.height, left : left + small.width] = np.asarray(small)[:, :, 3]
     rows, columns = np.nonzero(canvas > OPAQUE)
     if not len(rows):
-        return [0.0, 0.0, longest, 0]
+        return [0.0, 0.0, longest, 0, 0.0]
     half = MEASURE_SIDE / 2
     radius = float(np.hypot(columns + 0.5 - half, rows + 0.5 - half).max() / half)
-    return [round(radius, 3), round(len(rows) / MEASURE_SIDE**2, 3), longest, 0]
+    return [round(radius, 3), round(len(rows) / MEASURE_SIDE**2, 3), longest, 0, round(faded_share(small), 3)]
 
 
 def find_image(name, catalog, catalog_module):
@@ -142,7 +176,7 @@ def measure_folder(images_dir=IMAGES_DIR):
     for path in sorted(images_dir.rglob("*")):
         name = path.relative_to(images_dir).with_suffix("").as_posix()
         if path.suffix == ".svg":
-            measures[name] = [1.42, 0.5, 9999, 1]
+            measures[name] = [1.42, 0.5, 9999, 1, 0.0]
         elif path.suffix in (".png", ".jpg", ".webp"):
             with Image.open(path) as image:
                 measures[name] = measure(image)

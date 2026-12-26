@@ -3,7 +3,7 @@
 Lê `projeto.json`:
     nome        nome do vídeo e do rascunho no CapCut
     slug        nome sem espaços, usado nos arquivos gerados
-    promo       peça do patrocinador ("vps", "anuncio", "hospedagem") ou null para vídeo sem propaganda
+    promo       peça do patrocinador ("vps", "anuncio", "hospedagem", "mencao_vps") ou null para vídeo sem propaganda
     promo_apos  frase falada logo antes da propaganda (define onde ela entra)
 
 Os caminhos são descobertos a partir da própria pasta, então funcionam no macOS, no Linux e na máquina virtual.
@@ -103,7 +103,12 @@ def promo_files(piece, root=None):
     sponsor_dir = Path(root or skill_root().parents[2]) / "_patrocinio HostGator"
     ready_dir = sponsor_dir / "pronto"
     # O anúncio usa um nome de áudio diferente das outras peças
-    audio_name = "audio_anuncio_patrocinador.wav" if piece == "anuncio" else f"audio_promo_{piece}.wav"
+    if piece == "anuncio":
+        audio_name = "audio_anuncio_patrocinador.wav"
+    elif piece.startswith("mencao"):
+        audio_name = f"audio_{piece}.wav"
+    else:
+        audio_name = f"audio_promo_{piece}.wav"
     return {
         "video": ready_dir / f"promo_{piece}_mudo.mp4",
         "audio": ready_dir / audio_name,

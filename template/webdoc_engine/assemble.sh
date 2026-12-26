@@ -79,8 +79,11 @@ if [ -n "$unseen" ]; then
   stop "OLHAR as folhas acima (clipes $unseen) e depois: python3 gate_burned_text.py --approve all"
 fi
 
-# 6. Janelas da animação: refaz todas se a cena ou os tempos mudaram
-scene_digest=$(digest_of engine/scene.js engine/data.js engine/stage.html engine/logos_medidas.js)
+# 6. Janelas da animação: refaz todas se a cena, os tempos ou os prints mudaram
+shopt -s nullglob
+page_images=(pages/*.png)
+shopt -u nullglob
+scene_digest=$(digest_of engine/scene.js engine/data.js engine/stage.html engine/logos_medidas.js "${page_images[@]}")
 if [ "$(cat ov/.cena 2>/dev/null)" != "$scene_digest" ]; then
   mkdir -p ov/_velhas
   find ov -maxdepth 1 -name 'w[0-9]*.mov' -exec mv -f {} ov/_velhas/ \;

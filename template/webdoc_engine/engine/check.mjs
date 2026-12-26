@@ -13,7 +13,9 @@ console.log('DROP:',(await p.evaluate('window.DROP')).join(' | '));
  console.log('LOGO CORTADA na bolha (proibido):',lc.length?lc.join(' | '):'nenhuma');
  console.log('LOGO EM BAIXA (menos pixels que o tamanho em tela):',lo.length?lo.join(' | '):'nenhuma');
  console.log('TERMINAL pequeno (<480px; tem que abrir no tamanho máximo):',tb.length?tb.map(x=>x.join(' ')).join(' | '):'nenhum');
- if(lc.length||lo.length||tb.length||dr.length)process.exitCode=1}
+ const fi=await p.evaluate(async()=>{await Promise.all([...document.images].map(i=>i.decode().catch(()=>0)));return [...document.images].filter(i=>!i.naturalWidth).map(i=>i.getAttribute('src'))});
+ console.log('IMAGEM QUE NÃO ABRIU (arquivo faltando):',fi.length?fi.join(' | '):'nenhuma');
+ if(lc.length||lo.length||tb.length||dr.length||fi.length)process.exitCode=1}
 const END=await p.evaluate('window.DUR');const bad=new Map();const bal=[];const esticada=new Map();
 for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
  const r=await p.evaluate(()=>{const op=e=>{let o=1;for(let x=e;x&&x!==document.body;x=x.parentElement)o*=parseFloat(getComputedStyle(x).opacity);return o};

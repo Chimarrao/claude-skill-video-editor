@@ -156,6 +156,25 @@ def replace_avatar(tracks, materials, by_id, model, stop):
     tracks[tracks.index(old)] = track
 
 
+def trim_overlaps(segments):
+    """Encurta cada segmento que invade o seguinte: na mesma trilha o CapCut não aceita dois ao mesmo tempo.
+
+    Args:
+        segments (list): Segmentos de uma trilha.
+
+    Returns:
+        list: Os segmentos, em ordem de início.
+    """
+    ordered = sorted(segments, key=lambda segment: segment["target_timerange"]["start"])
+    for current, following in zip(ordered, ordered[1:]):
+        room = following["target_timerange"]["start"] - current["target_timerange"]["start"]
+        if 0 < room < current["target_timerange"]["duration"]:
+            current["target_timerange"]["duration"] = room
+            if current.get("source_timerange"):
+                current["source_timerange"]["duration"] = min(room, current["source_timerange"]["duration"])
+    return ordered
+
+
 def split_effects(tracks, materials, by_id, events, durations):
     """Troca o áudio contínuo de efeitos por um segmento por evento; os `hit` vão para `SFX hits`.
 
@@ -185,9 +204,9 @@ def split_effects(tracks, materials, by_id, events, durations):
         segment = clone_segment(model, sounds[name]["id"], int(time * MICROSECONDS), durations[name], materials, by_id)
         segment["volume"] = sfx_mix.VOLUMES[name] * SFX_GAIN
         (hits if name == "hit" else common).append(segment)
-    effects["segments"] = common
+    effects["segments"] = trim_overlaps(common)
     if hits:
-        hits_track = {**deepcopy(effects), "id": new_id(), "name": "SFX hits", "segments": hits}
+        hits_track = {**deepcopy(effects), "id": new_id(), "name": "SFX hits", "segments": trim_overlaps(hits)}
         tracks.insert(tracks.index(effects) + 1, hits_track)
 
 
@@ -335,6 +354,8 @@ def main():
     shutil.copyfile(project.ANIMATION_DIR / "ov" / "avatar_loop.mov", media_dir / "avatar_loop.mov")
     windows = project.read_json(project.ANIMATION_DIR / "plan.json")["windows"]
     captions = shift_captions(load_captions(), cut)
+    for track in captions["tracks"]:
+        track["segments"] = trim_overlaps(track["segments"])
     events = all_events(cut, config.get("promo"))
     for path in draft_files(draft_dir):
         draft = transform(project.read_json(path), windows, events, durations, deepcopy(captions))
