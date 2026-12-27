@@ -82,7 +82,7 @@ if [ -n "$unseen" ]; then
 fi
 
 # 5b. Resolução real, clipe parado e barra de máquina virtual na borda: só de novo se o plano mudou
-if outdated .clips_ok .plan_ok blocks.py gate_real_resolution.py gate_static_clips.py gate_edge_strips.py; then
+if outdated .clips_ok .plan_ok blocks.py gate_real_resolution.py gate_static_clips.py gate_edge_strips.py gate_watermark.py; then
   need_time 90
   rm -f .clips_ok
   python3 gate_real_resolution.py $(($(remaining) - 30))
@@ -94,6 +94,10 @@ if outdated .clips_ok .plan_ok blocks.py gate_real_resolution.py gate_static_cli
   need_time 80
   python3 gate_static_clips.py || stop "B-roll parado: trocar o trecho (ou STATIC_OK no blocks.py, depois de olhar)"
   python3 gate_edge_strips.py || stop "faixa na borda do B-roll: gate_edge_strips.py --fix (ou EDGE_OK, depois de olhar)"
+  need_time 60
+  python3 gate_watermark.py || stop "marca d'água no B-roll: trocar a fonte (ou WATERMARK_OK no blocks.py, depois de olhar a folha)"
+  # Só aviso: trecho que já saiu em outro vídeo do canal
+  python3 gate_reused_broll.py
   touch .clips_ok
 fi
 
@@ -160,6 +164,7 @@ python3 "$skill/scripts/capcut/build_draft.py" capcut_spec.json > rascunho.log 2
 python3 postprocess_draft.py || stop "ajustes finais do rascunho"
 python3 gate_draft.py || stop "o rascunho montado não bate com o plano"
 rm -f .rascunho_liberado
+python3 gate_reused_broll.py --register
 
 # 10. Kdenlive (opcional)
 export_kdenlive=${EXPORT_KDENLIVE:-$(ask_python "print(int(project.channel_config()['montagem']['kdenlive']['exportar']))")}

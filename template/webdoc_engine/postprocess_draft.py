@@ -3,11 +3,13 @@
 
 - o overlay vira duas trilhas: `animacao` e `prints`;
 - o avatar do pacote de marca é trocado pelo avatar animado do motor, sem parar durante a propaganda;
+- foto e clipe parado ganham um zoom lento, como keyframe do CapCut;
 - cada efeito sonoro vira um segmento próprio (e os `hit` ficam numa trilha só deles);
 - as legendas entram numa trilha de texto nativa.
 """
 
 import glob
+import importlib
 import json
 import re
 import shutil
@@ -248,7 +250,33 @@ def shift_captions(captions, cut):
     return shifted
 
 
-def transform(draft, windows, events, durations, captions, hidden_avatar=None, show_avatar=True):
+def still_segments(tracks, by_id, still_clips):
+    """Segmentos de B-roll em que a imagem fica parada: fotos e os clipes marcados como parados.
+
+    Print de página não entra: a própria cena já aproxima do trecho marcado.
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+        by_id (dict): Tipo e material por identificador.
+        still_clips (list): Pares (arquivo, começo na fonte em segundos) dos clipes parados.
+
+    Returns:
+        list: Os segmentos.
+    """
+    found = []
+    for track in tracks:
+        if track.get("name") != "clips":
+            continue
+        for segment in track["segments"]:
+            material = by_id[segment["material_id"]][1]
+            name, start = Path(material.get("path") or "").name, segment["source_timerange"]["start"] / MICROSECONDS
+            listed = any(name == file and abs(start - second) < 0.1 for file, second in still_clips)
+            if material.get("type") == "photo" or listed:
+                found.append(segment)
+    return found
+
+
+def transform(draft, windows, events, durations, captions, hidden_avatar=None, show_avatar=True, zoom=0.0, still_clips=()):
     """Aplica todos os ajustes ao JSON de um rascunho (altera e devolve o próprio dicionário).
 
     Args:
@@ -259,6 +287,8 @@ def transform(draft, windows, events, durations, captions, hidden_avatar=None, s
         captions (dict): Legendas: trilhas e materiais.
         hidden_avatar (Optional[tuple]): Trecho sem avatar, em microssegundos.
         show_avatar (bool): False se o avatar está desligado no config.json.
+        zoom (float): Quanto a imagem parada cresce; 0 desliga.
+        still_clips (list): Clipes parados, como pares (arquivo, segundo da fonte).
 
     Returns:
         dict: O próprio rascunho.
@@ -267,6 +297,9 @@ def transform(draft, windows, events, durations, captions, hidden_avatar=None, s
     by_id = index_materials(materials)
     ending = video_end(tracks)
     model = split_overlay(tracks, windows)
+    if zoom:
+        for segment in still_segments(tracks, by_id, still_clips):
+            capcut_module("keyframes").add_zoom(segment, zoom)
     if show_avatar:
         # Sem o pacote de marca o rascunho vem sem essa trilha; o avatar do motor não depende dele
         if not any(track.get("name") == "avatar" for track in tracks):
@@ -325,15 +358,42 @@ def missing_media(draft_dir):
     return sorted(missing)
 
 
+def capcut_module(name):
+    """Módulo de scripts/capcut, que mora na skill.
+
+    Args:
+        name (str): Nome do módulo.
+
+    Returns:
+        module: O módulo.
+    """
+    folder = str(project.skill_root() / "scripts" / "capcut")
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    return importlib.import_module(name)
+
+
+def accepted_still_clips():
+    """Clipes do plano que ficam parados de propósito (STATIC_OK no blocks.py).
+
+    Returns:
+        list: Pares (arquivo, segundo da fonte).
+    """
+    import blocks
+    import gate_static_clips
+
+    allowed = getattr(blocks, "STATIC_OK", {})
+    clips = project.read_json(project.ANIMATION_DIR / "plan.json")["clips"] if allowed else []
+    return [(project.find_source(blocks.SRC[clip["src"]]).name, clip["in"]) for clip in clips if gate_static_clips.is_accepted(clip, allowed)]
+
+
 def load_captions():
     """Legendas do usuário, se houver; senão as nativas geradas da transcrição (ou nenhuma, se desligadas).
 
     Returns:
         dict: Trilhas e materiais.
     """
-    sys.path.insert(0, str(project.skill_root() / "scripts" / "capcut"))
-    import native_captions
-
+    native_captions = capcut_module("native_captions")
     own = project.read_json(project.ANIMATION_DIR / "legendas_usuario.json")
     if own:
         return own
@@ -387,9 +447,15 @@ def main():
     for track in captions["tracks"]:
         track["segments"] = trim_overlaps(track["segments"])
     events = all_events(cut, config.get("promo"))
-    for path in draft_files(draft_dir):
-        draft = transform(project.read_json(path), windows, events, durations, deepcopy(captions), hidden, show_avatar)
+    gentle = preferences["montagem"]["zoom_suave"]
+    zoom, still_clips = (gentle["intensidade"], accepted_still_clips()) if gentle["usar"] else (0.0, [])
+    files = draft_files(draft_dir)
+    # Uma vez só: as cópias da linha do tempo saem idênticas, inclusive os identificadores
+    draft = transform(project.read_json(files[0]), windows, events, durations, captions, hidden, show_avatar, zoom, still_clips)
+    for path in files:
         path.write_text(json.dumps(draft, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
+    # Como o rascunho saiu daqui: é com isto que learn_from_edits.py compara o que o usuário mudou
+    project.write_json(project.ANIMATION_DIR / "rascunho_original.json", draft)
     print("trilhas:", ", ".join(f"{track.get('name') or track['type']} ({len(track['segments'])})" for track in draft["tracks"]))
     missing = missing_media(draft_dir)
     print("GATE MÍDIA:", f"faltam {len(missing)}: {missing[:5]}" if missing else "ok")

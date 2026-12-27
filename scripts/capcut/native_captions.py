@@ -81,11 +81,13 @@ def split_connectors(words):
     return kept, carried
 
 
-def chunks(transcription):
+def chunks(transcription, max_characters=MAX_CHARACTERS, max_words=MAX_WORDS):
     """Divide a transcrição em legendas: listas de (palavra, início, fim).
 
     Args:
         transcription (dict): Transcrição com tempos por palavra.
+        max_characters (int): Tamanho máximo de uma legenda.
+        max_words (int): Máximo de palavras em uma legenda.
 
     Returns:
         list: As legendas.
@@ -106,7 +108,7 @@ def chunks(transcription):
             if ends_sentence:
                 captions.append(current)
                 current = []
-            elif size >= MAX_CHARACTERS or len(current) >= MAX_WORDS:
+            elif size >= max_characters or len(current) >= max_words:
                 kept, current = split_connectors(current)
                 captions.append(kept)
     if current:
@@ -177,11 +179,13 @@ def text_material(model, text, words, origin):
     return material
 
 
-def build(transcription_path):
+def build(transcription_path, max_characters=MAX_CHARACTERS, max_words=MAX_WORDS):
     """Gera a trilha e os materiais das legendas a partir de uma transcrição com tempos por palavra.
 
     Args:
         transcription_path (Path): Arquivo da transcrição.
+        max_characters (int): Tamanho máximo de uma legenda.
+        max_words (int): Máximo de palavras em uma legenda.
 
     Returns:
         dict: A trilha e os materiais.
@@ -190,7 +194,7 @@ def build(transcription_path):
     transcription = json.loads(Path(transcription_path).read_text(encoding="utf8"))
     track = {**deepcopy(model["track"]), "id": new_id(), "segments": []}
     texts, animations = [], []
-    for raw_words in chunks(transcription):
+    for raw_words in chunks(transcription, max_characters, max_words):
         words = clean(raw_words)
         if not words:
             continue

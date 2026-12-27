@@ -16,6 +16,10 @@ Uma **skill de edição de vídeo completa**: a partir de uma narração (`.wav`
 | 6. Montagem | Projeto novo no CapCut: preenchimento → B-roll (com buracos) → overlay recortado → narração (+ música, avatar, vinhetas via pacote de marca privado) | `scripts/capcut/` |
 | 6b. Kdenlive | Opcional, desligado por padrão: o rascunho do CapCut vira um projeto do Kdenlive com as mesmas trilhas, cortes, velocidades e legendas | `scripts/kdenlive/` |
 | 6c. Motor webdoc | Animação em HTML + GSAP, B-roll e páginas com marca-texto em blocos alternados | `template/webdoc_engine/` |
+| 6d. Prévia e ajustes | MP4 leve do projeto do CapCut, troca de um pedaço num projeto já editado (com cópia e desfazer) e sugestões a partir do que o usuário mudou | `scripts/preview/`, `scripts/capcut/replace_piece.py`, `scripts/capcut/learn_from_edits.py` |
+| 6e. Shorts | Sugere trechos do vídeo longo e monta um projeto novo do CapCut em pé, com título e legenda | `scripts/shorts/` |
+| 6f. Busca de B-roll | Lê a narração, vê o que falta e lista candidatos em 1080p no YouTube | `scripts/broll/search_broll.py` |
+| 6g. Limpeza da narração | Encurta pausas sem perda. Avulso: não faz parte da montagem | `scripts/audio/clean_narration.py` |
 | 7. Testes | Regras estáticas, "teste dos testes" (mutações), overlay alpha por render de fatia, rótulos × fala, clipes sem pessoas, montagem do CapCut | `scripts/tests/` |
 | 7b. Controle de qualidade | **Quality gates**: plano (ritmo, setas, imagens, janelas vazias), frames reais do render compostos sobre o B-roll com folhas de contato, folhas dos clipes, testes do motor | `scripts/quality/`, `scripts/tests/test_engine_geometry.py` |
 | 7c. Biblioteca de imagens | Colheita da Wikipédia/Commons de **431 assuntos** (versões do Windows/Mac/Android, distros Linux, BSD, apps, empresas, pessoas, hardware) com várias proporções por assunto, catálogo com fonte/licença e busca | `scripts/images/`, `database/image_catalog.json` |

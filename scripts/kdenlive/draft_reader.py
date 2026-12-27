@@ -11,6 +11,8 @@ from pathlib import Path
 
 # Marcador que o CapCut usa para a pasta do próprio rascunho
 PLACEHOLDER = re.compile(r"##_draftpath_placeholder_[0-9A-F-]+_##")
+# Tipos de keyframe que mudam o tamanho (com a proporção travada, os dois eixos andam juntos)
+SCALE_KEYFRAMES = ("UNIFORM_SCALE", "KFTypeScaleX")
 # Microssegundos por segundo: unidade de tempo do CapCut
 MICROSECONDS = 1_000_000
 
@@ -36,6 +38,7 @@ class Clip:
     is_image: bool = False
     fade_in: int = 0
     fade_out: int = 0
+    zoom: list = field(default_factory=list)  # keyframes de escala: pares (instante desde o começo do clipe, escala)
 
 
 @dataclass
@@ -54,6 +57,7 @@ class Caption:
     text: str
     start: int
     duration: int
+    style: dict = field(default_factory=dict)  # tamanho, cor e altura na tela
 
 
 @dataclass
@@ -107,6 +111,21 @@ def segment_extras(segment, materials):
     return {materials[reference][0]: materials[reference][1] for reference in segment.get("extra_material_refs", []) if reference in materials}
 
 
+def scale_keyframes(segment):
+    """Keyframes de escala de um segmento.
+
+    Args:
+        segment (dict): Segmento do rascunho.
+
+    Returns:
+        list: Pares (instante desde o começo do segmento, escala), em ordem; vazia se a escala é fixa.
+    """
+    groups = segment.get("common_keyframes") or []
+    chosen = next((group for group in groups if group.get("property_type") in SCALE_KEYFRAMES), None)
+    points = [(int(point["time_offset"]), float(point["values"][0])) for point in (chosen or {}).get("keyframe_list", [])]
+    return sorted(points)
+
+
 def segment_clip(segment, material, extras, draft_dir):
     """Converte um segmento simples num Clip.
 
@@ -139,6 +158,7 @@ def segment_clip(segment, material, extras, draft_dir):
         is_image=material.get("type") == "photo",
         fade_in=int(fade.get("fade_in_duration") or 0),
         fade_out=int(fade.get("fade_out_duration") or 0),
+        zoom=scale_keyframes(segment),
     )
 
 
@@ -153,11 +173,10 @@ def flatten_compound(segment, inner_draft, draft_dir):
     Returns:
         list: Trilhas com as peças.
     """
-    if (segment.get("speed") or 1.0) != 1.0:
-        raise DraftError("composição com velocidade alterada ainda não é exportada")
+    speed = segment.get("speed") or 1.0
+    target = segment["target_timerange"]
     window_start = (segment.get("source_timerange") or {"start": 0})["start"]
-    window_end = window_start + segment["target_timerange"]["duration"]
-    shift = segment["target_timerange"]["start"] - window_start
+    window_end = window_start + target["duration"] * speed
     flattened = []
     for track in read_tracks(inner_draft, draft_dir):
         kept = []
@@ -166,7 +185,8 @@ def flatten_compound(segment, inner_draft, draft_dir):
             if end <= start:
                 continue
             clip.source_start += int((start - clip.start) * clip.speed)
-            clip.start, clip.duration = start + shift, end - start
+            clip.start, clip.duration = target["start"] + round((start - window_start) / speed), round((end - start) / speed)
+            clip.speed *= speed
             # O volume da composição multiplica o de cada peça
             clip.volume *= segment.get("volume", 1.0)
             kept.append(clip)
@@ -224,15 +244,15 @@ def read_captions(draft):
             _, material = materials[segment["material_id"]]
             text = json.loads(material["content"])["text"] if material.get("content", "").startswith("{") else material.get("content", "")
             span = segment["target_timerange"]
-            captions.append(Caption(text.strip(), span["start"], span["duration"]))
-            if not style:
-                style = {
-                    "size": float(material.get("font_size") or 7),
-                    "color": material.get("text_color") or "#FFFFFF",
-                    "offset_y": (segment.get("clip") or {}).get("transform", {}).get("y", -0.73),
-                    "font_path": material.get("font_path") or "",
-                    "outline": float(material.get("border_width") or 0),
-                }
+            look = {
+                "size": float(material.get("font_size") or 7),
+                "color": material.get("text_color") or "#FFFFFF",
+                "offset_y": (segment.get("clip") or {}).get("transform", {}).get("y", -0.73),
+                "font_path": material.get("font_path") or "",
+                "outline": float(material.get("border_width") or 0),
+            }
+            captions.append(Caption(text.strip(), span["start"], span["duration"], look))
+            style = style or look
     return sorted(captions, key=lambda caption: caption.start), style
 
 
@@ -246,8 +266,9 @@ def read_draft(draft_dir):
         Timeline: A linha do tempo.
     """
     draft_dir = Path(draft_dir)
-    content = draft_dir / "draft_content.json"
-    if not content.exists():
+    # O CapCut só regrava o draft_info.json: o draft_content.json fica como a skill deixou, sem as edições feitas depois
+    content = next((path for path in (draft_dir / "draft_info.json", draft_dir / "draft_content.json") if path.exists()), None)
+    if content is None:
         raise DraftError(f"não é uma pasta de rascunho do CapCut: {draft_dir}")
     draft = json.loads(content.read_text(encoding="utf8"))
     canvas = draft["canvas_config"]

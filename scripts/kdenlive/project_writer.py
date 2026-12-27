@@ -7,6 +7,7 @@ própria, como o Kdenlive faz.
 import math
 import uuid
 import xml.etree.ElementTree as ElementTree
+from dataclasses import replace
 from pathlib import Path
 
 from draft_reader import MICROSECONDS
@@ -75,6 +76,23 @@ def decibels(volume):
         float: Decibéis.
     """
     return 20 * math.log10(max(volume, SILENT))
+
+
+def zoom_rectangles(clip, first, width, height, fps):
+    """Keyframes do efeito de transformação para um clipe com zoom.
+
+    Args:
+        clip (Clip): O clipe.
+        first (int): Primeiro quadro do trecho usado.
+        width (int): Largura, em pixels.
+        height (int): Altura, em pixels.
+        fps (float): Quadros por segundo.
+
+    Returns:
+        str: Um retângulo por keyframe.
+    """
+    points = [(first + to_frames(moment, fps), replace(clip, scale=scale, zoom=[])) for moment, scale in clip.zoom]
+    return ";".join(f"{frame}={placement(still, width, height) or f'0 0 {width} {height} 1'}" for frame, still in points)
 
 
 def placement(clip, width, height):
@@ -250,6 +268,10 @@ class ProjectWriter:
                 self.add_filter(entry, "volume", first, first + to_frames(clip.fade_in, self.fps), gain=0, end=1, kdenlive_id="fadein")
             if clip.fade_out:
                 self.add_filter(entry, "volume", last - to_frames(clip.fade_out, self.fps), last, gain=1, end=0, kdenlive_id="fadeout")
+            return
+        if clip.zoom:
+            rectangles = zoom_rectangles(clip, first, self.timeline.width, self.timeline.height, self.fps)
+            self.add_filter(entry, "qtblend", first, last, rect=rectangles, rotation=f"{first}=0", compositing=0, distort=0, kdenlive_id="qtblend")
             return
         rectangle = placement(clip, self.timeline.width, self.timeline.height)
         if rectangle:

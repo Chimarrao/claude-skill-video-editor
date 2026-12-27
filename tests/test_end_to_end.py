@@ -64,7 +64,7 @@ class Video:
         Returns:
             dict: O ambiente.
         """
-        return {**os.environ, "SKILL_ROOT": str(ROOT), "CAPCUT_DRAFTS_DIR": str(self.drafts), "CAPCUT_TEST": "1", "SC": "1"}
+        return {**os.environ, "SKILL_ROOT": str(ROOT), "CAPCUT_DRAFTS_DIR": str(self.drafts), "CAPCUT_TEST": "1", "SC": "1", "BROLL_REGISTRY": str(self.folder.parent / "usado.json")}
 
     def python(self, code):
         """Roda um trecho de Python com os módulos do projeto.
@@ -180,6 +180,8 @@ def test_default_video(video):
     assert code == 0 and "GATE RASCUNHO: ok" in output, output[-3000:]
     assert {segment["speed"] for segment in video.track("clips")} == {2.0}
     assert video.track("avatar") and video.track("animacao") and video.track("filler")
+    assert read_json(video.animation / "rascunho_original.json")["tracks"] == video.draft()["tracks"]
+    assert [len(excerpts) for excerpts in read_json(video.folder.parent / "usado.json").values()] == [len(video.track("clips"))]
     before = {**video.stamps("w*.mov"), **video.stamps("avatar*")}
     assert video.assemble()[0] == 0 and {**video.stamps("w*.mov"), **video.stamps("avatar*")} == before
 

@@ -110,6 +110,11 @@
       "titulo": "Vídeos de apoio (B-roll) — créditos:",
       "linha": "{canal} — {link}"
     },
+    "zoom_suave": {
+      "_ajuda": "Aproximação lenta em foto e clipe parado, para a tela nunca congelar (print de página já se aproxima sozinho do marca-texto). Entra no CapCut como keyframe de escala, que dá para mudar ou apagar lá. intensidade: 0.05 é 5% do começo ao fim.",
+      "usar": true,
+      "intensidade": 0.05
+    },
     "kdenlive": {
       "_ajuda": "exportar: true grava também o projeto do Kdenlive. trocar_caminho: 'pasta daqui=pasta de lá', para abrir em outro computador.",
       "exportar": false,

@@ -6,6 +6,7 @@ PEOPLE=set()      # letras com gente em cena -> 1,5x
 ALT=[]            # ordem das fontes reservas quando a da dica não tem trecho livre
 BAD={}            # letra -> [(início,fim)] em segundos da fonte que NÃO podem ser usados (legenda queimada, webcam, logo de canal, propaganda)
 LOWRES_OK={}      # exceções declaradas abaixo de 1080p
+WATERMARK_OK=set() # letras com desenho parado no canto que não é marca de canal (placar do jogo, ícone da área de trabalho)
 LOGO_OK=set()     # nomes que aparecem escritos sem a logo de propósito, embora ela exista na base
 # Velocidade e duração vêm do config.json; para trocar só neste vídeo, mude o animacao/config.json
 import project as _p

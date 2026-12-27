@@ -213,11 +213,17 @@ def test_unsupported_features_are_refused():
     """O que não sabemos exportar é erro, nunca um projeto errado em silêncio."""
     rotated = compound_draft()
     rotated["materials"]["drafts"][0]["draft"]["tracks"][0]["segments"][0]["clip"] = {"rotation": 10}
-    fast = compound_draft()
-    fast["tracks"][0]["segments"][0]["speed"] = 2
-    for data in (rotated, fast):
-        with pytest.raises(draft_reader.DraftError):
-            draft_reader.read_tracks(data, "/d")
+    with pytest.raises(draft_reader.DraftError):
+        draft_reader.read_tracks(rotated, "/d")
+
+
+def test_faster_compound_speeds_up_what_is_inside():
+    """Composição a 2x: as peças de dentro andam a 2x e ocupam metade do tempo."""
+    data = compound_draft()
+    data["tracks"][0]["segments"][0]["speed"] = 2
+    video, picture = (track.clips[0] for track in draft_reader.read_tracks(data, "/d"))
+    assert (video.start, video.duration, video.source_start, video.speed) == (20 * MICRO, 4.5 * MICRO, MICRO, 2)
+    assert (picture.start, picture.duration) == (21.5 * MICRO, 3 * MICRO)
 
 
 def test_kdenlive_geometry_and_text():

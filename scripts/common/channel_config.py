@@ -55,6 +55,7 @@ DEFAULTS = {
             "pasta": "_patrocinio HostGator", "silencio_antes": 0.7, "silencio_depois": 0.28, "maximo_antes": 0.8, "maximo_depois": 0.35, "avatar_visivel": True,
         },
         "creditos": {"arquivo": "links_broll.txt", "titulo": "Vídeos de apoio (B-roll) — créditos:", "linha": "{canal} — {link}"},
+        "zoom_suave": {"usar": True, "intensidade": 0.05},
         "kdenlive": {"exportar": False, "trocar_caminho": None},
     },
 }
@@ -80,6 +81,7 @@ LIMITS = {
     "broll.clipe_maximo": (1, 120),
     "montagem.musica.volume": (0, 1),
     "montagem.vinheta_final.antecedencia": (0, 60),
+    "montagem.zoom_suave.intensidade": (0.01, 0.3),
     "montagem.propaganda.silencio_antes": (0, 5),
     "montagem.propaganda.silencio_depois": (0, 5),
     "montagem.propaganda.maximo_antes": (0, 5),

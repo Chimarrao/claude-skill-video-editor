@@ -570,8 +570,20 @@ Antes de montar QUALQUER vídeo do canal, ler `references/patrocinio_hostgator.m
 ## Classificação automática do roteiro (21/12/2026)
 O usuário não informa o tipo de edição: a skill lê o roteiro e escolhe/mistura sozinha (webdoc + rounds + perfis + lista "pra quem é"). O vídeo LMDE vs Mint, p.ex., é MIX: base webdoc + 5 rounds (kit ROUNDS: cartela, VS, placar corrente, selo, tira de placar) + perfis. Regras completas em `template/webdoc_engine/README.md` (seções "CLASSIFICAÇÃO AUTOMÁTICA" e "KIT ROUNDS"). Setas desenhadas sempre que a fala encadeia antes→depois.
 
+## Ferramentas de edição (27/12/2026)
+- **Prévia** (`scripts/preview/render_draft.py "<rascunho>"`): MP4 leve do projeto do CapCut, inclusive depois de editado por ele. Rode e OLHE antes de entregar o rascunho. Retomável (`--budget 150`, saída 2 = rodar de novo); refazer depois de um ajuste leva segundos. Não mostra efeitos nem transições do próprio CapCut. É só conferência: o vídeo final continua saindo do CapCut.
+- **Trocar um pedaço sem remontar** (`scripts/capcut/replace_piece.py`): quando ele JÁ editou o projeto e pede outro clipe ou animação. Nunca remonte por cima da edição dele. Ordem: `--list clips` → `--dry-run` → pedir para fechar o CapCut → trocar → prévia do trecho (`--from/--to`). O script guarda cópia, confere que só aquele pedaço mudou e tem `--undo`. **Da máquina virtual não dá para ver se o CapCut está aberto: confirme com ele antes.**
+- **Aprender com a edição** (`scripts/capcut/learn_from_edits.py "<rascunho>"`): rode quando ele terminar um vídeo. Mostra o que ele mudou e sugere ajuste. "De olho" = um vídeo só; "firme" = dois ou mais. Mostre a lista e **só aplique (`--apply`) o que ele aprovar**. `analyze_user_edits.py` continua para o detalhe dos projetos Motion Canvas.
+- **Shorts** (`scripts/shorts/`): `suggest_shorts.py "<rascunho>" animacao/transcription.json` lista trechos; LEIA os textos e escolha pelo sentido, não pela nota. `make_short.py` cria um projeto novo em pé, sem tocar no longo. O visual é um padrão inicial: o usuário vai passar um melhor.
+- **Buscar B-roll** (`scripts/broll/search_broll.py "<pasta do vídeo>"`): assuntos da narração, o que já existe e candidatos em 1080p. `--topic` acrescenta assunto sem logo na base; `--download 1,4` baixa. Continua obrigatório olhar as folhas.
+- **Marca d'água** (`gate_watermark.py`, no assemble): desenho parado no canto por cima da cena. Placar de jogo e ícone de área de trabalho também acusam: olhe `sheets/marcas.jpg` e, se for do próprio sistema, `WATERMARK_OK`.
+- **B-roll repetido** (`gate_reused_broll.py`, aviso no assemble): trecho que já saiu em outro vídeo. A lista fica em `private/broll_usado.json` e é preenchida sozinha.
+- **Zoom suave** (`montagem.zoom_suave` no config.json): foto e clipe de `STATIC_OK` crescem 5% devagar, como keyframe do CapCut. Print de página fica de fora porque a cena já aproxima dele.
+- **Limpeza da narração** (`scripts/audio/clean_narration.py`): **NUNCA rodar por conta própria.** O usuário roda antes e edita o áudio à mão; o `pronto.wav` que ele entrega é definitivo. Só se ele pedir com todas as letras.
+- **Transições**: nenhuma está liberada. O catálogo para ele aprovar fica em `Tecnologia/_transicoes/`; só depois do ok elas entram no motor.
+
 ## Exportar para o Kdenlive (DESLIGADO POR PADRÃO)
-`EXPORT_KDENLIVE=1 bash assemble.sh`, ou `scripts/kdenlive/export_kdenlive.py "<pasta do rascunho>"` num rascunho pronto. Sai um `.kdenlive` com as mesmas trilhas, cortes, velocidades, volumes, transparência e legendas. O que o exportador não sabe converter (rotação, composição acelerada) é erro, nunca um projeto errado em silêncio. Conferir com `scripts/kdenlive/render_preview.sh`. O CapCut continua sendo o padrão; só exporte se o usuário pedir.
+`EXPORT_KDENLIVE=1 bash assemble.sh`, ou `scripts/kdenlive/export_kdenlive.py "<pasta do rascunho>"` num rascunho pronto. Sai um `.kdenlive` com as mesmas trilhas, cortes, velocidades, volumes, transparência e legendas. O que o exportador não sabe converter (rotação) é erro, nunca um projeto errado em silêncio. Conferir com `scripts/kdenlive/render_preview.sh`. O CapCut continua sendo o padrão; só exporte se o usuário pedir.
 
 ## Qualidade das imagens e biblioteca de vídeos
 
