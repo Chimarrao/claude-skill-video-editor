@@ -180,6 +180,7 @@ def test_default_video(video):
     assert code == 0 and "GATE RASCUNHO: ok" in output, output[-3000:]
     assert {segment["speed"] for segment in video.track("clips")} == {2.0}
     assert video.track("avatar") and video.track("animacao") and video.track("filler")
+    assert not any(track["type"] == "text" for track in video.draft()["tracks"])
     assert read_json(video.animation / "rascunho_original.json")["tracks"] == video.draft()["tracks"]
     assert [len(excerpts) for excerpts in read_json(video.folder.parent / "usado.json").values()] == [len(video.track("clips"))]
     before = {**video.stamps("w*.mov"), **video.stamps("avatar*")}
@@ -230,7 +231,7 @@ def test_footage_and_assembly_options(video):
 
 
 def test_without_a_brand_pack(video):
-    """Quem não tem o pacote de marca ainda recebe voz, B-roll, animação, legenda e avatar."""
+    """Quem não tem o pacote de marca ainda recebe voz, B-roll, animação e avatar."""
     video.configure(montagem__pacote_de_marca__pasta="nao_existe")
     code, output = video.assemble()
     assert code == 0 and "GATE RASCUNHO: ok" in output, output[-3000:]

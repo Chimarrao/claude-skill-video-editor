@@ -431,6 +431,18 @@ def test_postprocess_errors_and_captions():
     assert captions["tracks"][0]["segments"][1]["target_timerange"]["start"] == 13 * MICRO
 
 
+def test_captions_only_when_asked(tmp_path, monkeypatch):
+    """Vídeo sai sem legenda; ligando no config.json ela volta, e a feita à mão pelo usuário vale sempre."""
+    monkeypatch.setattr(project, "ANIMATION_DIR", tmp_path)
+    write_json(tmp_path / "transcription.json", {"segments": [{"words": [{"w": "oi", "s": 0, "e": 1}]}]})
+    assert postprocess.load_captions()["tracks"] == []
+    write_config(tmp_path, montagem__legendas__usar=True)
+    assert len(postprocess.load_captions()["tracks"][0]["segments"]) == 1
+    write_config(tmp_path, montagem__legendas__usar=False)
+    write_json(tmp_path / "legendas_usuario.json", {"tracks": ["dele"], "materials": {}})
+    assert postprocess.load_captions()["tracks"] == ["dele"]
+
+
 def test_missing_media(tmp_path):
     """Aponta mídia do rascunho que não existe e ignora recursos do próprio aplicativo."""
     (tmp_path / "ok.wav").touch()

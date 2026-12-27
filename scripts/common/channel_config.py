@@ -55,6 +55,7 @@ DEFAULTS = {
             "pasta": "_patrocinio HostGator", "silencio_antes": 0.7, "silencio_depois": 0.28, "maximo_antes": 0.8, "maximo_depois": 0.35, "avatar_visivel": True,
         },
         "creditos": {"arquivo": "links_broll.txt", "titulo": "Vídeos de apoio (B-roll) — créditos:", "linha": "{canal} — {link}"},
+        "legendas": {"usar": False},
         "zoom_suave": {"usar": True, "intensidade": 0.05},
         "kdenlive": {"exportar": False, "trocar_caminho": None},
     },

@@ -143,7 +143,7 @@ def suggestions(before, after):
         return bool(before[name] and after[name]) and abs(after[name] / before[name] - 1) >= least
 
     if before["legendas"] and after["legendas"] < before["legendas"] * (1 - REMOVED_SHARE):
-        add("legendas", f"tirou {before['legendas'] - after['legendas']} de {before['legendas']} legendas")
+        add("legendas", f"tirou {before['legendas'] - after['legendas']} de {before['legendas']} legendas", "montagem.legendas.usar", False)
     if changed("velocidade", MIN_SPEED):
         add("velocidade", f"B-roll de {before['velocidade']:g}x para {after['velocidade']:g}x", "broll.velocidade", after["velocidade"])
     if before["clipes"] and after["clipes"] and abs(after["clipe_mediano"] - before["clipe_mediano"]) >= MIN_SECONDS and abs(after["clipes"] / before["clipes"] - 1) >= 0.1:

@@ -397,7 +397,7 @@ def load_captions():
     own = project.read_json(project.ANIMATION_DIR / "legendas_usuario.json")
     if own:
         return own
-    if native_captions.enabled(str(project.ANIMATION_DIR)):
+    if project.channel_config()["montagem"]["legendas"]["usar"]:
         return native_captions.build(str(project.ANIMATION_DIR / "transcription.json"))
     return {"tracks": [], "materials": {}}
 

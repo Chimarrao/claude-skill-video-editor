@@ -554,9 +554,11 @@ Regras aprendidas (gates): B-roll sempre 2x; blocos curtos alternando A (animaç
 fundo e avatar sempre os do kit (loop alpha separado; avatar do pacote de marca removido); whoosh raro (≤ ~12); legendas fora do overlay, em
 trilha de texto nativa do CapCut preservando as do usuário; SFX em trilha separada baixa; reler o rascunho do usuário antes de montar; rodar 1x só.
 
-## Legendas nativas do CapCut (ATIVO POR PADRÃO)
+## Legendas nativas do CapCut (DESLIGADO POR PADRÃO: decisão do usuário, 27/12/2026)
+- **Vídeo longo sai sempre sem legenda.** Só ligar (`montagem.legendas.usar` no config.json do vídeo) se ele pedir. O Short continua com a legenda dele.
+- **Vinheta final**: fica como está; ele mesmo ajusta tempo e velocidade no CapCut. Não aplicar a sugestão do `learn_from_edits.py` sobre ela.
 - `scripts/capcut/native_captions.py` gera legendas de TEXTO nativo (editáveis no CapCut, 1 segmento por frase, tempos por palavra) a partir de `transcription.json`, no estilo aprendido do usuário: minúsculas, sem pontuação final, ~31 caracteres (máx ~34 por quebra, ≤7 palavras), branco tam. 7 em y=-0,73, em trilha de texto própria (separada de animação). Modelo: `template/legendas/legenda_modelo_capcut.json`.
-- `template/webdoc_engine/postprocess_draft.py` já usa: se existir `animacao/legendas_usuario.json` (legendas feitas à mão), elas têm prioridade; senão gera as nativas. **Desligar**: `NATIVE_CAPTIONS=0` ou arquivo `animacao/native_captions.off` (o projeto LiberNT está com `.off`, pois o usuário já legendou à mão).
+- `template/webdoc_engine/postprocess_draft.py` já usa: se existir `animacao/legendas_usuario.json` (legendas feitas à mão), elas têm prioridade; senão gera as nativas, se estiverem ligadas no config.json.
 
 
 ### Aprendizados do HarmonyOS (14/12/2026) — "edição ótima"; dois ajustes para os próximos vídeos

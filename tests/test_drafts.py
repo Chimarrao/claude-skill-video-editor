@@ -63,16 +63,6 @@ def test_caption_timing_and_ids(tmp_path):
     assert segment["target_timerange"]["start"] == 10 * MICRO and segment["material_id"] == result["materials"]["texts"][0]["id"]
 
 
-def test_captions_can_be_disabled(tmp_path, monkeypatch):
-    """Por variável ou por arquivo."""
-    assert captions.enabled(tmp_path)
-    monkeypatch.setenv("NATIVE_CAPTIONS", "0")
-    assert not captions.enabled(tmp_path)
-    monkeypatch.delenv("NATIVE_CAPTIONS")
-    (tmp_path / "native_captions.off").touch()
-    assert not captions.enabled(tmp_path)
-
-
 # ---------- cópia da mídia ----------
 def test_precopy_is_resumable(tmp_path):
     """Estourou o tempo, sobra para a próxima chamada; nada fica pela metade."""

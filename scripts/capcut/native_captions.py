@@ -2,7 +2,7 @@
 """Legendas nativas do CapCut: texto editável, um segmento por frase, com tempo por palavra.
 
 Estilo: minúsculas, sem pontuação no fim, até ~34 caracteres, fonte branca tamanho 7, y=-0.73, em trilha própria.
-Ligado por padrão. Para desligar: NATIVE_CAPTIONS=0, ou o arquivo animacao/native_captions.off no projeto.
+No vídeo longo, só entram com montagem.legendas.usar ligado no config.json. O Short usa sempre.
 Se existir animacao/legendas_usuario.json (legendas feitas à mão), elas têm prioridade.
 
 Uso: native_captions.py transcription.json     (mostra uma amostra)
@@ -10,7 +10,6 @@ Como módulo: build("transcription.json") devolve {"tracks": [...], "materials":
 """
 
 import json
-import os
 import re
 import sys
 import uuid
@@ -40,18 +39,6 @@ def new_id():
         str: O identificador.
     """
     return str(uuid.uuid4()).upper()
-
-
-def enabled(project_dir):
-    """As legendas automáticas estão ligadas neste projeto?
-
-    Args:
-        project_dir (Path): Pasta do projeto.
-
-    Returns:
-        bool: True se estão ligadas.
-    """
-    return os.environ.get("NATIVE_CAPTIONS", "1") != "0" and not (Path(project_dir) / "native_captions.off").exists()
 
 
 def joined(words):

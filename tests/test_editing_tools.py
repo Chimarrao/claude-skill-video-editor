@@ -354,7 +354,7 @@ def edited_draft(**changes):
     ("changes", "expected"),
     [
         ({}, {}),
-        ({"captions": 0}, {"legendas": None}),
+        ({"captions": 0}, {"legendas": False}),
         ({"speed": 1.5}, {"velocidade": 1.5}),
         ({"music": 0.3}, {"musica_volume": 0.3}),
         ({"music": 0.48}, {}),
@@ -379,14 +379,14 @@ def test_learning_history_and_apply(tmp_path, capsys):
     for name in ("um", "dois"):
         folder = tmp_path / name
         write_json(folder / "draft_content.json", edited_draft())
-        write_json(folder / "draft_info.json", edited_draft(speed=1.5, captions=0))
+        write_json(folder / "draft_info.json", edited_draft(speed=1.5, ending_speed=0.8))
         assert learn.main([str(folder), *base]) == 0
     output = capsys.readouterr().out
     assert "[de olho, 1 vídeo(s)]" in output and "[firme, 2 vídeo(s)] B-roll de 2x para 1.5x · broll.velocidade: 2.0 -> 1.5" in output
     before = config.read_text(encoding="utf8")
-    assert learn.main(["--apply", "1", *base]) == 1, "legenda não é opção do config.json"
+    assert learn.main(["--apply", "2", *base]) == 1, "a velocidade da vinheta não é opção do config.json"
     assert config.read_text(encoding="utf8") == before
-    assert learn.main(["--apply", "2", *base]) == 0
+    assert learn.main(["--apply", "1", *base]) == 0
     assert config.read_text(encoding="utf8") == before.replace('"velocidade": 2.0', '"velocidade": 1.5')
     assert learn.main([str(tmp_path / "nada"), *base]) == 1
 

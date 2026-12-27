@@ -110,6 +110,10 @@
       "titulo": "Vídeos de apoio (B-roll) — créditos:",
       "linha": "{canal} — {link}"
     },
+    "legendas": {
+      "_ajuda": "usar: true põe a legenda da fala no vídeo longo, como texto editável do CapCut. O Short tem a dele, sempre.",
+      "usar": false
+    },
     "zoom_suave": {
       "_ajuda": "Aproximação lenta em foto e clipe parado, para a tela nunca congelar (print de página já se aproxima sozinho do marca-texto). Entra no CapCut como keyframe de escala, que dá para mudar ou apagar lá. intensidade: 0.05 é 5% do começo ao fim.",
       "usar": true,
