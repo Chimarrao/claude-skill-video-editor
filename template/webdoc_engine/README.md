@@ -32,6 +32,7 @@ Sem áudio ainda: `anchors.py narracao.txt` confere as âncoras e `mock_gates.sh
 | `gate_credits.py`, `origins.py` | `links_broll.txt` igual ao plano; de que vídeo saiu cada recorte |
 | `gate_draft.py` | o rascunho montado é o que foi planejado |
 | `brand_names.py` | nomes com logo na base, usados pelo `check.mjs` e pelo aviso de assunto |
+| `config.json`, `style.py` | preferências do canal copiadas da skill; o `style.py` aplica cores, fundo, avatar e fontes |
 | `gate_real_resolution.py` | 1080p só no nome: vídeo ampliado de 720p ou 480p |
 
 ### Kdenlive (desligado por padrão)

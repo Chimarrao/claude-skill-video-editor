@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 from types import SimpleNamespace
 
+import channel_config
 import image_catalog
 import numpy as np
 import pytest
@@ -284,7 +285,8 @@ def test_export_script(draft, tmp_path):
 
 def test_kdenlive_is_off_by_default():
     """O fluxo só exporta para o Kdenlive quando pedem."""
-    assert '"${EXPORT_KDENLIVE:-0}" = 1' in (ROOT / "template/webdoc_engine/assemble.sh").read_text(encoding="utf8")
+    assert channel_config.DEFAULTS["montagem"]["kdenlive"]["exportar"] is False
+    assert 'if [ "$export_kdenlive" = 1 ]' in (ROOT / "template/webdoc_engine/assemble.sh").read_text(encoding="utf8")
 
 
 @needs_ffmpeg
@@ -629,3 +631,38 @@ def test_preferred_photo_only_without_year():
     catalog = {"images": images, "aliases": {}}
     assert image_catalog.resolve(catalog, "people/fulano")["year"] == 2014
     assert image_catalog.resolve(catalog, "people/fulano", year=2003)["year"] == 2002
+
+
+def test_brand_pieces_can_be_turned_off(tmp_path):
+    """Vinheta, avatar e música entram ou não conforme as opções; sem vinheta o vídeo acaba com a narração; a música própria se repete."""
+    brand = load("scripts/capcut/brand.py")
+    second = 1_000_000
+    span = lambda start, length: {"start": start * second, "duration": length * second}
+    piece = lambda name, length, kind="videos": {
+        "segment": {"id": name, "target_timerange": span(0, length), "source_timerange": span(0, length)}, "main": (kind, {"id": name, "path": name}), "extras": [],
+    }
+    for folder in ("subdraft", "Resources/combination"):
+        (tmp_path / "pack" / folder).mkdir(parents=True)
+    pack = {"folder": tmp_path / "pack", "roles": {"avatar_start": piece("a", 5), "avatar_continues": piece("b", 50), "final": piece("f", 8), "music": piece("m", 30, "audios")}}
+
+    def names_and_total(**options):
+        """Monta um rascunho de 40 s.
+
+        Args:
+            **options (Any): Opções da marca.
+
+        Returns:
+            tuple: Trilhas por nome e duração em segundos.
+        """
+        make = lambda name, kind: {"id": name, "type": kind, "name": name, "segments": [{"id": name, "material_id": name, "speed": 1, "target_timerange": span(0, 40), "source_timerange": span(0, 40)}]}
+        tracks = [make("filler", "video"), make("clips", "video"), make("narration", "audio")]
+        result, total = brand.apply(pack, tracks, {}, tmp_path / "draft", {"draft_materials": []}, 40 * second, None, options=options)
+        return {track["name"]: track["segments"] for track in result}, total / second
+
+    tracks, total = names_and_total()
+    assert list(tracks) == ["filler", "clips", "avatar", "final", "narration", "music"] and round(total, 1) == 41.1
+    own = lambda total: [{"target_timerange": span(0, 20)}, {"target_timerange": span(20, 20)}]
+    tracks, total = names_and_total(ending=False, music_segments=own)
+    assert "final" not in tracks and total == 40 and len(tracks["music"]) == 2
+    assert brand.span_end(tracks["avatar"][-1]) == 40 * second
+    assert list(names_and_total(avatar=False, music=False)[0]) == ["filler", "clips", "final", "narration"]

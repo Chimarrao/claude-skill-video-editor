@@ -462,7 +462,7 @@ def copy_pack_files(pack, project, meta):
         group["value"] += [{**deepcopy(entry), "id": new_id()} for entry in pack.get("meta18", [])]
 
 
-def apply(pack, tracks, materials, project, meta, narration_us, stop, resume=None, ending_before_end=6_900_000, extend_broll=True, custom_promo=None):
+def apply(pack, tracks, materials, project, meta, narration_us, stop, resume=None, ending_before_end=6_900_000, extend_broll=True, custom_promo=None, options=None):
     """Põe a marca num projeto em montagem. Todos os tempos em microssegundos. Altera `tracks`, `materials` e `meta`.
 
     Args:
@@ -477,28 +477,35 @@ def apply(pack, tracks, materials, project, meta, narration_us, stop, resume=Non
         ending_before_end (float): Antecedência da vinheta final.
         extend_broll (bool): Estica o B-roll até o fim.
         custom_promo (Optional[dict]): Propaganda própria.
+        options (Optional[dict]): O que entra: avatar, ending e music (True por padrão), e music_segments, uma função que recebe a
+            duração do vídeo e devolve os segmentos da música própria.
 
     Returns:
         tuple: Trilhas e duração total.
     """
+    options = {"avatar": True, "ending": True, "music": True, "music_segments": None, **(options or {})}
     roles, by_name = pack["roles"], {track["name"]: track for track in tracks}
     if stop is None:
         narration_end = narration_us
     else:
         resume = stop if resume is None else resume
         narration_end = narration_us + insert_promo(pack, by_name, materials, project, stop, resume, custom_promo) - (resume - stop)
-    ending_start = narration_end - ending_before_end
-    total = max(narration_end, ending_start + duration_of(roles["final"]))
+    ending_start = narration_end - ending_before_end if options["ending"] else narration_end
+    total = max(narration_end, ending_start + duration_of(roles["final"])) if options["ending"] else narration_end
     reach_the_end(by_name, total, extend_broll)
-
-    avatar = avatar_segments(roles, materials, ending_start)
-    ending = clone_item(roles["final"], materials, ending_start, duration_of(roles["final"]))
-    ending["render_index"] = ending["track_render_index"] = ENDING_LAYER
-    music = music_segments(roles["music"], materials, total)
 
     models = {kind: next(track for track in tracks if track["type"] == kind) for kind in ("video", "audio")}
     new_track = lambda kind, name, segments: {**deepcopy(models[kind]), "id": new_id(), "name": name, "segments": segments}
     position = next(index for index, track in enumerate(tracks) if track["name"] == "narration")
-    brand_tracks = [new_track("video", "avatar", avatar), new_track("video", "final", [ending])]
+    above, below = [], []
+    if options["avatar"]:
+        above.append(new_track("video", "avatar", avatar_segments(roles, materials, ending_start)))
+    if options["ending"]:
+        ending = clone_item(roles["final"], materials, ending_start, duration_of(roles["final"]))
+        ending["render_index"] = ending["track_render_index"] = ENDING_LAYER
+        above.append(new_track("video", "final", [ending]))
+    if options["music"]:
+        own_music = options["music_segments"]
+        below.append(new_track("audio", "music", own_music(total) if own_music else music_segments(roles["music"], materials, total)))
     copy_pack_files(pack, project, meta)
-    return [*tracks[:position], *brand_tracks, *tracks[position:], new_track("audio", "music", music)], total
+    return [*tracks[:position], *above, *tracks[position:], *below], total

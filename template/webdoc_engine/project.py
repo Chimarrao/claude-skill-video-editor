@@ -50,6 +50,74 @@ def load_config(animation_dir=ANIMATION_DIR):
     return config
 
 
+def _config_module():
+    """Leitor do config.json, que mora na skill.
+
+    Returns:
+        module: O módulo channel_config.
+    """
+    folder = str(skill_root() / "scripts" / "common")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import channel_config
+
+    return channel_config
+
+
+def channel_config():
+    """Preferências do canal para este vídeo (animacao/config.json, ou o da skill).
+
+    Returns:
+        dict: As opções, já conferidas.
+    """
+    module = _config_module()
+    try:
+        return module.load(ANIMATION_DIR)
+    except module.ConfigError as error:
+        raise ProjectError(f"config.json com problema\n{error}") from error
+
+
+def ending_seconds():
+    """Segundos finais da narração cobertos pela vinheta.
+
+    Returns:
+        float: A antecedência do config.json, ou 0 com a vinheta desligada ou sem o pacote de marca, que é onde ela mora.
+    """
+    config = channel_config()
+    ending = config["montagem"]["vinheta_final"]
+    return float(ending["antecedencia"]) if ending["usar"] and has_brand_pack() else 0.0
+
+
+def has_brand_pack():
+    """True se o pacote de marca do config.json existe.
+
+    Returns:
+        bool: True se existe.
+    """
+    return _config_module().has_brand_pack(channel_config(), ANIMATION_DIR)
+
+
+def brand_options():
+    """Música, vinheta, avatar e pacote de marca, no formato da receita do CapCut.
+
+    Returns:
+        dict: As opções.
+    """
+    return _config_module().brand_options(channel_config(), ANIMATION_DIR)
+
+
+def config_path(text):
+    """Caminho citado no config.json: absoluto, da pasta do vídeo ou da skill.
+
+    Args:
+        text (str): O caminho escrito.
+
+    Returns:
+        Path: O caminho.
+    """
+    return _config_module().resolve_path(text, ANIMATION_DIR)
+
+
 def skill_root(start=ANIMATION_DIR):
     """Pasta da skill: variável SKILL_ROOT ou a primeira encontrada subindo a partir de `start`.
 
@@ -99,8 +167,8 @@ def promo_files(piece, root=None):
     """
     if not piece:
         return {}
-    # Pasta do patrocinador fica ao lado das pastas dos vídeos
-    sponsor_dir = Path(root or skill_root().parents[2]) / "_patrocinio HostGator"
+    # Pasta do patrocinador fica ao lado das pastas dos vídeos; caminho absoluto no config.json também serve
+    sponsor_dir = Path(root or skill_root().parents[2]) / Path(channel_config()["montagem"]["propaganda"]["pasta"]).expanduser()
     ready_dir = sponsor_dir / "pronto"
     # O anúncio usa um nome de áudio diferente das outras peças
     if piece == "anuncio":

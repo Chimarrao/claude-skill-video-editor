@@ -57,6 +57,22 @@ cp database/assets.publico.db database/assets.db
 
 Depois, no Claude Code, peça: *"crie as animações e o projeto do CapCut para este áudio"* — a skill pergunta o tipo de vídeo e segue o fluxo de ponta a ponta.
 
+## Configurar para o seu canal
+
+As preferências ficam em **`config.json`**, na raiz da skill, com um comentário (`_ajuda`) em cada grupo:
+
+| Grupo | O que muda |
+|---|---|
+| `visual` | cores, fundo (quadriculado, cor lisa ou imagem), avatar (imagem, nome, canto, tamanho, forma, anel, movimento) e fontes |
+| `broll` | velocidade normal e com pessoas, menor e maior clipe |
+| `montagem` | pacote de marca, música, vinheta final, propaganda, créditos e Kdenlive |
+
+- **Fonte**: aponte um arquivo (`.woff2`, `.ttf`, `.otf`) ou o nome de uma fonte instalada no computador que renderiza.
+- Cada vídeo novo recebe uma cópia em `animacao/config.json`. Mudar o da skill vale para os próximos; mudar a cópia vale só para aquele vídeo.
+- `python3 scripts/common/channel_config.py` confere o arquivo e aponta opção errada, valor fora do limite ou arquivo que não existe.
+- As cores, o fundo, o avatar e as fontes valem no motor webdoc. As opções de montagem valem nos dois motores, menos os tempos da vinheta e da propaganda no Motion Canvas, que são do `plan_data.py`.
+- Chaves e senhas ficam no `.env`, nunca no `config.json`.
+
 ## Requisitos
 
 - **Node 18+** (Motion Canvas 3.17, Vite 4), **Python 3.12** via `uv`, **ffmpeg/ffprobe**, **Google Chrome** (render e capturas por puppeteer).
@@ -102,6 +118,8 @@ scripts/quality/run_gates.sh       # todos os gates de um projeto (rodar em anim
 ```
 A suíte cria a própria mídia com o ffmpeg. O que depende de um programa ausente (tesseract, melt, FastAPI) é pulado, e o resumo mostra quantos foram.
 Os testes de `scripts/tests/` que precisam de um projeto pronto rodam dentro de `animacao/`, pelo `run_gates.sh`.
+
+O teste de ponta a ponta monta um vídeo pequeno inteiro, do zero ao projeto do CapCut, trocando o `config.json` no caminho. Demora uns 10 minutos e só roda quando pedido, com o CapCut fechado: `E2E=1 scripts/run_tests.sh -n 0 -k end_to_end`.
 
 ## Imagens
 ```bash

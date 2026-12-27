@@ -16,16 +16,16 @@ import sys
 import origins
 import project
 
+# Nome do arquivo, título e formato da linha, do config.json
+FORMAT = project.channel_config()["montagem"]["creditos"]
 # Lista entregue ao usuário, que vai para a descrição do vídeo
-CREDITS_FILE = project.VIDEO_DIR / "links_broll.txt"
+CREDITS_FILE = project.VIDEO_DIR / FORMAT["arquivo"]
 # Dados anotados no download
 SOURCES_FILE = project.VIDEO_DIR / "Assets" / "fontes.tsv"
-# Primeira linha da lista
-HEADER = "Vídeos de apoio (B-roll) — créditos:"
 # ID do YouTube: 11 caracteres; vídeo próprio ou de banco tem outro nome e não leva link
 YOUTUBE_ID = re.compile(r"[\w-]{11}")
-# Linha do arquivo: Canal — https://youtu.be/ID
-CREDIT_LINE = re.compile(r"^(.*?)\s+[—-]\s+https?://(?:youtu\.be/|(?:www\.)?youtube\.com/watch\?v=)([\w-]{11})")
+# Endereço de um vídeo; o grupo é o ID
+VIDEO_LINK = r"https?://(?:youtu\.be/|(?:www\.)?youtube\.com/watch\?v=)([\w-]{11})"
 
 
 def used_videos(clips, sources):
@@ -41,16 +41,23 @@ def used_videos(clips, sources):
     return {video_id for video_id in (origins.original_id(sources[clip["src"]]) for clip in clips) if YOUTUBE_ID.fullmatch(video_id)}
 
 
-def read_credits(text):
+def read_credits(text, templates=None):
     """Créditos já escritos.
 
     Args:
         text (str): Conteúdo do links_broll.txt.
+        templates (Optional[tuple]): Formatos de linha aceitos; None aceita o do config.json e o "Canal — link", porque o formato
+            pode ter mudado desde a última vez.
 
     Returns:
         dict: Canal por ID.
     """
-    return {match[2]: match[1].strip() for match in map(CREDIT_LINE.match, text.splitlines()) if match}
+    credits = {}
+    for template in templates or ("{canal} — {link}", FORMAT["linha"]):
+        pattern = re.escape(template).replace(re.escape("{canal}"), "(?P<channel>.+?)").replace(re.escape("{link}"), VIDEO_LINK.replace("([", "(?P<video>["))
+        found = (re.search(pattern, line) for line in text.splitlines())
+        credits.update({match["video"]: match["channel"].strip() for match in found if match})
+    return credits
 
 
 def read_channels(text):
@@ -75,8 +82,8 @@ def render(credits):
     Returns:
         str: O conteúdo do arquivo, em ordem de canal.
     """
-    lines = sorted((f"{channel} — https://youtu.be/{video_id}" for video_id, channel in credits.items()), key=str.lower)
-    return "\n".join([HEADER, "", *lines]) + "\n"
+    lines = [FORMAT["linha"].replace("{canal}", channel).replace("{link}", f"https://youtu.be/{video_id}") for video_id, channel in sorted(credits.items(), key=lambda item: (item[1].lower(), item[0]))]
+    return "\n".join([FORMAT["titulo"], "", *lines] if FORMAT["titulo"] else lines) + "\n"
 
 
 def main():
@@ -88,12 +95,14 @@ def main():
     import blocks
 
     used = used_videos(project.read_json(project.ANIMATION_DIR / "plan.json")["clips"], blocks.SRC)
-    listed = read_credits(CREDITS_FILE.read_text(encoding="utf8")) if CREDITS_FILE.exists() else {}
+    text = CREDITS_FILE.read_text(encoding="utf8") if CREDITS_FILE.exists() else ""
+    listed = read_credits(text)
+    outdated = read_credits(text, (FORMAT["linha"],)) != listed or not text.startswith(FORMAT["titulo"])
     channels = {**(read_channels(SOURCES_FILE.read_text(encoding="utf8")) if SOURCES_FILE.exists() else {}), **listed}
     missing, extra = sorted(used - set(listed)), sorted(set(listed) - used)
     unknown = [video_id for video_id in missing if video_id not in channels]
     fixed = "--write" in sys.argv and not unknown
-    if fixed and (missing or extra):
+    if fixed and (missing or extra or outdated):
         CREDITS_FILE.write_text(render({video_id: channels[video_id] for video_id in used}), encoding="utf8")
     for video_id in missing:
         print(f"  {'incluído' if fixed else '!! falta'}: {channels.get(video_id, 'canal desconhecido, anotar em Assets/fontes.tsv')} — {video_id}")

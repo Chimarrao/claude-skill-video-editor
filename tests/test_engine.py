@@ -1,10 +1,12 @@
 """Motor webdoc: linha do tempo, âncoras, propaganda, gates, receita e montagem do rascunho."""
 
+import json
 import os
 import shutil
 import types
 
 import anchors
+import channel_config
 import numpy as np
 import project
 import promo
@@ -29,6 +31,7 @@ origins = load("template/webdoc_engine/origins.py")
 credits = load("template/webdoc_engine/gate_credits.py")
 subject = load("template/webdoc_engine/gate_subject.py")
 draft_gate = load("template/webdoc_engine/gate_draft.py")
+style = load("template/webdoc_engine/style.py")
 sheets = load("template/webdoc_engine/broll_sheets.py")
 
 MICRO = 1_000_000
@@ -459,6 +462,7 @@ def test_new_project(tmp_path):
     run_script("template/webdoc_engine/new_project.sh", tmp_path / "Video", "Slug", SKILL_ROOT=ROOT)
     animation = tmp_path / "Video/animacao"
     assert read_json(animation / "projeto.json")["slug"] == "Slug"
+    assert read_json(animation / "config.json") == read_json(ROOT / "config.json") and (animation / "engine/estilo.css").exists()
     assert (animation / "engine/scene_body.js").exists() and (animation / "assemble.sh").exists()
     assert not list(animation.rglob("__pycache__"))
     (animation / "blocks.py").write_text("# meu trabalho")
@@ -752,3 +756,187 @@ def test_draft_with_another_excerpt():
     draft, *others = planned_draft()
     draft["tracks"][0]["segments"][0]["speed"] = 1
     assert "velocidade" in draft_gate.check_draft(draft, *others)[0]
+
+
+# ---------- configuração do canal ----------
+def write_config(folder, **changes):
+    """Grava um config.json só com as opções dadas.
+
+    Args:
+        folder (Path): Pasta do projeto.
+        **changes (Any): Valor por caminho, com __ no lugar do ponto (broll__velocidade=3).
+
+    Returns:
+        Path: A pasta.
+    """
+    values = {}
+    for name, value in changes.items():
+        *groups, option = name.split("__")
+        level = values
+        for group in groups:
+            level = level.setdefault(group, {})
+        level[option] = value
+    write_json(folder / "config.json", values)
+    return folder
+
+
+def test_shipped_config_is_complete():
+    """O config.json da skill passa na conferência, traz todas as opções e só cita arquivos que existem."""
+    shipped = read_json(ROOT / "config.json")
+    config, problems = channel_config.merge(shipped, channel_config.DEFAULTS)
+    assert problems == [] and channel_config.cross_problems(config) == [] and channel_config.missing_files(config) == []
+
+    def options(level, prefix=""):
+        """Caminhos de todas as opções.
+
+        Args:
+            level (dict): Grupo.
+            prefix (str): Caminho até ele.
+
+        Returns:
+            set: Os caminhos.
+        """
+        found = set()
+        for key, value in level.items():
+            if not key.startswith("_"):
+                found |= options(value, f"{prefix}{key}.") if isinstance(value, dict) else {prefix + key}
+        return found
+
+    assert options(channel_config.DEFAULTS) - options(shipped) <= {"visual.fontes.titulos.arquivo_negrito"}
+
+
+def test_config_defaults_and_copy(tmp_path):
+    """Sem arquivo valem os padrões; a cópia do vídeo muda só o que diz e ignora os comentários."""
+    assert channel_config.load(tmp_path) == channel_config.DEFAULTS
+    config = channel_config.load(write_config(tmp_path, broll__velocidade=3, _leia="nota"))
+    assert config["broll"]["velocidade"] == 3 and config["broll"]["clipe_minimo"] == 2.5
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"broll__velocidad": 2}, "seria 'velocidade'"),
+        ({"broll__velocidade": "2x"}, "número"),
+        ({"broll__velocidade": 99}, "fora do limite"),
+        ({"broll__velocidade": None}, "precisa de um valor"),
+        ({"broll__clipe_maximo": 3}, "dobro"),
+        ({"visual__cores__destaque": "amarelo"}, "#rrggbb"),
+        ({"visual__avatar__canto": "meio"}, "opções"),
+        ({"visual__avatar__mostrar": 1}, "true ou false"),
+        ({"visual__avatar": "foto.png"}, "grupo"),
+        ({"visual__fundo__tipo": "imagem"}, "precisa do caminho"),
+        ({"visual__fontes__textos__arquivo": "/x/nova.ttf", "visual__fontes__textos__arquivo_negrito": channel_config.DEFAULTS["visual"]["fontes"]["textos"]["arquivo_negrito"]}, "ainda é o da Inter"),
+        ({"montagem__creditos__linha": "{canal}"}, "{link}"),
+        ({"montagem__propaganda__silencio_antes": 2}, "maior que maximo_antes"),
+    ],
+)
+def test_config_problems(tmp_path, change, message):
+    """Engano no arquivo vira mensagem com o caminho da opção."""
+    with pytest.raises(channel_config.ConfigError, match="config.json") as error:
+        channel_config.load(write_config(tmp_path, **change))
+    assert message in str(error.value)
+
+
+def test_config_with_broken_json(tmp_path):
+    """Vírgula faltando: diz a linha."""
+    (tmp_path / "config.json").write_text('{\n "broll": {}\n "visual": {}\n}', encoding="utf8")
+    with pytest.raises(channel_config.ConfigError, match="linha 3"):
+        channel_config.load(tmp_path)
+
+
+def test_system_font_only_needs_the_name(tmp_path):
+    """Trocar só a família usa a fonte do sistema, sem sobrar o negrito da antiga."""
+    font = channel_config.load(write_config(tmp_path, visual__fontes__textos__familia="Roboto"))["visual"]["fontes"]["textos"]
+    assert font == {"familia": "Roboto", "arquivo": None, "arquivo_negrito": None}
+
+
+@pytest.fixture
+def styled(tmp_path, monkeypatch):
+    """Função que aplica opções a um projeto vazio e devolve o CSS e o window.ESTILO."""
+    monkeypatch.setattr(style.project, "ANIMATION_DIR", tmp_path)
+    monkeypatch.setattr(style, "ENGINE_DIR", tmp_path / "engine")
+    (tmp_path / "engine").mkdir()
+
+    def apply(**changes):
+        """Aplica as opções.
+
+        Args:
+            **changes (Any): O mesmo que write_config.
+
+        Returns:
+            tuple: CSS, opções da cena, resumo da cena e resumo do kit.
+        """
+        write_config(tmp_path, **changes)
+        assert style.main() == 0
+        read = lambda name: (tmp_path / "engine" / name).read_text(encoding="utf8")
+        return read("estilo.css"), json.loads(read("estilo.js").split("=", 1)[1].rstrip(";\n")), read("estilo_cena.txt"), read("estilo_kit.txt")
+
+    return apply
+
+
+def test_style_colors_and_digests(styled):
+    """Cor de destaque refaz a animação; mudança só de fundo ou avatar não refaz."""
+    css, scene, first_scene, first_kit = styled()
+    assert "--c1:#ffb000;--c1rgb:255,176,0" in css and scene["avatar"]["caixa"] == [1134, 576, 1262, 710]
+    _, _, same_scene, other_kit = styled(visual__cores__grade="#0000ff", visual__avatar__canto="superior_esquerdo")
+    assert same_scene == first_scene and other_kit != first_kit
+    css, scene, other_scene, _ = styled(visual__cores__destaque="#102030")
+    assert other_scene != first_scene and scene["destaque"] == "#102030"
+    assert "background:#102030;color:#fff" in css
+
+
+def test_style_avatar_options(styled):
+    """Canto, forma, anel e etiqueta chegam ao CSS; desligado some e não reserva espaço."""
+    css, scene, *_ = styled(visual__avatar__canto="superior_esquerdo", visual__avatar__forma="quadrado", visual__avatar__anel="nenhum", visual__avatar__nome="")
+    assert "bottom:auto;top:24px;right:auto;left:26px" in css and "border-radius:14%" in css and ".ring{border-radius:14%;display:none}" in css
+    assert scene["avatar"]["caixa"] == [18, 16, 146, 144] and "color:#000;display:none" in css
+    css, scene, *_ = styled(visual__avatar__mostrar=False)
+    assert "#av{display:none}" in css and scene["avatar"]["caixa"] is None
+
+
+def test_style_background_image(styled, tmp_path):
+    """Imagem de fundo é copiada; menor que Full HD ou inexistente é erro."""
+    Image.new("RGB", (1920, 1080), "navy").save(tmp_path / "arte.jpg")
+    css, *_ = styled(visual__fundo__tipo="imagem", visual__fundo__imagem="arte.jpg", visual__fundo__logo=None)
+    assert "fundo.png" in css and "#tux{display:none}" in css and (tmp_path / "engine/assets/img/fundo.png").exists()
+    Image.new("RGB", (1280, 720)).save(tmp_path / "arte.jpg")
+    with pytest.raises(project.ProjectError, match="1280x720"):
+        styled(visual__fundo__tipo="imagem", visual__fundo__imagem="arte.jpg")
+    with pytest.raises(project.ProjectError, match="arquivo não encontrado"):
+        styled(visual__fundo__tipo="imagem", visual__fundo__imagem="sumiu.jpg")
+
+
+def test_style_fonts(styled, tmp_path):
+    """Arquivo próprio é copiado; nome sozinho procura a fonte instalada, e o título procura primeiro o peso forte."""
+    (tmp_path / "Minha.ttf").write_bytes(b"fonte")
+    css, scene, *_ = styled(visual__fontes__textos__arquivo="Minha.ttf", visual__fontes__textos__familia="Minha", visual__fontes__titulos__familia="Open Sans")
+    assert css.count("config_textos") == 2 and (tmp_path / "engine/assets/fonts/config_textos_negrito.ttf").read_bytes() == b"fonte"
+    assert 'src:local("Open Sans ExtraBold"),local("OpenSans-ExtraBold")' in css and scene["fontes"]["Anton"] == "titulos (Open Sans)"
+    (tmp_path / "Minha.zip").touch()
+    with pytest.raises(project.ProjectError, match="woff2"):
+        styled(visual__fontes__titulos__arquivo="Minha.zip")
+
+
+def test_avatar_can_leave_during_the_promo(monkeypatch):
+    """Com avatar_visivel desligado, o buraco da propaganda é aceito; outro buraco, não. Avatar desligado não pode aparecer."""
+    draft, spec, words, cut = planned_draft()
+    preferences = json.loads(json.dumps(channel_config.DEFAULTS))
+    preferences["montagem"]["propaganda"]["avatar_visivel"] = False
+    monkeypatch.setattr(draft_gate.project, "channel_config", lambda: preferences)
+    span = lambda start, stop: {"start": start * MICRO, "duration": (stop - start) * MICRO}
+    pieces = draft["tracks"][2]["segments"]
+    pieces[0]["target_timerange"], pieces[1]["target_timerange"] = span(0, 10), span(20, 28)
+    assert draft_gate.check_draft(draft, spec, words, cut) == []
+    pieces[1]["target_timerange"] = span(23, 28)
+    assert "AVATAR" in draft_gate.check_draft(draft, spec, words, cut)[0]
+    preferences["visual"]["avatar"]["mostrar"] = False
+    assert "desligado" in draft_gate.check_draft(draft, spec, words, cut)[0]
+
+
+def test_credits_in_another_format(monkeypatch):
+    """A lista escrita no formato antigo é lida e regravada no novo."""
+    old = "Vídeos\n\nCanal A — https://youtu.be/aaaaaaaaaaa\n"
+    monkeypatch.setattr(credits, "FORMAT", {"arquivo": "x", "titulo": "Créditos", "linha": "• {canal}: {link}"})
+    assert credits.read_credits(old) == {"aaaaaaaaaaa": "Canal A"} and credits.read_credits(old, ("• {canal}: {link}",)) == {}
+    text = credits.render({"aaaaaaaaaaa": "Canal A"})
+    assert text == "Créditos\n\n• Canal A: https://youtu.be/aaaaaaaaaaa\n" and credits.read_credits(text) == {"aaaaaaaaaaa": "Canal A"}

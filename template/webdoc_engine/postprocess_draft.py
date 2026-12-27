@@ -133,7 +133,7 @@ def split_overlay(tracks, windows):
     return model
 
 
-def replace_avatar(tracks, materials, by_id, model, stop):
+def replace_avatar(tracks, materials, by_id, model, stop, hidden=None):
     """Troca o avatar da marca pelo avatar do motor, em loop contínuo até `stop` (microssegundos).
 
     Args:
@@ -142,6 +142,7 @@ def replace_avatar(tracks, materials, by_id, model, stop):
         by_id (dict): Tipo e material por identificador.
         model (dict): Modelo a copiar.
         stop (int): Fim, em microssegundos.
+        hidden (Optional[tuple]): Começo e fim do trecho sem avatar (a propaganda), em microssegundos.
     """
     kind, base_material = by_id[model["material_id"]]
     folder = base_material["path"].rsplit("/", 1)[0]
@@ -149,10 +150,12 @@ def replace_avatar(tracks, materials, by_id, model, stop):
     materials[kind].append(material)
     old = find_track(tracks, "avatar")
     track = empty_track("avatar")
-    for start in range(0, stop, AVATAR_LOOP):
-        segment = clone_segment(model, material["id"], start, min(AVATAR_LOOP, stop - start), materials, by_id)
-        segment["render_index"] = 3
-        track["segments"].append(segment)
+    spans = [(0, stop)] if hidden is None else [(0, min(hidden[0], stop)), (hidden[1], stop)]
+    for first, last in spans:
+        for start in range(first, last, AVATAR_LOOP):
+            segment = clone_segment(model, material["id"], start, min(AVATAR_LOOP, last - start), materials, by_id)
+            segment["render_index"] = 3
+            track["segments"].append(segment)
     tracks[tracks.index(old)] = track
 
 
@@ -245,7 +248,7 @@ def shift_captions(captions, cut):
     return shifted
 
 
-def transform(draft, windows, events, durations, captions):
+def transform(draft, windows, events, durations, captions, hidden_avatar=None, show_avatar=True):
     """Aplica todos os ajustes ao JSON de um rascunho (altera e devolve o próprio dicionário).
 
     Args:
@@ -254,18 +257,39 @@ def transform(draft, windows, events, durations, captions):
         events (list): Efeitos, como pares (segundo, som).
         durations (dict): Duração de cada som.
         captions (dict): Legendas: trilhas e materiais.
+        hidden_avatar (Optional[tuple]): Trecho sem avatar, em microssegundos.
+        show_avatar (bool): False se o avatar está desligado no config.json.
 
     Returns:
         dict: O próprio rascunho.
     """
     materials, tracks = draft["materials"], draft["tracks"]
     by_id = index_materials(materials)
-    ending = find_track(tracks, "final")["segments"][0]["target_timerange"]["start"]
+    ending = video_end(tracks)
     model = split_overlay(tracks, windows)
-    replace_avatar(tracks, materials, by_id, model, ending)
+    if show_avatar:
+        # Sem o pacote de marca o rascunho vem sem essa trilha; o avatar do motor não depende dele
+        if not any(track.get("name") == "avatar" for track in tracks):
+            tracks.insert(tracks.index(find_track(tracks, "narration")), empty_track("avatar"))
+        replace_avatar(tracks, materials, by_id, model, ending, hidden_avatar)
     split_effects(tracks, materials, by_id, events, durations)
     add_captions(tracks, materials, captions)
     return draft
+
+
+def video_end(tracks):
+    """Onde o avatar sai: no começo da vinheta final ou, sem ela, no fim do vídeo.
+
+    Args:
+        tracks (list): Trilhas do rascunho.
+
+    Returns:
+        int: Instante em microssegundos.
+    """
+    if any(track.get("name") == "final" for track in tracks):
+        return find_track(tracks, "final")["segments"][0]["target_timerange"]["start"]
+    last = find_track(tracks, "filler")["segments"][-1]["target_timerange"]
+    return last["start"] + last["duration"]
 
 
 def draft_files(draft_dir):
@@ -351,14 +375,20 @@ def main():
         source = sfx_mix.SOUNDS_DIR / f"{name}.wav"
         shutil.copyfile(source, media_dir / f"sfx_{name}.wav")
         durations[name] = int(project.media_duration(source) * MICROSECONDS)
-    shutil.copyfile(project.ANIMATION_DIR / "ov" / "avatar_loop.mov", media_dir / "avatar_loop.mov")
+    preferences = project.channel_config()
+    show_avatar = preferences["visual"]["avatar"]["mostrar"]
+    if show_avatar:
+        shutil.copyfile(project.ANIMATION_DIR / "ov" / "avatar_loop.mov", media_dir / "avatar_loop.mov")
+    # Com avatar_visivel desligado, ele some enquanto a propaganda passa
+    hides = cut.exists and not preferences["montagem"]["propaganda"]["avatar_visivel"]
+    hidden = tuple(int(time * MICROSECONDS) for time in (cut.stop, cut.stop + cut.duration)) if hides else None
     windows = project.read_json(project.ANIMATION_DIR / "plan.json")["windows"]
     captions = shift_captions(load_captions(), cut)
     for track in captions["tracks"]:
         track["segments"] = trim_overlaps(track["segments"])
     events = all_events(cut, config.get("promo"))
     for path in draft_files(draft_dir):
-        draft = transform(project.read_json(path), windows, events, durations, deepcopy(captions))
+        draft = transform(project.read_json(path), windows, events, durations, deepcopy(captions), hidden, show_avatar)
         path.write_text(json.dumps(draft, ensure_ascii=False, separators=(",", ":")), encoding="utf8")
     print("trilhas:", ", ".join(f"{track.get('name') or track['type']} ({len(track['segments'])})" for track in draft["tracks"]))
     missing = missing_media(draft_dir)

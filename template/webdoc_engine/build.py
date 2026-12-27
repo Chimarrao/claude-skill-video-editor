@@ -16,8 +16,6 @@ import project
 import sync_images
 import timeline
 
-# Segundos finais reservados para a vinheta do pacote de marca (o blocks.py pode trocar: 0 numa peça de propaganda)
-ENDING_SECONDS = 6.9
 # Pasta do motor HTML
 ENGINE_DIR = project.ANIMATION_DIR / "engine"
 
@@ -91,7 +89,8 @@ def build_plan():
     if missing:
         raise project.ProjectError(f"âncoras não encontradas na fala: {missing}")
     duration = project.media_duration(project.VIDEO_DIR / "pronto.wav")
-    end = round(duration - getattr(config, "ENDING_SECONDS", ENDING_SECONDS), 2)
+    # Segundos finais reservados para a vinheta (o blocks.py pode trocar: 0 numa peça de propaganda)
+    end = round(duration - getattr(config, "ENDING_SECONDS", project.ending_seconds()), 2)
     pages_blocks, pages = page_blocks(times)
     # Primeira passada: a cena precisa dos prints para desviar deles
     write_scene_data(pages_blocks, times, pages, end, duration)

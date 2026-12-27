@@ -58,6 +58,8 @@ for file in "$skill_dir"/assets/sfx/*.wav; do
   copy_if_missing "$file" "$project_dir/engine/assets/sfx/$(basename "$file")"
 done
 
+# Preferências do canal: a cópia deixa o vídeo a salvo de mudanças futuras no config.json da skill
+copy_if_missing "$skill_dir/config.json" "$project_dir/config.json"
 copy_if_missing "$template_dir/scene_body_inicial.js" "$project_dir/engine/scene_body.js"
 if [ ! -f "$project_dir/anchors.txt" ]; then
   echo "# nome=frase exata da narração, NA ORDEM em que é falada" > "$project_dir/anchors.txt"
@@ -85,4 +87,5 @@ for file in engine/assets/js/gsap.min.js engine/assets/fonts/inter-latin-800-nor
   fi
 done
 [ "$missing" = 0 ] || exit 1
+(cd "$project_dir" && PYTHONDONTWRITEBYTECODE=1 python3 style.py)
 echo "projeto pronto: $project_dir"

@@ -1,5 +1,5 @@
 /* ===== auxiliares (não mexer) ===== */
-const RED='#ff4a4a',GRN='#6cf08e',WB='#4aa3ff';
+const RED='#ff4a4a',GRN=OKC,WB='#4aa3ff';
 const t=(k,o)=>T[k]+(o||0);
 const slide=(d,cx,to,at)=>tl.to(d,{x:to-cx,duration:.5,ease:'power2.inOut',immediateRender:false},at);
 const offs=(d,off)=>gsap.set(d,{x:off});

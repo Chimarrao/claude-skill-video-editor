@@ -17,7 +17,10 @@ console.log('DROP:',(await p.evaluate('window.DROP')).join(' | '));
  console.log('IMAGEM QUE NÃO ABRIU (arquivo faltando):',fi.length?fi.join(' | '):'nenhuma');
  if(lc.length||lo.length||tb.length||dr.length||fi.length)process.exitCode=1}
 // nomes com logo na base (sync_images.py): escritos na tela sem a logo por perto, reprovam
-const baseLogos=fs.existsSync(HERE+'/logos_base.json')?JSON.parse(fs.readFileSync(HERE+'/logos_base.json','utf8')):{};await p.evaluate(n=>{window.LOGO_BASE=n},Object.keys(baseLogos));const semLogo=new Map();
+// fontes do config.json: a do sistema que não está instalada, ou o arquivo que não abre, dá erro ao carregar
+const semFonte=await p.evaluate(async()=>{const r=[];for(const f of document.fonts){await f.load().catch(()=>0);if(f.status!=='loaded')r.push(window.ESTILO.fontes[f.family.replace(/"/g,'')]||f.family)}return [...new Set(r)]});
+console.log('FONTE QUE NÃO ABRIU (instalar no computador ou apontar o arquivo no config.json):',semFonte.length?semFonte.join(' | '):'nenhuma');if(semFonte.length)process.exitCode=1;
+const baseLogos=fs.existsSync(HERE+'/logos_base.json')?JSON.parse(fs.readFileSync(HERE+'/logos_base.json','utf8')):{};await p.evaluate(n=>{window.LOGO_BASE=n},Object.keys(baseLogos));const semLogo=new Map(),tapado=new Map();
 const END=await p.evaluate('window.DUR');const bad=new Map();const bal=[];const esticada=new Map();
 for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
  const r=await p.evaluate(()=>{const op=e=>{let o=1;for(let x=e;x&&x!==document.body;x=x.parentElement)o*=parseFloat(getComputedStyle(x).opacity);return o};
@@ -35,11 +38,14 @@ for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
   const sem=v.flatMap(x=>[x.e,...x.e.querySelectorAll('*')].filter(e=>!e.children.length&&op(e)>.55).map(e=>[e,nome(e.textContent||'')])).filter(([e,n])=>{if(!base.has(n))return false;
    let topo=e;while(topo.parentElement&&topo.parentElement.id!=='hud'&&topo.parentElement!==document.body)topo=topo.parentElement;return !topo.querySelector('img,svg')&&!vis.some(s=>s.includes(n))}).map(([e,n])=>[e.textContent.trim(),n]);
   let l=1e9,rr=-1e9;v.forEach(x=>{if(x.r.width<1100){l=Math.min(l,x.r.left);rr=Math.max(rr,x.r.right)}});
-  return {out,l,rr,n:v.length,est,sem}});
+  const cx=window.ESTILO.avatar.caixa,av=cx?v.filter(x=>Math.min(x.r.right,cx[2])-Math.max(x.r.left,cx[0])>6&&Math.min(x.r.bottom,cx[3])-Math.max(x.r.top,cx[1])>6).map(x=>x.k+':'+x.t):[];
+  return {out,l,rr,n:v.length,est,sem,av}});
+ r.av.forEach(k=>{if(!tapado.has(k))tapado.set(k,t)});
  r.sem.forEach(([tx,n])=>{if(!semLogo.has(tx))semLogo.set(tx,[t,n])});
  r.est.forEach(([n,e,w])=>{if(e>(esticada.get(n)||[0])[0])esticada.set(n,[e,t,w])});
  r.out.forEach(([a,c,ar])=>{const k=a+' x '+c;if(!bad.has(k))bad.set(k,[t,ar])});
  if(r.n>=2&&Math.abs((r.l+r.rr)/2-640)>110)bal.push([+t.toFixed(2),Math.round((r.l+r.rr)/2)]);}
+console.log('PEÇA ATRÁS DO AVATAR (mudar a peça, ou o canto do avatar no config.json):',tapado.size?[...tapado].map(([k,t])=>k+' (t='+t.toFixed(1)+')').join(' | '):'nenhuma');if(tapado.size)process.exitCode=1;
 console.log('SOBREPOSIÇÕES:',bad.size);if(bad.size)process.exitCode=1;for(const [k,[t,a]] of bad)console.log('  t=',t.toFixed(1),k,a+'px²');
 console.log('NOME SEM LOGO, e ela existe na base (pôr a logo, ou LOGO_OK no blocks.py):',semLogo.size?[...semLogo].map(([tx,[t,n]])=>tx+' (t='+t.toFixed(1)+', '+baseLogos[n]+')').join(' | '):'nenhum');if(semLogo.size)process.exitCode=1;
 {const LIM=1.15,ex=await p.evaluate('window.IMAGENS_EXCECAO||[]');const g=[...esticada].filter(([,[e]])=>e>LIM).map(([n,[e,t]])=>n+' '+e.toFixed(2)+'x (t='+t.toFixed(1)+')');

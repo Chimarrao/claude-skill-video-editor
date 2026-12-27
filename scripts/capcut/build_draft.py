@@ -12,7 +12,8 @@ spec.json:
   overlay         vídeo com transparência, ou overlay_parts: [{file, start, duration}]
   clips           [{file, in, out, speed, t_start, item}]: trecho da fonte, velocidade e posição no vídeo, em segundos
   sfx             {file, volume}: trilha de efeitos (opcional)
-  brand           música, avatar, propaganda e vinheta (opcional; precisa do pacote privado)
+  brand           música, avatar, propaganda e vinheta (opcional; precisa do pacote privado). O que a receita não disser vem do
+                  config.json da pasta dela, ou do da skill: pack, music, music_file, music_volume, ending e avatar
   cover_frame     imagem da capa (opcional)
   windows         janelas do plano, só para o resumo por item
 
@@ -31,6 +32,7 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "common")]
 import brand  # noqa: E402
 import broll_report  # noqa: E402
+import channel_config  # noqa: E402
 import draft_project  # noqa: E402
 from background import RetiredBackground, check_background, default_background  # noqa: E402
 from draft_format import FPS, MICROSECONDS, DraftFactory, audio_duration, copy_media, cover_scale, frames_to_us, probe_video, span, span_end, to_frames, to_us  # noqa: E402
@@ -233,6 +235,29 @@ def custom_promo(factory, settings, media):
     return {"dur_us": duration, "video_seg": video_segment, "audio_seg": audio_segment}
 
 
+def own_music(factory, settings, media):
+    """Música própria, repetida até o fim do vídeo; None se a do pacote de marca deve ser usada.
+
+    Args:
+        factory (DraftFactory): Fábrica de segmentos e materiais.
+        settings (dict): Opções da marca.
+        media (Path): Pasta media/ do rascunho.
+
+    Returns:
+        Optional[Callable]: Função que recebe a duração do vídeo, em microssegundos, e devolve os segmentos.
+    """
+    if not settings.get("music_file"):
+        return None
+    source = Path(settings["music_file"])
+    require(source.exists(), f"música não encontrada: {source}")
+    copy_media(source, media / source.name)
+    length = to_us(audio_duration(source))
+    volume = float(settings.get("music_volume", 0.47))
+    return lambda total: [
+        factory.audio_segment(source.name, length, span(start, min(length, total - start)), volume) for start in range(0, total, length)
+    ]
+
+
 def apply_brand(factory, settings, tracks, project, meta, voice_us):
     """Aplica música, avatar, propaganda e vinheta. Devolve (trilhas, duração total), ou (trilhas, None) se não há pacote.
 
@@ -259,9 +284,14 @@ def apply_brand(factory, settings, tracks, project, meta, voice_us):
     tracks, total = brand.apply(
         pack, tracks, factory.materials, project, meta, voice_us, stop, resume, to_us(settings.get("final_before_end", 6.9)),
         custom_promo=custom_promo(factory, settings, project / "media"),
+        options={
+            **{name: settings.get(name, True) for name in ("avatar", "ending", "music")},
+            "music_segments": own_music(factory, settings, project / "media"),
+        },
     )
     promo_text = "SEM propaganda" if promo is None else f"propaganda em {promo:.1f}s (tudo depois desloca)"
-    print(f"[capcut] marca aplicada: {promo_text}, música + avatar + vinheta final; duração total {total / MICROSECONDS:.1f}s")
+    pieces = " + ".join(label for name, label in (("music", "música"), ("avatar", "avatar"), ("ending", "vinheta final")) if settings.get(name, True))
+    print(f"[capcut] marca aplicada: {promo_text}, {pieces or 'sem música, avatar nem vinheta'}; duração total {total / MICROSECONDS:.1f}s")
     return tracks, total
 
 
@@ -345,7 +375,15 @@ def main():
     parser.add_argument("--no-backup", action="store_true")
     parser.add_argument("--force", action="store_true")
     options = parser.parse_args()
-    build(json.loads(options.spec.read_text(encoding="utf8")), backup=not options.no_backup, force=options.force)
+    spec = json.loads(options.spec.read_text(encoding="utf8"))
+    if spec.get("brand"):
+        folder = options.spec.resolve().parent
+        try:
+            preferences = channel_config.brand_options(channel_config.load(folder), folder)
+        except channel_config.ConfigError as error:
+            sys.exit(f"config.json com problema\n{error}")
+        spec["brand"] = {**preferences, **spec["brand"]}
+    build(spec, backup=not options.no_backup, force=options.force)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ duration="${2:-620}"
 cd "$(dirname "$0")"
 source ./env.sh
 
+python3 style.py
 python3 sync_images.py
 cat engine/scene_head.js engine/scene_body.js > engine/scene.js
 node --check engine/scene.js

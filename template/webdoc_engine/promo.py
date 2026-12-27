@@ -1,7 +1,7 @@
 """Corte da propaganda: onde a voz para, onde retoma e quanto o resto do vídeo desloca.
 
-A propaganda entra no silêncio depois da frase `promo_apos`. A voz termina 0,7 s depois da última palavra (respiro) e
-retoma 0,28 s antes da próxima; o silêncio entre os dois pontos é removido, então não sobra "som vazio".
+A propaganda entra no silêncio depois da frase `promo_apos`. A voz termina um respiro depois da última palavra e retoma um
+pouco antes da próxima; o silêncio entre os dois pontos é removido, então não sobra "som vazio". Os tempos vêm do config.json.
 """
 
 from dataclasses import dataclass
@@ -9,14 +9,16 @@ from dataclasses import dataclass
 import anchors
 import project
 
+# Preferências do canal para a propaganda
+_SILENCE = project.channel_config()["montagem"]["propaganda"]
 # Respiro depois da última palavra, em segundos
-TAIL = 0.7
+TAIL = _SILENCE["silencio_antes"]
 # Antecedência com que a voz retoma, em segundos
-LEAD = 0.28
+LEAD = _SILENCE["silencio_depois"]
 # Limites do gate: silêncio máximo antes e depois da propaganda
-MAX_TAIL = 0.8
+MAX_TAIL = _SILENCE["maximo_antes"]
 # Maior silêncio antes da fala que retoma, em segundos
-MAX_LEAD = 0.35
+MAX_LEAD = _SILENCE["maximo_depois"]
 # Instante "infinito" usado quando o vídeo não tem propaganda: nada vem depois dele
 NEVER = 1e6
 

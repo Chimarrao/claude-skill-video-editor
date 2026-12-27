@@ -1,0 +1,119 @@
+{
+  "_leia": [
+    "Preferências do canal. Cada vídeo novo recebe uma cópia em animacao/config.json: mudar aqui vale para os próximos, mudar na cópia vale só para aquele vídeo.",
+    "Caminho de arquivo pode ser absoluto, começar com ~ ou ser relativo à pasta do vídeo (animacao/) ou à raiz da skill.",
+    "O que começa com _ é comentário. Para conferir o arquivo: python3 scripts/common/channel_config.py",
+    "Chaves e senhas não vão aqui: ficam no .env."
+  ],
+  "visual": {
+    "cores": {
+      "_ajuda": "Em #rrggbb. destaque: títulos, selos e anel do avatar (o amarelo). grade: linhas e brilho do fundo (o verde). positivo: itens bons, 'ganhou', 'funciona'.",
+      "destaque": "#ffb000",
+      "grade": "#39ff88",
+      "positivo": "#6cf08e"
+    },
+    "fundo": {
+      "_ajuda": [
+        "tipo: 'grade' (quadriculado com logo), 'cor' (liso, com a logo se houver) ou 'imagem' (foto ou arte, com no mínimo 1920x1080).",
+        "logo: imagem apagada no fundo; null tira. logo_opacidade vai de 0 a 1. Posição e largura contam numa tela de 1280x720."
+      ],
+      "tipo": "grade",
+      "cor_base": "#04080a",
+      "imagem": null,
+      "logo": "template/webdoc_engine/engine/assets/img/logo_tux.png",
+      "logo_opacidade": 0.12,
+      "logo_x": 740,
+      "logo_y": 100,
+      "logo_largura": 440
+    },
+    "avatar": {
+      "_ajuda": [
+        "mostrar: false tira o avatar do vídeo inteiro. nome: etiqueta embaixo; vazio tira a etiqueta.",
+        "canto: inferior_direito, inferior_esquerdo, superior_direito ou superior_esquerdo. forma: circulo ou quadrado. anel: tracejado, continuo ou nenhum.",
+        "anel_cor: null usa a cor de destaque. anel_gira e flutua ligam os movimentos. tamanho e margens contam numa tela de 1280x720."
+      ],
+      "mostrar": true,
+      "imagem": "template/webdoc_engine/engine/assets/img/avatar.png",
+      "nome": "Lucas",
+      "canto": "inferior_direito",
+      "tamanho": 112,
+      "margem_horizontal": 26,
+      "margem_vertical": 24,
+      "forma": "circulo",
+      "anel": "tracejado",
+      "anel_cor": null,
+      "anel_gira": true,
+      "flutua": true
+    },
+    "fontes": {
+      "_ajuda": [
+        "Duas formas de escolher uma fonte:",
+        "1) ARQUIVO (recomendado): aponte um .woff2, .woff, .ttf ou .otf em 'arquivo'. Funciona em qualquer computador.",
+        "2) FONTE DO SISTEMA: deixe 'arquivo' como null e escreva em 'familia' o nome dela. Ela precisa estar instalada no computador que RENDERIZA; se não estiver, a montagem para e avisa.",
+        "arquivo_negrito é a versão pesada da mesma fonte; null usa o 'arquivo' também no negrito. Com fonte do sistema ele não conta: o negrito dela é achado sozinho. Confira se a fonte tem acentos (ã, ç, é)."
+      ],
+      "titulos": {
+        "familia": "Anton",
+        "arquivo": "template/webdoc_engine/engine/assets/fonts/anton-latin-400-normal.woff2"
+      },
+      "textos": {
+        "familia": "Inter",
+        "arquivo": "template/webdoc_engine/engine/assets/fonts/inter-latin-500-normal.woff2",
+        "arquivo_negrito": "template/webdoc_engine/engine/assets/fonts/inter-latin-800-normal.woff2"
+      },
+      "terminal": {
+        "familia": "JetBrains Mono",
+        "arquivo": "template/webdoc_engine/engine/assets/fonts/jetbrains-mono-latin-400-normal.woff2",
+        "arquivo_negrito": "template/webdoc_engine/engine/assets/fonts/jetbrains-mono-latin-700-normal.woff2"
+      }
+    }
+  },
+  "broll": {
+    "_ajuda": "Velocidades: 1 é a original. Durações em segundos: vão menor que clipe_minimo fica com a animação; clipe maior que clipe_maximo é dividido.",
+    "velocidade": 2.0,
+    "velocidade_com_pessoas": 1.5,
+    "clipe_minimo": 2.5,
+    "clipe_maximo": 12.0
+  },
+  "montagem": {
+    "_ajuda": "Vale para o CapCut e para o Kdenlive, que é exportado do mesmo projeto. Tempos em segundos.",
+    "pacote_de_marca": {
+      "_ajuda": "Pasta com música, propaganda e vinheta tiradas de um projeto seu do CapCut (scripts/capcut/extract_brand_pack.py). Se não existir, o projeto sai sem marca.",
+      "pasta": "private/brand_pack"
+    },
+    "musica": {
+      "_ajuda": "arquivo: null usa a música do pacote de marca; um .mp3, .wav ou .m4a troca só ela e se repete até o fim. volume (0 a 1) só vale para o arquivo próprio.",
+      "usar": true,
+      "arquivo": null,
+      "volume": 0.47
+    },
+    "vinheta_final": {
+      "_ajuda": "antecedencia: quanto antes do fim da narração a vinheta começa. Nesse trecho não entra animação nem avatar.",
+      "usar": true,
+      "antecedencia": 6.9
+    },
+    "propaganda": {
+      "_ajuda": [
+        "pasta: peças prontas do patrocinador, relativa à pasta onde ficam os vídeos. Qual peça entra, e em que frase, é escolha de cada vídeo (projeto.json).",
+        "silencio_*: respiro que fica antes e depois. maximo_*: acima disso a montagem para, porque sobrou som vazio."
+      ],
+      "pasta": "_patrocinio HostGator",
+      "silencio_antes": 0.7,
+      "silencio_depois": 0.28,
+      "maximo_antes": 0.8,
+      "maximo_depois": 0.35,
+      "avatar_visivel": true
+    },
+    "creditos": {
+      "_ajuda": "Lista dos canais usados no B-roll, gravada na pasta do vídeo. A linha precisa ter {canal} e {link}.",
+      "arquivo": "links_broll.txt",
+      "titulo": "Vídeos de apoio (B-roll) — créditos:",
+      "linha": "{canal} — {link}"
+    },
+    "kdenlive": {
+      "_ajuda": "exportar: true grava também o projeto do Kdenlive. trocar_caminho: 'pasta daqui=pasta de lá', para abrir em outro computador.",
+      "exportar": false,
+      "trocar_caminho": null
+    }
+  }
+}

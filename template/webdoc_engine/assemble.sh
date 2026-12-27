@@ -6,8 +6,8 @@
 #
 # Variáveis:
 #   STOP_AT_SPEC=1       para na receita (capcut_spec.json), sem criar rascunho
-#   EXPORT_KDENLIVE=1    além do CapCut, grava o projeto do Kdenlive (desligado por padrão)
-#   KDENLIVE_PATH_MAP    "pasta daqui=pasta de lá", para abrir o projeto em outro computador
+#   EXPORT_KDENLIVE=1    além do CapCut, grava o projeto do Kdenlive (0 ou 1 vale mais que o config.json)
+#   KDENLIVE_PATH_MAP    "pasta daqui=pasta de lá", para abrir o projeto em outro computador (idem)
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 source ./env.sh
@@ -42,14 +42,15 @@ mkdir -p ov
 python3 transcribe.py $(($(remaining) > 40 ? $(remaining) - 30 : 10))
 case $? in 0) ;; 2) stop "transcrição incompleta" 2 ;; *) stop "transcrição" ;; esac
 
-# 2. Cena = motor + corpo do vídeo; só regrava se mudou, para não invalidar o resto
+# 2. Visual do config.json; cena = motor + corpo do vídeo; só regrava se mudou, para não invalidar o resto
+python3 style.py || stop "visual do config.json"
 cat engine/scene_head.js engine/scene_body.js > engine/scene.next.js
 if ! cmp -s engine/scene.next.js engine/scene.js; then cp engine/scene.next.js engine/scene.js; fi
 rm -f engine/scene.next.js
 node --check engine/scene.js || stop "erro de sintaxe na cena"
 
 # 3. Plano: animações, vãos e B-roll
-if outdated .plan_ok engine/scene.js blocks.py anchors.txt transcription.json bad_auto.json; then
+if outdated .plan_ok engine/scene.js engine/estilo.js blocks.py anchors.txt transcription.json bad_auto.json config.json; then
   need_time 30
   rm -f .plan_ok
   python3 build.py || stop "build.py"
@@ -100,7 +101,7 @@ fi
 shopt -s nullglob
 page_images=(pages/*.png)
 shopt -u nullglob
-scene_digest=$(digest_of engine/scene.js engine/data.js engine/stage.html engine/logos_medidas.js "${page_images[@]}")
+scene_digest=$(digest_of engine/scene.js engine/data.js engine/stage.html engine/logos_medidas.js engine/estilo_cena.txt "${page_images[@]}")
 if [ "$(cat ov/.cena 2>/dev/null)" != "$scene_digest" ]; then
   mkdir -p ov/_velhas
   find ov -maxdepth 1 -name 'w[0-9]*.mov' -exec mv -f {} ov/_velhas/ \;
@@ -113,8 +114,16 @@ if [ "$(count_windows)" -lt "$windows" ]; then
   [ "$ready" -ge "$windows" ] || stop "janelas prontas: $ready de $windows" 2
 fi
 
-# 7. Avatar em loop e fundo
-if [ "$(seconds_of ov/avatar_loop.mov)" -lt 10 ]; then
+# 7. Avatar em loop e fundo: refeitos se o visual do config.json mudou
+if [ "$(cat ov/.kit 2>/dev/null)" != "$(cat engine/estilo_kit.txt)" ]; then
+  mkdir -p ov/_velhas
+  for file in ov/avatar_loop.mov "fundo_$slug.png" "fundo_preenchimento_$slug.mp4"; do
+    if [ -e "$file" ]; then mv -f "$file" ov/_velhas/; fi
+  done
+  cp engine/estilo_kit.txt ov/.kit
+fi
+show_avatar=$(ask_python "print(int(project.channel_config()['visual']['avatar']['mostrar']))")
+if [ "$show_avatar" = 1 ] && [ "$(seconds_of ov/avatar_loop.mov)" -lt 10 ]; then
   need_time 60
   node engine/ravatar.mjs || stop "avatar"
 fi
@@ -153,8 +162,10 @@ python3 gate_draft.py || stop "o rascunho montado não bate com o plano"
 rm -f .rascunho_liberado
 
 # 10. Kdenlive (opcional)
-if [ "${EXPORT_KDENLIVE:-0}" = 1 ]; then
+export_kdenlive=${EXPORT_KDENLIVE:-$(ask_python "print(int(project.channel_config()['montagem']['kdenlive']['exportar']))")}
+path_map=${KDENLIVE_PATH_MAP:-$(ask_python "print(project.channel_config()['montagem']['kdenlive']['trocar_caminho'] or '')")}
+if [ "$export_kdenlive" = 1 ]; then
   python3 "$skill/scripts/kdenlive/export_kdenlive.py" "$CAPCUT_DRAFTS_DIR/$name" --allow-missing \
-    ${KDENLIVE_PATH_MAP:+--replace "$KDENLIVE_PATH_MAP"} || stop "exportação para o Kdenlive"
+    ${path_map:+--replace "$path_map"} || stop "exportação para o Kdenlive"
 fi
 echo "PRONTO: rascunho \"$name\" no CapCut"

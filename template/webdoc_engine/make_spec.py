@@ -13,8 +13,6 @@ import timeline
 
 # Clipe mais curto que isso logo depois da propaganda é descartado (viraria um piscar)
 MIN_CLIP_AFTER_PROMO = 2.0
-# Segundos finais cobertos pela vinheta do pacote de marca
-ENDING_SECONDS = 6.9
 
 
 def spec_clips(plan_clips, cut, sources, durations):
@@ -81,7 +79,7 @@ def build_spec(plan, cut, settings, clips, parts):
         dict: A receita.
     """
     folder = project.ANIMATION_DIR
-    brand = {"final_before_end": ENDING_SECONDS}
+    brand = {**project.brand_options(), "final_before_end": project.ending_seconds()}
     if cut.exists:
         files = project.promo_files(settings["promo"])
         brand.update(promo_t=cut.stop, promo_resume=cut.resume, custom_promo={"video": str(files["video"]), "audio": str(files["audio"])})
@@ -108,6 +106,8 @@ def main():
     problems = gate_burned_text.blocking_problems()
     cut = promo.project_cut()
     problems += promo.cut_problems(cut)
+    if cut.exists and not project.has_brand_pack():
+        problems.append("a propaganda precisa do pacote de marca (config.json, montagem.pacote_de_marca), e ele não existe")
     plan = project.read_json(project.ANIMATION_DIR / "plan.json")
     sources = {letter: project.find_source(video_id) for letter, video_id in config.SRC.items()}
     durations = {letter: project.media_duration(path) for letter, path in sources.items()}

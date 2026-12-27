@@ -4,7 +4,7 @@
     CÓPIAS      as cópias da linha do tempo que o CapCut mantém são iguais
     TRILHA      nenhum segmento em cima de outro na mesma trilha
     CLIPE       cada B-roll e cada janela de animação está no tempo certo, com o trecho e a velocidade certos
-    AVATAR      presente do começo até a vinheta final, inclusive durante a propaganda
+    AVATAR      presente do começo até a vinheta final, inclusive durante a propaganda (conforme o config.json)
     LEGENDA     toda palavra dita tem legenda
 
 Roda logo depois da montagem. Não serve para rascunho que o usuário já editou: ali a diferença é de propósito.
@@ -119,21 +119,31 @@ def clip_problems(tracks, spec, cut):
     return problems
 
 
-def avatar_problems(tracks):
+def avatar_problems(tracks, preferences, cut, has_ending=True):
     """Buracos na trilha do avatar.
 
     Args:
         tracks (list): O resultado de read_tracks.
+        preferences (dict): Conteúdo do config.json.
+        cut (PromoCut): Corte da propaganda.
+        has_ending (bool): True se o vídeo deve ter vinheta final.
 
     Returns:
         list: Problemas em texto.
     """
+    if not preferences["visual"]["avatar"]["mostrar"]:
+        return ["AVATAR: aparece, mas está desligado no config.json"] if segments_of(tracks, "avatar") else []
     ending = min((segment["start"] for segment in segments_of(tracks, "final")), default=None)
     if ending is None:
-        return ["AVATAR: o rascunho não tem a vinheta final"]
+        if has_ending:
+            return ["AVATAR: o rascunho não tem a vinheta final"]
+        ending = max((segment["end"] for segment in segments_of(tracks, "filler")), default=0.0)
+    # Trecho em que ele pode faltar: a propaganda, se o config.json pedir
+    absent = (cut.stop, cut.stop + cut.duration) if cut.exists and not preferences["montagem"]["propaganda"]["avatar_visivel"] else None
     problems, covered = [], 0.0
     for segment in segments_of(tracks, "avatar"):
-        if segment["start"] - covered > FRAME:
+        planned = absent and abs(covered - absent[0]) <= FRAME and abs(segment["start"] - absent[1]) <= FRAME
+        if segment["start"] - covered > FRAME and not planned:
             problems.append(f"AVATAR: some de {covered:.2f}s a {segment['start']:.2f}s")
         covered = max(covered, segment["end"])
     if ending - covered > FRAME:
@@ -174,7 +184,7 @@ def check_draft(draft, spec, words, cut):
         list: Problemas em texto.
     """
     tracks = read_tracks(draft)
-    problems = overlap_problems(tracks) + clip_problems(tracks, spec, cut) + avatar_problems(tracks)
+    problems = overlap_problems(tracks) + clip_problems(tracks, spec, cut) + avatar_problems(tracks, project.channel_config(), cut, project.ending_seconds() > 0)
     return problems + (caption_problems(tracks, words, cut) if words else [])
 
 
