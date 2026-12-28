@@ -80,6 +80,10 @@ rascunhos do CapCut. `CAPCUT_DRAFT_ROOT_STR` é o caminho final no Mac.
 **Rascunho.** Antes de refazer, ler o rascunho atual do usuário e guardar uma cópia. As legendas dele (`legendas_usuario.json`) têm prioridade sobre as
 automáticas. O último gate confere se toda mídia citada existe.
 
+**Gravar o próprio B-roll.** Programa livre que roda em servidor (painel web) sai melhor gravado do que baixado: sem webcam, sem marca de canal, em português e
+mostrando exatamente a fala. Rode o programa num ambiente descartável, com dados fictícios (`.exemplo`, `203.0.113.x`, `192.168.0.x`), e grave quadro a quadro com o
+Chrome em 1280x720 com escala 1,5. Guarde o arquivo com o DOBRO da duração (`setpts=2*PTS`): a 2x ele passa na velocidade natural. Nome: `gravadoNNxx - Programa, cena.mp4`.
+
 ## Imagens
 
 `images/public/logos/<empresa>/<produto>/<versão>/<layout>_<cor>.png`, com `photos/` e `icons/` na mesma ideia.
@@ -105,6 +109,9 @@ Na cena, cite o apelido (`'debian'`), a pasta (`'microsoft/windows/10'`, e a mel
 - **Conceito técnico falado** (hash, tamanho de página de memória...) pede animação que mostra o mecanismo, não um ícone com texto.
 - **Lista**: `place('1º LUGAR','logo','Nome',t0,t1,cor)` abre cada item; `steps(t0,t1,y,'TÍTULO',[['Texto',instante,cor,risca?],...])` liga etapas por
   setas; `vthumb('foto_capa','Título do vídeo',t0,t1)` mostra a capa de um vídeo do canal citado na fala (baixe com `yt-dlp --write-thumbnail`).
+- **Mecanismo** (como algo funciona por dentro): dois nós com `bub`, um fio `wire`, pílulas que vão e voltam com `fly` (pedido, resposta, erro), painel que troca
+  de texto com `swap` (senha legível no aparelho, embaralhada no servidor) e `beats` (faixa de batimentos que fica vermelha na queda). Exemplo completo:
+  `scene_body_exemplo_mecanismos.js`.
 - **Terminal** `term(t0,t1,opts)`: abre no tamanho máximo e rola conforme entram comandos, com a barra lateral. Passos: `{t,cm}` comentário, `{t,cmd,mk,mt}`
   comando com marca-texto no instante `mt`, `{t,out,c:'ok|warn|err|dim'}` saída.
   `term(t('a_x',-.3),t('a_y',-.5),{title:'deploy@servidor: ~',col:GRN,pages:[{lines:[{t:t('a_x'),cmd:'sudo apt update',mk:'apt update',mt:t('a_x',1)}]}]})`

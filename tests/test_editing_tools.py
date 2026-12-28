@@ -608,6 +608,7 @@ def test_search_flow(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(search_broll, "run_downloader", answer)
     monkeypatch.setattr(search_broll, "used_sources", dict)
+    monkeypatch.setattr(search_broll, "PAGE_PAUSE", 0)
     monkeypatch.setattr(search_broll, "stock_titles", lambda topic: [])
     assert search_broll.main([str(tmp_path)]) == 0
     assert [item["id"][0] for item in read_json(tmp_path / "Assets/candidatos.json")] == ["C", "D"]
@@ -615,6 +616,9 @@ def test_search_flow(tmp_path, monkeypatch, capsys):
     assert "já tem 1" in output and "1. [Fedora tour C]" in output and "sem nenhum vídeo ainda: nenhum" in output
     monkeypatch.setattr(search_broll, "run_downloader", lambda *arguments: None)
     assert search_broll.main([str(tmp_path)]) == 1 and "busca falhou" in capsys.readouterr().out
+    # a busca funciona, mas a página de cada vídeo está bloqueada: o candidato aparece com o aviso
+    monkeypatch.setattr(search_broll, "run_downloader", lambda *arguments: answer(*arguments) if "--flat-playlist" in arguments else None)
+    assert search_broll.main([str(tmp_path)]) == 0 and "resolução não conferida" in capsys.readouterr().out
     assert search_broll.download(tmp_path, [9]) == 1
 
 

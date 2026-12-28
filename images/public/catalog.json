@@ -16,6 +16,16 @@
    "description": "Ícone circular do Activator desfocado: botão vermelho sobre base clara e um asterisco azul e amarelo, cantos transparentes."
   },
   {
+   "path": "icons/airplane.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de avião"
+  },
+  {
    "path": "icons/balance_scale.png",
    "width": 512,
    "height": 512,
@@ -34,6 +44,46 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Ícone de gráfico de barras em quadrado arredondado lilás: barras verde, magenta e azul, a azul mais alta."
+  },
+  {
+   "path": "icons/beach.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de praia com guarda-sol"
+  },
+  {
+   "path": "icons/bell.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de sino, aviso"
+  },
+  {
+   "path": "icons/bellhop_bell.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de campainha de recepção"
+  },
+  {
+   "path": "icons/birthday_cake.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de bolo de aniversário"
   },
   {
    "path": "icons/books.png",
@@ -76,6 +126,16 @@
    "description": "Ícone de vassoura na diagonal: cabo marrom, cerdas amarelas com duas faixas vermelhas e anel cinza."
   },
   {
+   "path": "icons/busts.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de contatos, pessoas"
+  },
+  {
    "path": "icons/calendar.png",
    "width": 512,
    "height": 512,
@@ -86,6 +146,16 @@
    "description": "Ícone de calendário: cabeçalho azul, grade de quadrados cinza e um dia azul destacado na terceira linha."
   },
   {
+   "path": "icons/camera.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de câmera"
+  },
+  {
    "path": "icons/check_mark_button.png",
    "width": 512,
    "height": 512,
@@ -94,6 +164,26 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Botão quadrado verde de cantos arredondados com um tique branco grosso no centro, sem texto."
+  },
+  {
+   "path": "icons/clapper_board.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de claquete, filme"
+  },
+  {
+   "path": "icons/cloud.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de nuvem"
   },
   {
    "path": "icons/cloud_upload.png",
@@ -112,6 +202,16 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Duas folhas de papel lilás sobrepostas, com canto dobrado e linhas horizontais, a da frente mais baixa."
+  },
+  {
+   "path": "icons/credit_card.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de cartão de crédito"
   },
   {
    "path": "icons/cross_mark.png",
@@ -154,6 +254,16 @@
    "description": "Figura de detetive com chapéu e casaco roxos, gravata rosa e lupa de lente ciano na mão direita."
   },
   {
+   "path": "icons/dog.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de cachorro"
+  },
+  {
    "path": "icons/electric_plug.png",
    "width": 512,
    "height": 512,
@@ -162,6 +272,16 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Plugue elétrico roxo com dois pinos laranja no topo, dois traços lilás no corpo e cabo para baixo."
+  },
+  {
+   "path": "icons/envelope.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de e-mail"
   },
   {
    "path": "icons/feather.png",
@@ -184,6 +304,26 @@
    "description": "Ícone de arquivo de duas gavetas roxas, com contorno preto, etiquetas brancas e puxadores lilás."
   },
   {
+   "path": "icons/file_folder.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de pasta de arquivos"
+  },
+  {
+   "path": "icons/framed_picture.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de foto emoldurada"
+  },
+  {
    "path": "icons/gear.png",
    "width": 512,
    "height": 512,
@@ -192,6 +332,16 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Ícone de engrenagem lilás com dentes arredondados, anel mais escuro e furo no centro, fundo transparente."
+  },
+  {
+   "path": "icons/globe.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de globo, internet ou site"
   },
   {
    "path": "icons/graduation_cap.png",
@@ -222,6 +372,36 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Ícone de aperto de mãos em amarelo, com dedos e punhos em tom mais escuro, sem texto."
+  },
+  {
+   "path": "icons/high_voltage.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de raio, energia"
+  },
+  {
+   "path": "icons/hot_beverage.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de xícara de café"
+  },
+  {
+   "path": "icons/house.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de casa"
   },
   {
    "path": "icons/joystick.png",
@@ -264,6 +444,16 @@
    "description": "Ícone de notebook aberto: tela azul-ciano com borda roxa, base cinza, teclas claras e um trackpad."
   },
   {
+   "path": "icons/ledger.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de caderno, lista telefônica"
+  },
+  {
    "path": "icons/locked.png",
    "width": 512,
    "height": 512,
@@ -294,6 +484,36 @@
    "description": "Ícone de lupa inclinada: lente azul-ciano, aro e cabo roxo-escuros à direita e um reflexo branco na lente."
   },
   {
+   "path": "icons/memo.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de anotação"
+  },
+  {
+   "path": "icons/mobile_phone.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de celular"
+  },
+  {
+   "path": "icons/money_with_wings.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de dinheiro voando, gasto"
+  },
+  {
    "path": "icons/newspaper.png",
    "width": 512,
    "height": 512,
@@ -302,6 +522,16 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Ícone de jornal lilás: folha da frente com um bloco à esquerda e linhas de texto, e outra folha atrás."
+  },
+  {
+   "path": "icons/office_building.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de prédio, datacenter"
   },
   {
    "path": "icons/optical_disk.png",
@@ -344,6 +574,16 @@
    "description": "Boia salva-vidas rosa com quatro faixas brancas e cordas cinza atrás; o miolo é vazado."
   },
   {
+   "path": "icons/robot.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de robô"
+  },
+  {
    "path": "icons/rocket.png",
    "width": 512,
    "height": 512,
@@ -352,6 +592,16 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Foguete rosa inclinado para a direita, corpo branco, janela azul, aleta rosa e chama laranja."
+  },
+  {
+   "path": "icons/satellite_antenna.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de antena, monitoramento"
   },
   {
    "path": "icons/scissors.png",
@@ -374,6 +624,16 @@
    "description": "Escudo azul partido ao meio, lado esquerdo mais escuro e direito claro, com borda cinza."
   },
   {
+   "path": "icons/slot_machine.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de caça-níquel, apostas"
+  },
+  {
    "path": "icons/sparkles.png",
    "width": 512,
    "height": 512,
@@ -382,6 +642,16 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Três estrelas amarelas de quatro pontas: uma grande à direita e duas menores à esquerda."
+  },
+  {
+   "path": "icons/television.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de televisão"
   },
   {
    "path": "icons/thinking_face.png",
@@ -490,6 +760,15 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Wordmark da Acer: a palavra acer em minúsculas verde-limão, inclinada e de traço grosso, sem símbolo ao lado."
+  },
+  {
+   "path": "logos/adguard/home/icon_green.png",
+   "width": 976,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "trademark",
+   "source_url": "https://adguard.com/adguard-home/overview.html",
+   "description": "Símbolo do AdGuard Home: escudo verde com sinal de certo"
   },
   {
    "path": "logos/adobe/after_effects/icon_blue.png",
@@ -4697,15 +4976,12 @@
   },
   {
    "path": "logos/google/photos/icon_color.png",
-   "width": 1000,
-   "height": 1000,
-   "layout": "icon",
-   "color": "color",
-   "source": "gilbarbara/logos",
-   "source_url": "https://raw.githubusercontent.com/gilbarbara/logos/main/logos/google-photos.svg",
-   "license": "CC0-1.0 (marca registrada do dono)",
-   "real_side": 1000,
-   "description": "Cata-vento do Google Photos com gradientes: amarelo, vermelho-rosa, verde-ciano e azul-lilás."
+   "width": 990,
+   "height": 990,
+   "real_side": 990,
+   "license": "trademark",
+   "source_url": "https://photos.google.com",
+   "description": "Símbolo do Google Fotos: cata-vento de quatro cores"
   },
   {
    "path": "logos/google/photos/icon_color_2.png",
@@ -5457,6 +5733,15 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Letras IBM em preto, formadas por faixas horizontais. O topo e a base das letras estão cortados."
+  },
+  {
+   "path": "logos/immich/icon_color.png",
+   "width": 746,
+   "height": 729,
+   "real_side": 746,
+   "license": "AGPL-3.0",
+   "source_url": "https://github.com/immich-app/immich",
+   "description": "Símbolo oficial do Immich: flor de cinco pétalas coloridas"
   },
   {
    "path": "logos/inkscape/icon_black.png",
@@ -12824,6 +13109,15 @@
    "description": "Barras verticais finas de alturas diferentes, em degradê de vermelho à esquerda para laranja à direita, formando uma onda."
   },
   {
+   "path": "logos/uptime_kuma/icon_green.png",
+   "width": 972,
+   "height": 894,
+   "real_side": 972,
+   "license": "MIT",
+   "source_url": "https://github.com/louislam/uptime-kuma",
+   "description": "Símbolo oficial do Uptime Kuma: gota arredondada em tons de verde"
+  },
+  {
    "path": "logos/usb/ss_wordmark_black.png",
    "width": 960,
    "height": 365,
@@ -12890,6 +13184,15 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Retângulo vermelho com a palavra VALVE em letras cinza, maiúsculas, espaçadas e vazadas."
+  },
+  {
+   "path": "logos/vaultwarden/icon_black.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "AGPL-3.0",
+   "source_url": "https://github.com/dani-garcia/vaultwarden",
+   "description": "Símbolo oficial do Vaultwarden: engrenagem preta com a letra V"
   },
   {
    "path": "logos/ventoy/icon_blue.png",
@@ -16732,6 +17035,7 @@
   }
  ],
  "aliases": {
+  "adguard home": "logos/adguard/home/icon_green",
   "aerynos": "logos/aerynos/icon_color",
   "almalinux": "logos/almalinux/icon_color_official",
   "alpine": "logos/alpine_linux/icon_blue_official",
@@ -16821,12 +17125,14 @@
   "gnome": "logos/gnome/icon_blue",
   "gnome_pe": "logos/gnome/icon_blue",
   "google": "logos/google/icon_color",
+  "google fotos": "logos/google/photos/icon_color",
   "googleplay": "logos/google/play/icon_color",
   "haiku": "logos/haiku/icon_leaf_orange",
   "harmonyos": "logos/huawei/harmonyos/icon_black",
   "hostgator": "logos/hostgator/icon_color",
   "huawei": "logos/huawei/icon_red_flat",
   "icone_nuvem_upload": "icons/cloud_upload",
+  "immich": "logos/immich/icon_color",
   "instagram": "logos/meta/instagram/icon_color",
   "intel": "logos/intel/wordmark_blue",
   "kde": "logos/kde/icon_blue_plain",
@@ -16879,7 +17185,9 @@
   "tux": "logos/linux/icon_tux_on_blue_disc",
   "ubuntu": "logos/canonical/ubuntu/icon_orange_official",
   "uefi": "logos/uefi/icon_red",
+  "uptime kuma": "logos/uptime_kuma/icon_green",
   "usb_nome": "logos/usb/ss_wordmark_black",
+  "vaultwarden": "logos/vaultwarden/icon_black",
   "ventoy": "logos/ventoy/icon_blue",
   "virtualbox": "logos/oracle/virtualbox/icon_blue_official",
   "wayland": "logos/wayland/icon_yellow_official",

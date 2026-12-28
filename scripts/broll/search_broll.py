@@ -29,8 +29,10 @@ SKILL_ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(SKILL_ROOT / "scripts"), str(SKILL_ROOT / "template" / "webdoc_engine")]
 import brand_names  # noqa: E402
 
-# Resultados lidos por busca e buscas ao mesmo tempo
-RESULTS, WORKERS = 15, 4
+# Resultados lidos por busca. Um assunto por vez: abrir páginas demais ao mesmo tempo faz o YouTube bloquear a conexão por um tempo
+RESULTS, WORKERS = 15, 1
+# Pausa entre uma página e outra, em segundos
+PAGE_PAUSE = 1.5
 # Duração aceita, em segundos: curto demais é Short, longo demais é live ou podcast
 MIN_SECONDS, MAX_SECONDS = 50, 3600
 # Altura mínima
@@ -225,12 +227,18 @@ def search_topic(topic, taken, used, per_topic, now):
     rated.sort(key=lambda item: -item[0])
     found = []
     for _, video, _ in rated[: per_topic * 2]:
+        if len(found) == per_topic:
+            break
         # A busca não diz a resolução nem a data: abre a página de cada um dos melhores e refaz a nota
         page = run_downloader(f"https://www.youtube.com/watch?v={video['id']}")
+        time.sleep(PAGE_PAUSE)
         height = max((item.get("height") or 0 for item in (page or {}).get("formats", [])), default=0)
-        if height < MIN_HEIGHT:
+        if page and height < MIN_HEIGHT:
             continue
-        points, reasons = score({**video, "timestamp": page.get("timestamp")}, topic, used, now)
+        points, reasons = score({**video, "timestamp": (page or {}).get("timestamp")}, topic, used, now)
+        if not page:
+            # Página bloqueada não é vídeo ruim: entra na lista, avisando que falta conferir
+            reasons = [*reasons, "resolução não conferida: o YouTube não abriu a página"]
         found.append({"topic": topic["name"], "id": video["id"], "title": video["title"], "channel": video.get("channel") or "", "seconds": int(video["duration"]), "height": height, "score": points, "reasons": reasons})
     return sorted(found, key=lambda item: -item["score"])[:per_topic]
 
@@ -255,7 +263,7 @@ def markdown(topics, candidates):
             lines += ["busca falhou: rode de novo", ""]
         for number, item in enumerate(candidates, start=1):
             if item["topic"] == topic["name"]:
-                lines.append(f"{number}. [{item['title']}](https://youtu.be/{item['id']}) · {item['channel']} · {item['seconds'] // 60}:{item['seconds'] % 60:02d} · {item['height']}p · nota {item['score']}" + (f" ({', '.join(item['reasons'])})" if item["reasons"] else ""))
+                lines.append(f"{number}. [{item['title']}](https://youtu.be/{item['id']}) · {item['channel']} · {item['seconds'] // 60}:{item['seconds'] % 60:02d} · {item['height'] or '?'}p · nota {item['score']}" + (f" ({', '.join(item['reasons'])})" if item["reasons"] else ""))
         lines.append("")
     return "\n".join(lines)
 
