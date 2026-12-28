@@ -82,7 +82,7 @@ automáticas. O último gate confere se toda mídia citada existe.
 
 **Gravar o próprio B-roll.** Programa livre que roda em servidor (painel web) sai melhor gravado do que baixado: sem webcam, sem marca de canal, em português e
 mostrando exatamente a fala. Rode o programa num ambiente descartável, com dados fictícios (`.exemplo`, `203.0.113.x`, `192.168.0.x`), e grave quadro a quadro com o
-Chrome em 1280x720 com escala 1,5. Guarde o arquivo com o DOBRO da duração (`setpts=2*PTS`): a 2x ele passa na velocidade natural. Nome: `gravadoNNxx - Programa, cena.mp4`.
+Chrome em 1280x720 com escala 1,5. Guarde o arquivo com o DOBRO da duração (`setpts=2*PTS`): a 2x ele passa na velocidade natural. Nome: `gravacao_NN - Programa, cena.mp4` (nunca com 11 letras, que é o tamanho do código do YouTube: entraria nos créditos).
 
 ## Imagens
 
