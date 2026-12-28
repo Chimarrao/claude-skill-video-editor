@@ -66,6 +66,8 @@ def upload_videos(names=None, drive=None):
         list: Nomes que não subiram.
     """
     pending = [video for video in stock_videos.find_videos() if video["state"] == "local" and (not names or video["name"] in names)]
+    # os menores primeiro: com a conta limitada, são os que têm mais chance de passar
+    pending.sort(key=lambda video: video["bytes"])
     print(f"enviar {len(pending)} vídeo(s), {sum(video['bytes'] for video in pending) / 1e9:.2f} GB", flush=True)
     if not pending:
         return []

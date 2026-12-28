@@ -32,6 +32,12 @@ UPLOAD_TIMEOUT = 7200
 PAGE_SIZE = 100
 # Esperas entre as tentativas, em segundos
 RETRY_WAITS = (2, 5, 15, 30, 60)
+# O mesmo, quando o Telegram pede calma: insistir logo só prolonga o limite
+COOLDOWN_WAITS = (120, 300, 600, 900, 900)
+# Sinais, na resposta, de que o Telegram está limitando a conta
+COOLDOWN_SIGNS = ("FLOOD", "TELEGRAM_COOLDOWN")
+# Código de falha antes de publicar: o arquivo com certeza não chegou à pasta
+NOT_SENT = "UPLOAD_FAILED"
 # Respostas que podem dar certo na próxima vez; 0 é falta de resposta
 TRANSIENT = (0, 408, 425, 429, 500, 502, 503, 504)
 # Um download parado por este tempo, em segundos, é retomado
@@ -46,6 +52,8 @@ class DriveError(Exception):
     Attributes:
         status (Optional[int]): Código HTTP; 0 sem resposta e None quando o erro não veio da API.
         transient (bool): Vale a pena tentar de novo.
+        cooling (bool): O Telegram está limitando a conta.
+        not_sent (bool): O envio falhou antes de o arquivo ser publicado.
     """
 
     def __init__(self, message, status=None, transient=None):
@@ -59,6 +67,8 @@ class DriveError(Exception):
         super().__init__(message)
         self.status = status
         self.transient = status in TRANSIENT if transient is None else transient
+        self.cooling = any(sign in message for sign in COOLDOWN_SIGNS)
+        self.not_sent = NOT_SENT in message
 
 
 def translate(error):
@@ -159,13 +169,17 @@ class TelegramDrive:
         Raises:
             DriveError: Se o erro for definitivo, ou se todas as tentativas falharem.
         """
-        for wait in (*waits, None):
+        for number, wait in enumerate((*waits, None)):
             try:
                 return action()
             except DriveError as error:
                 if wait is None or not error.transient:
                     raise
-                print(f"   tentando de novo em {wait} s: {error}", flush=True)
+                if error.cooling:
+                    wait = COOLDOWN_WAITS[min(number, len(COOLDOWN_WAITS) - 1)]
+                    print(f"   o Telegram limitou a velocidade desta conta: nova tentativa em {wait // 60} min ({error})", flush=True)
+                else:
+                    print(f"   tentando de novo em {wait} s: {error}", flush=True)
                 time.sleep(wait)
         return None
 
@@ -294,20 +308,25 @@ class TelegramDrive:
         size, name = Path(path).stat().st_size, name or Path(path).name
         if size > TELEGRAM_MAX_BYTES:
             raise DriveError(f"{name} tem {size / 1e9:.2f} GB: o limite de envio ao Telegram é de 2 GB")
-        folder, attempts = self.folder_id(), []
+        folder, doubtful = self.folder_id(), []
 
         def send():
-            """Uma tentativa. Da segunda em diante, vê antes se a anterior chegou, para não duplicar.
+            """Uma tentativa. Se a anterior pode ter chegado, confere antes, para não duplicar.
 
             Returns:
                 int: Número do arquivo.
             """
-            attempts.append(1)
-            arrived = self.find(name, size) if len(attempts) > 1 else None
+            arrived = self.find(name, size) if doubtful else None
             if arrived:
                 return arrived
             form = FileForm(path, name, {"folder_id": folder}, progress)
-            answer = self.call("/files", form, form.headers, timeout=UPLOAD_TIMEOUT, waits=())
+            doubtful[:] = [True]
+            try:
+                answer = self.call("/files", form, form.headers, timeout=UPLOAD_TIMEOUT, waits=())
+            except DriveError as error:
+                if error.not_sent:
+                    doubtful.clear()
+                raise
             stored = self.get(answer["id"], folder) if answer.get("id") else None
             if not stored:
                 raise DriveError(f"{name} não apareceu na pasta depois do envio", transient=True)

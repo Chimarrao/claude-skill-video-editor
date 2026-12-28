@@ -37,7 +37,7 @@ def drive(monkeypatch):
     class Fake:
         """Estado do servidor."""
 
-        received, problems, ranges = [], [], []
+        received, problems, ranges, uploads = [], [], [], 0
 
     fake = Fake()
     fake.received, fake.problems, fake.ranges = [], [], []
@@ -110,6 +110,10 @@ def drive(monkeypatch):
         def do_POST(self):
             """Recebe um arquivo."""
             body = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.fail("limite"):
+                fake.uploads += 1
+                self.reply(500, {"error": {"code": "UPLOAD_FAILED", "message": "rpc error 420: FLOOD_PREMIUM_WAIT caused by upload.saveBigFilePart (value: 13)"}})
+                return
             if self.fail("recusa"):
                 self.reply(500, {"error": {"code": "TELEGRAM"}})
                 return
@@ -198,6 +202,36 @@ def test_convert(library, tmp_path, capsys):
 
 
 @needs_ffmpeg
+def test_convert_broken_color(library, tmp_path):
+    """Um código de cor inválido no ProRes, que o ffmpeg 8 recusa, não impede a conversão; cor correta não é tocada."""
+    good, broken = tmp_path / "certo.mov", tmp_path / "invalido.mov"
+    options = ["-c:v", "prores_ks", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(make_video(tmp_path / "base.mp4", 1, "1920x1080")), "-vf", "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709", *options, str(good)], check=True)
+    content = bytearray(good.read_bytes())
+    # no cabeçalho de cada quadro, o código da curva de cor fica 19 bytes depois da marca icpf
+    start = content.find(b"icpf")
+    while start >= 0:
+        content[start + 19] = 234
+        start = content.find(b"icpf", start + 4)
+    # e também no resumo de cor do arquivo
+    summary = content.find(b"colrnclc")
+    if summary >= 0:
+        content[summary + 10:summary + 12] = (234).to_bytes(2, "big")
+    broken.write_bytes(content)
+    assert stock_convert.color_filter(good) == [] and "color_trc=bt709" in stock_convert.color_filter(broken)[1]
+    assert stock_convert.read_frames(stock_convert.convert_video(broken)) == stock_convert.read_frames(broken)
+
+
+def test_frames_after_the_end_do_not_count(monkeypatch):
+    """Um quadro guardado depois do fim da duração não é exibido, e não pode reprovar a conversão."""
+    stream = {"nb_frames": "787", "r_frame_rate": "30000/1001", "duration": "26.217900"}
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: subprocess.CompletedProcess([], 0, json.dumps({"streams": [stream]})))
+    assert stock_convert.read_frames("x.mov")[0] == 786
+    stream["duration"] = "26.259567"
+    assert stock_convert.read_frames("x.mov")[0] == 787
+
+
+@needs_ffmpeg
 def test_import_keeps_ready_and_transparent(library, tmp_path):
     """Entra como está o que já é H.264, o que tem transparência e o que foi marcado; as listas são juntadas."""
     ready = make_video(tmp_path / "pronto.mp4", 3, "1920x1080")
@@ -272,6 +306,18 @@ def test_upload_survives_a_bad_api(clip, drive, problem):
     drive.problems += [problem, problem] if problem != "recebe mas diz que falhou" else [problem]
     assert sync_videos.main(["upload", "a"]) == 0
     assert [file["content"] for file in drive.received] == [clip] and state() == "both"
+
+
+@needs_ffmpeg
+def test_upload_waits_when_telegram_limits(clip, drive, monkeypatch, capsys):
+    """Com a conta limitada, espera minutos e não gasta a tentativa conferindo uma pasta em que o arquivo não pode estar."""
+    waits = []
+    monkeypatch.setattr(time, "sleep", waits.append)
+    monkeypatch.setattr(telegram_drive.TelegramDrive, "find", lambda *_: pytest.fail("não precisava conferir"))
+    drive.problems += ["limite", "limite"]
+    assert sync_videos.main(["upload", "a"]) == 0
+    assert drive.uploads == 2 and [wait for wait in waits if wait >= 60] == list(telegram_drive.COOLDOWN_WAITS[:2])
+    assert [file["content"] for file in drive.received] == [clip] and "limitou a velocidade" in capsys.readouterr().out
 
 
 @needs_ffmpeg

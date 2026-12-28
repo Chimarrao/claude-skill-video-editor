@@ -25,6 +25,14 @@ VIDEO_OPTIONS = ("-c:v", "libx264", "-preset", "superfast", "-crf", "15", "-bf",
 READY_CODECS = ("h264", "hevc")
 # Começo do nome dos formatos de cor com transparência
 ALPHA_FORMATS = ("yuva", "argb", "rgba", "bgra", "abgr", "gbrap", "ya")
+# Dados de cor do vídeo: nome no ffprobe e opção do filtro setparams
+COLOR_FIELDS = {"color_primaries": "color_primaries", "color_transfer": "color_trc", "color_space": "colorspace"}
+# Cor que vale quando o vídeo não diz a dele; é o padrão de Full HD e 4K comuns
+DEFAULT_COLOR = "bt709"
+# Linhas do ffmpeg mostradas num erro; a causa vem nas primeiras
+ERROR_LINES = 2
+# Folga, em quadros, para o arredondamento da duração
+FRAME_SLACK = 0.01
 
 
 class OutOfTime(Exception):
@@ -42,11 +50,11 @@ def run_ffmpeg(*options):
     """
     answer = subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, options)], capture_output=True, text=True)
     if answer.returncode:
-        raise stock_videos.VideoError(f"o ffmpeg falhou: {answer.stderr.strip()[-300:]}")
+        raise stock_videos.VideoError(f"o ffmpeg falhou: {' | '.join(answer.stderr.strip().splitlines()[:ERROR_LINES])[:400]}")
 
 
 def read_frames(path):
-    """Conta os quadros de um vídeo.
+    """Conta os quadros que um vídeo mostra. Alguns arquivos guardam um quadro a mais, depois do fim da duração, que nenhum programa exibe.
 
     Args:
         path (Path): O arquivo.
@@ -57,12 +65,28 @@ def read_frames(path):
     Raises:
         VideoError: Se o arquivo não disser quantos tem.
     """
-    command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames,r_frame_rate", "-of", "json", str(path)]
+    command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames,r_frame_rate,duration", "-of", "json", str(path)]
     try:
         stream = json.loads(subprocess.run(command, capture_output=True, text=True).stdout)["streams"][0]
-        return int(stream["nb_frames"]), Fraction(stream["r_frame_rate"])
+        rate = Fraction(stream["r_frame_rate"])
+        return min(int(stream["nb_frames"]), math.ceil(float(stream["duration"]) * rate - FRAME_SLACK)), rate
     except (ValueError, KeyError, IndexError) as error:
         raise stock_videos.VideoError(f"{Path(path).name}: não deu para contar os quadros") from error
+
+
+def color_filter(path):
+    """Filtro que completa os dados de cor ausentes ou inválidos, que o ffmpeg 8 se recusa a converter. A imagem não muda.
+
+    Args:
+        path (Path): O arquivo.
+
+    Returns:
+        list: Opções do ffmpeg; vazia se os dados estiverem certos.
+    """
+    command = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", f"stream={','.join(COLOR_FIELDS)}", "-of", "json", str(path)]
+    stream = json.loads(subprocess.run(command, capture_output=True, text=True).stdout or "{}").get("streams", [{}])[0]
+    missing = [option for field, option in COLOR_FIELDS.items() if stream.get(field, "unknown") in ("unknown", "reserved")]
+    return ["-vf", "setparams=" + ":".join(f"{option}={DEFAULT_COLOR}" for option in missing)] if missing else []
 
 
 def has_alpha(path):
@@ -101,7 +125,7 @@ def convert_video(path, deadline=math.inf):
         raise stock_videos.VideoError(f"{path.name} tem fundo transparente, que o H.264 perde: inclua no formato original")
     parts.mkdir(parents=True, exist_ok=True)
     frames, rate = read_frames(path)
-    step = round(rate * PART_SECONDS)
+    step, color = round(rate * PART_SECONDS), color_filter(path)
     names = []
     for start in range(0, frames, step):
         part = parts / f"{start:06}.mp4"
@@ -113,7 +137,7 @@ def convert_video(path, deadline=math.inf):
         # meio quadro antes, para o arredondamento não pular o primeiro
         seek = max(0.0, float((start - 0.5) / rate))
         unfinished = part.with_suffix(".tmp.mp4")
-        run_ffmpeg("-ss", f"{seek:.6f}", "-i", path, "-map", "0:v:0", "-frames:v", min(step, frames - start), *VIDEO_OPTIONS, "-g", round(rate), "-write_tmcd", 0, unfinished)
+        run_ffmpeg("-ss", f"{seek:.6f}", "-i", path, "-map", "0:v:0", "-frames:v", min(step, frames - start), *color, *VIDEO_OPTIONS, "-g", round(rate), "-write_tmcd", 0, unfinished)
         unfinished.rename(part)
     order = parts / "order.txt"
     order.write_text("".join(f"file '{name}'\n" for name in names), encoding="utf8")
