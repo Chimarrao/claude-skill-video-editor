@@ -28,6 +28,7 @@ Sem áudio ainda: `anchors.py narracao.txt` confere as âncoras e `mock_gates.sh
 | `sync_images.py` | copia do catálogo as imagens citadas na cena e mede cada uma |
 | `gate_broll_quality.py`, `gate_burned_text.py` | resolução; texto, selo e rabisco de terceiros |
 | `gate_static_clips.py`, `gate_edge_strips.py` | clipe parado; barra de máquina virtual sobrando na borda |
+| `transitions.py`, `engine/transitions.js`, `engine/rtrans.mjs` | transições do vídeo, numa trilha própria: onde entram, o desenho e a gravação |
 | `gate_watermark.py`, `gate_reused_broll.py` | logo de outro canal parada no canto; aviso de trecho que já saiu em outro vídeo |
 | `gate_subject.py` | aviso: B-roll que talvez não mostre o que é dito (nome ou versão) |
 | `gate_credits.py`, `origins.py` | `links_broll.txt` igual ao plano; de que vídeo saiu cada recorte |

@@ -162,6 +162,7 @@ need_time 30
 touch .rascunho_liberado
 python3 "$skill/scripts/capcut/build_draft.py" capcut_spec.json > rascunho.log 2>&1 || { tail -3 rascunho.log | cut -c1-300; stop "build_draft.py"; }
 python3 postprocess_draft.py || stop "ajustes finais do rascunho"
+python3 transitions.py || stop "transições"
 python3 gate_draft.py || stop "o rascunho montado não bate com o plano"
 rm -f .rascunho_liberado
 python3 gate_reused_broll.py --register

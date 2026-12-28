@@ -9,7 +9,7 @@ O rascunho original só é lido.
     animação    inteira, na largura da tela, por cima do fundo
     título      em cima, texto do CapCut (dá para editar)
     legenda     embaixo do vídeo, texto do CapCut, curta e grande
-    ficam fora  avatar, vinheta final e propaganda
+    ficam fora  avatar, transições, vinheta final e propaganda
 
 Uso: make_short.py <rascunho> --project <vídeo>/animacao --from S --to S --title "TÍTULO" [--name "Short 1 - ..."] [--force]
 Os tempos são os do vídeo montado, como o suggest_shorts.py mostra.
@@ -50,7 +50,7 @@ MAX_SECONDS = 180
 # Respiro antes da primeira palavra e depois da última, em segundos
 LEAD, TAIL = 0.12, 0.35
 # Trilhas do vídeo longo que não entram
-DROPPED_TRACKS = ("filler", "avatar", "final")
+DROPPED_TRACKS = ("filler", "avatar", "final", "transicoes")
 
 
 class ShortError(Exception):

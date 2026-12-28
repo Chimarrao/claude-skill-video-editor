@@ -213,8 +213,8 @@ def ass_document(captions, start, canvas):
     return "\n".join(lines) + "\n"
 
 
-def slice_command(clips, captions_file, span, fps, canvas, sizes, output):
-    """Comando do ffmpeg que desenha um pedaço.
+def drawing(clips, captions_file, span, fps, canvas, sizes, fast=True):
+    """Entradas e filtros do ffmpeg que desenham um pedaço.
 
     Args:
         clips (list): Clipes visíveis, de baixo para cima.
@@ -223,10 +223,10 @@ def slice_command(clips, captions_file, span, fps, canvas, sizes, output):
         fps (float): Quadros por segundo.
         canvas (tuple): Largura e altura da prévia.
         sizes (Sizes): Tamanhos dos arquivos.
-        output (Path): Onde gravar.
+        fast (bool): Decodifica com menos qualidade, para a prévia.
 
     Returns:
-        list: O comando.
+        tuple: Entradas e filtros; a imagem sai em [out].
     """
     width, height = canvas
     start, length = span[0] / fps, (span[1] - span[0]) / fps
@@ -238,7 +238,7 @@ def slice_command(clips, captions_file, span, fps, canvas, sizes, output):
             inputs += ["-loop", "1", "-framerate", f"{fps:g}", "-t", f"{length:.4f}", "-i", clip.path]
         else:
             source = max(0, clip.source_start / MICROSECONDS + offset * clip.speed)
-            inputs += ["-skip_loop_filter", "all", "-ss", f"{source:.4f}", "-t", f"{length * clip.speed + 0.1:.4f}", "-i", clip.path]
+            inputs += [*(["-skip_loop_filter", "all"] if fast else []), "-ss", f"{source:.4f}", "-t", f"{length * clip.speed + 0.1:.4f}", "-i", clip.path]
         clip_width, clip_height = placed_size(sizes.of(clip.path), canvas, 1 if clip.zoom else clip.scale)
         steps = [f"[{index}:v]setpts=(PTS-STARTPTS)/{clip.speed:g}", f"fps={fps:g}"]
         if clip.zoom:
@@ -256,10 +256,62 @@ def slice_command(clips, captions_file, span, fps, canvas, sizes, output):
         graph.append(f"{below}ass={captions_file.name}[out]")
     else:
         graph.append(f"{below}null[out]")
+    return inputs, ";".join(graph)
+
+
+def slice_command(clips, captions_file, span, fps, canvas, sizes, output):
+    """Comando do ffmpeg que grava um pedaço da prévia.
+
+    Args:
+        clips (list): Clipes visíveis, de baixo para cima.
+        captions_file (Optional[Path]): Legendas do pedaço.
+        span (tuple): Quadro inicial e final.
+        fps (float): Quadros por segundo.
+        canvas (tuple): Largura e altura da prévia.
+        sizes (Sizes): Tamanhos dos arquivos.
+        output (Path): Onde gravar.
+
+    Returns:
+        list: O comando.
+    """
+    inputs, graph = drawing(clips, captions_file, span, fps, canvas, sizes)
     return [
-        "ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(graph), "-map", "[out]", "-frames:v", str(span[1] - span[0]),
+        "ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[out]", "-frames:v", str(span[1] - span[0]),
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p", "-threads", "1", "-video_track_timescale", "30000", str(output),
     ]
+
+
+class StillMaker:
+    """Tira quadros parados de um rascunho, no tamanho do projeto."""
+
+    def __init__(self, draft_dir, left_out=()):
+        """Lê o rascunho.
+
+        Args:
+            draft_dir (Path): Pasta do rascunho.
+            left_out (tuple): Trilhas que não aparecem.
+        """
+        timeline = draft_reader.read_draft(draft_dir)
+        settle_media(timeline, [BRAND_PACK])
+        self.fps, self.canvas, self.sizes = timeline.fps, (timeline.width, timeline.height), Sizes()
+        self.tracks = [track for track in timeline.tracks if track.kind == "video" and track.name not in left_out]
+
+    def save(self, frame, output):
+        """Grava um quadro em PNG, sem legenda.
+
+        Args:
+            frame (int): Número do quadro.
+            output (Path): Onde gravar.
+        """
+        middle = round((frame + 0.5) * MICROSECONDS / self.fps)
+        clips = visible_clips(self.tracks, middle, self.sizes, self.canvas)
+        inputs, graph = drawing(clips, None, (frame, frame + 1), self.fps, self.canvas, self.sizes, fast=False)
+        # Matriz declarada e conta sem arredondar para baixo: quem gravar de volta do mesmo jeito recupera a cor exata. Sem perfil no PNG, senão o Chrome "corrige" a cor
+        convert = "scale=in_color_matrix=bt709:in_range=tv:out_range=pc:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp,format=rgb24,setparams=color_primaries=unknown:color_trc=unknown"
+        command = ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", f"{graph};[out]{convert}[png]", "-map", "[png]", "-frames:v", "1", str(output)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise draft_reader.DraftError(f"quadro {frame}: {result.stderr.strip()[-400:]}")
 
 
 def file_stamp(path):

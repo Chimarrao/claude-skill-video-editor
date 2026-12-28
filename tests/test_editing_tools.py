@@ -30,6 +30,7 @@ import render_draft
 import replace_piece
 import search_broll
 import suggest_shorts
+import transitions
 
 MICRO = 1_000_000
 
@@ -187,6 +188,91 @@ def test_zoom_only_on_still_images():
 
     tracks = [{"name": "prints", "segments": [segment("p", 0)]}, {"name": "clips", "segments": [segment("f", 0), segment("v", 3), segment("v", 9)]}, {"name": "animacao", "segments": [segment("p", 5)]}]
     assert [item["id"] for item in postprocess_draft.still_segments(tracks, materials, [("a.mp4", 9.0)])] == ["f0", "v9"]
+
+
+# ---------- transições ----------
+OPTIONS = {"usar": True, "maximo": 3, "intervalo_minimo": 10, **{use: {"tipo": kind, "duracao": 0.5} for use, kind in (("bloco", "diagonal"), ("comparacao", "diagonal"), ("terminal", "terminal"), ("item", "empurrar"), ("print", "empurrar"))}}
+BLOCKS = [
+    {"k": "A", "s": 0, "e": 20}, {"k": "F", "s": 20, "e": 40}, {"k": "P", "s": 40, "e": 45, "page": "x"}, {"k": "P", "s": 45, "e": 50, "page": "x"},
+    {"k": "F", "s": 50, "e": 70}, {"k": "A", "s": 71, "e": 90}, {"k": "F", "s": 90, "e": 100},
+]
+
+
+def test_transitions_are_planned():
+    """Print entra sozinho, marca vai para a troca de cena mais perto, e o resto é corte seco."""
+    plan, cut = {"blocks": BLOCKS, "end": 100}, transitions.promo.NO_PROMO
+    items, left = transitions.plan_transitions(plan, [("a_dois", "bloco"), ("a_tres", "terminal")], {"a_dois": 18.8, "a_tres": 71.2}, cut, OPTIONS)
+    assert [(item["t"], item["use"], item["kind"]) for item in items] == [(20, "bloco", "diagonal"), (40, "print", "empurrar"), (71, "terminal", "terminal")] and left == []
+    assert transitions.scene_cuts(BLOCKS) == [0, 20, 40, 45, 50, 70, 71, 90]
+    none = {**OPTIONS, "print": {"tipo": "nenhuma", "duracao": 0.5}}
+    assert transitions.plan_transitions(plan, [], {}, cut, none) == ([], [])
+
+
+def test_transitions_respect_the_limits():
+    """Passou do máximo ou ficou perto demais: saem as menos importantes; ponta do vídeo e propaganda ficam livres."""
+    chosen, left = transitions.choose([(10, "print"), (15, "bloco"), (40, "item"), (60, "print"), (80, "terminal"), (15, "item")], 3, 10)
+    assert chosen == [(15, "bloco"), (40, "item"), (80, "terminal")] and left == [(10, "print"), (60, "print")]
+    cut = transitions.promo.PromoCut(39.5, 40.2, 39, 40.5, 30)
+    items, _ = transitions.plan_transitions({"blocks": BLOCKS, "end": 90.5}, [("a", "bloco"), (90, "bloco"), (0.5, "bloco")], {"a": 71}, cut, OPTIONS)
+    assert [item["t"] for item in items] == [pytest.approx(71 + 30 - 0.7)]
+
+
+def test_transition_marks_are_checked():
+    """Situação inventada, ou marca longe de qualquer troca de cena, é erro com a explicação."""
+    with pytest.raises(project.ProjectError, match="não existe"):
+        transitions.snap_marks([("a", "explosao")], {"a": 1}, [1])
+    with pytest.raises(project.ProjectError, match="CUTS"):
+        transitions.snap_marks([("a", "item")], {"a": 30}, [20, 40])
+
+
+@needs_ffmpeg
+def test_transition_track_on_a_draft(draft):
+    """A trilha entra abaixo do avatar, a 1x, com o corte no meio, e o avatar continua por cima."""
+    data = read_json(draft / "draft_info.json")
+    data["tracks"].insert(3, {**data["tracks"][0], "id": "av", "name": "avatar", "segments": [dict(data["tracks"][0]["segments"][0], id="s")]})
+    items = [{"t": 4.0, "use": "bloco", "kind": "diagonal", "duration": 0.5}]
+    transitions.add_track(data, items, [draft / "transicao_diagonal_x.mp4"], 30)
+    names = [track["name"] for track in data["tracks"]]
+    assert names.index("transicoes") == names.index("avatar") - 1
+    segment, = data["tracks"][names.index("transicoes")]["segments"]
+    assert segment["target_timerange"] == {"start": round(113 * MICRO / 30), "duration": pytest.approx(0.5 * MICRO, abs=1)}
+    assert segment["speed"] == 1 and segment["render_index"] < data["tracks"][names.index("avatar")]["segments"][0]["render_index"]
+    material = next(item for item in data["materials"]["videos"] if item["id"] == segment["material_id"])
+    assert material["path"].endswith("/media/transicao_diagonal_x.mp4")
+
+
+@needs_ffmpeg
+def test_stills_have_the_exact_color(draft, tmp_path):
+    """O quadro tirado do rascunho é o que está na tela, sem o que foi deixado de fora."""
+    stills = render_draft.StillMaker(draft, ("overlay",))
+    seen = []
+    for frame in (15, 60, 210):
+        stills.save(frame, tmp_path / "q.png")
+        seen.append(cv2.imread(str(tmp_path / "q.png"))[540, 480].tolist())
+    assert [max(range(3), key=pixel.__getitem__) for pixel in seen] == [0, 1, 0]
+
+
+@needs_ffmpeg
+def test_transition_seam_keeps_the_brightness(draft, tmp_path):
+    """Tirar o quadro e gravar de volta, do jeito que a transição faz, não escurece a imagem: a emenda não pisca."""
+    render_draft.StillMaker(draft, ("overlay",)).save(15, tmp_path / "q.png")
+    script = (ROOT / "template/webdoc_engine/engine/rtrans.mjs").read_text(encoding="utf8")
+    back = re.search(r"'(scale=out_color_matrix[^']+)'", script).group(1)
+
+    def luma(source, *filters):
+        """Média do brilho de um quadro.
+
+        Args:
+            source (Path): Imagem ou vídeo.
+            *filters (str): Opções do ffmpeg.
+
+        Returns:
+            float: De 0 a 255.
+        """
+        raw = REAL_RUN(["ffmpeg", "-v", "error", "-i", str(source), *filters, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"], capture_output=True, check=True).stdout
+        return float(np.frombuffer(raw, np.uint8)[: 1920 * 1080].mean())
+
+    assert luma(tmp_path / "q.png", "-vf", back) == pytest.approx(luma(draft / "media/fundo.mp4"), abs=0.3)
 
 
 # ---------- troca de um pedaço ----------

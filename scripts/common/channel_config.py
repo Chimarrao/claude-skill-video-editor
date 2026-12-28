@@ -56,16 +56,24 @@ DEFAULTS = {
         },
         "creditos": {"arquivo": "links_broll.txt", "titulo": "Vídeos de apoio (B-roll) — créditos:", "linha": "{canal} — {link}"},
         "legendas": {"usar": False},
+        "transicoes": {
+            "usar": True, "maximo": 12, "intervalo_minimo": 15,
+            "bloco": {"tipo": "diagonal", "duracao": 0.5}, "comparacao": {"tipo": "diagonal", "duracao": 0.5}, "terminal": {"tipo": "terminal", "duracao": 0.6},
+            "item": {"tipo": "empurrar", "duracao": 0.45}, "print": {"tipo": "empurrar", "duracao": 0.45},
+        },
         "zoom_suave": {"usar": True, "intensidade": 0.05},
         "kdenlive": {"exportar": False, "trocar_caminho": None},
     },
 }
+# Situações em que uma transição pode entrar, e os desenhos aprovados pelo usuário
+TRANSITION_USES, TRANSITION_KINDS = ("bloco", "comparacao", "terminal", "item", "print"), ("empurrar", "diagonal", "terminal", "nenhuma")
 # Opções com lista fechada de valores
 CHOICES = {
     "visual.fundo.tipo": ("grade", "cor", "imagem"),
     "visual.avatar.canto": ("inferior_direito", "inferior_esquerdo", "superior_direito", "superior_esquerdo"),
     "visual.avatar.forma": ("circulo", "quadrado"),
     "visual.avatar.anel": ("tracejado", "continuo", "nenhum"),
+    **{f"montagem.transicoes.{use}.tipo": TRANSITION_KINDS for use in TRANSITION_USES},
 }
 # Menor e maior valor aceitos
 LIMITS = {
@@ -82,6 +90,9 @@ LIMITS = {
     "broll.clipe_maximo": (1, 120),
     "montagem.musica.volume": (0, 1),
     "montagem.vinheta_final.antecedencia": (0, 60),
+    "montagem.transicoes.maximo": (0, 60),
+    "montagem.transicoes.intervalo_minimo": (2, 300),
+    **{f"montagem.transicoes.{use}.duracao": (0.2, 1.2) for use in TRANSITION_USES},
     "montagem.zoom_suave.intensidade": (0.01, 0.3),
     "montagem.propaganda.silencio_antes": (0, 5),
     "montagem.propaganda.silencio_depois": (0, 5),

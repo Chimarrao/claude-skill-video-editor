@@ -52,6 +52,7 @@ class Video:
         blocks = (self.animation / "blocks.py").read_text(encoding="utf8")
         blocks = re.sub(r"(?m)^SRC=\{\}", "SRC={'M':'teste_mandel'}", blocks)
         blocks = re.sub(r"(?m)^HINTS=\[\]", "HINTS=[('a_dois','M',3)]", blocks)
+        blocks = re.sub(r"(?m)^TRANSITIONS=\[\]", "TRANSITIONS=[('a_dois','terminal'),('a_tres','bloco')]", blocks)
         (self.animation / "blocks.py").write_text(blocks, encoding="utf8")
         scene = (self.animation / "engine/scene_body.js").read_text(encoding="utf8")
         assert "/* ===== rodapé obrigatório" in scene
@@ -137,6 +138,18 @@ class Video:
         """
         return next((track["segments"] for track in self.draft()["tracks"] if track["name"] == name), [])
 
+    def files(self, name):
+        """Arquivos usados numa trilha.
+
+        Args:
+            name (str): Nome da trilha.
+
+        Returns:
+            list: Os nomes, em ordem.
+        """
+        paths = {material["id"]: material["path"] for material in self.draft()["materials"]["videos"]}
+        return [paths[segment["material_id"]].rsplit("/", 1)[-1] for segment in self.track(name)]
+
     def colors_in_window(self, index):
         """Cores fortes de uma janela renderizada, no meio dela.
 
@@ -180,6 +193,7 @@ def test_default_video(video):
     assert code == 0 and "GATE RASCUNHO: ok" in output, output[-3000:]
     assert {segment["speed"] for segment in video.track("clips")} == {2.0}
     assert video.track("avatar") and video.track("animacao") and video.track("filler")
+    assert ["diagonal" in name for name in video.files("transicoes")] == [True], "a segunda está perto demais da primeira"
     assert not any(track["type"] == "text" for track in video.draft()["tracks"])
     assert read_json(video.animation / "rascunho_original.json")["tracks"] == video.draft()["tracks"]
     assert [len(excerpts) for excerpts in read_json(video.folder.parent / "usado.json").values()] == [len(video.track("clips"))]
@@ -218,12 +232,13 @@ def test_footage_and_assembly_options(video):
     make_tone(music, 10)
     video.configure(
         broll__velocidade=1.0, montagem__vinheta_final__usar=False, montagem__musica__arquivo=str(music), montagem__musica__volume=0.2,
-        montagem__kdenlive__exportar=True, visual__avatar__mostrar=False,
+        montagem__kdenlive__exportar=True, montagem__transicoes__intervalo_minimo=2, montagem__transicoes__bloco__tipo="empurrar", visual__avatar__mostrar=False,
     )
     code, output = video.assemble()
     assert code == 0, output[-3000:]
     assert {segment["speed"] for segment in video.track("clips")} == {1.0}
     assert not video.track("final") and not video.track("avatar")
+    assert [name.split("_")[1] for name in video.files("transicoes")] == ["terminal", "empurrar"]
     assert abs(video.draft()["duration"] / 1e6 - SECONDS) < 0.1
     if (ROOT / "private/brand_pack/pack.json").exists():
         assert len(video.track("music")) == 3 and {segment["volume"] for segment in video.track("music")} == {0.2}

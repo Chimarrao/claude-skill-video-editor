@@ -66,6 +66,7 @@ def summarize(draft):
         "zooms": sum(piece["zoom"] for piece in footage + groups.get("animacao", [])),
         "transicoes": sorted({name for pieces in groups.values() for piece in pieces for name in piece["transitions"] if name}),
         "animacoes": len(groups.get("animacao", [])),
+        "cortes_animados": dict(Counter(piece["file"].split("_")[1] for piece in groups.get("transicao", []))),
         "legendas": len(groups.get("legenda", [])),
         "avatar": round(sum(piece["duration"] for piece in groups.get("avatar", [])), 1),
         "avatar_escala": round(statistics.median([piece["scale"] for piece in groups["avatar"]]), 3) if groups.get("avatar") else None,
@@ -100,6 +101,8 @@ def group_of(track, piece, compound):
         return "vinheta"
     if file.startswith("avatar"):
         return "avatar"
+    if file.startswith("transicao_"):
+        return "transicao"
     if name == "filler" or "fundo_preenchimento" in file or "background" in file:
         return "fundo"
     if file.endswith(".mov"):
@@ -168,6 +171,10 @@ def suggestions(before, after):
         add("zooms", f"pôs movimento em {after['zooms'] - before['zooms']} pedaços")
     for name in sorted(set(after["transicoes"]) - set(before["transicoes"])):
         add(f"transicao:{name}", f"usou a transição «{name}»")
+    for name, count in before["cortes_animados"].items():
+        now = after["cortes_animados"].get(name, 0)
+        if now < count * (1 - REMOVED_SHARE):
+            add(f"corte_seco:{name}", f"tirou {count - now} de {count} transições «{name}»")
     for name, sound in before["sons"].items():
         now = after["sons"].get(name, {"vezes": 0})
         if now["vezes"] < sound["vezes"] * (1 - REMOVED_SHARE):

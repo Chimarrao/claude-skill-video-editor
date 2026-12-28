@@ -114,6 +114,37 @@
       "_ajuda": "usar: true põe a legenda da fala no vídeo longo, como texto editável do CapCut. O Short tem a dele, sempre.",
       "usar": false
     },
+    "transicoes": {
+      "_ajuda": [
+        "O padrão é corte seco. Transição entra só nestas cinco situações, numa trilha própria do CapCut: apagou o pedaço, volta o corte seco.",
+        "tipo: empurrar (a cena nova chega pela direita), diagonal (faixa na cor de destaque), terminal (cursor que escreve a cena) ou nenhuma. duracao em segundos.",
+        "maximo: quantas cabem no vídeo. intervalo_minimo: segundos entre uma e outra. Passou disso, ficam as mais importantes, na ordem: bloco, comparacao, terminal, item, print.",
+        "print entra sozinha; as outras são marcadas em cada vídeo (TRANSITIONS, no blocks.py)."
+      ],
+      "usar": true,
+      "maximo": 12,
+      "intervalo_minimo": 15,
+      "bloco": {
+        "tipo": "diagonal",
+        "duracao": 0.5
+      },
+      "comparacao": {
+        "tipo": "diagonal",
+        "duracao": 0.5
+      },
+      "terminal": {
+        "tipo": "terminal",
+        "duracao": 0.6
+      },
+      "item": {
+        "tipo": "empurrar",
+        "duracao": 0.45
+      },
+      "print": {
+        "tipo": "empurrar",
+        "duracao": 0.45
+      }
+    },
     "zoom_suave": {
       "_ajuda": "Aproximação lenta em foto e clipe parado, para a tela nunca congelar (print de página já se aproxima sozinho do marca-texto). Entra no CapCut como keyframe de escala, que dá para mudar ou apagar lá. intensidade: 0.05 é 5% do começo ao fim.",
       "usar": true,

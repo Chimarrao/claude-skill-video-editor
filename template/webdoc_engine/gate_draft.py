@@ -5,6 +5,7 @@
     TRILHA      nenhum segmento em cima de outro na mesma trilha
     CLIPE       cada B-roll e cada janela de animação está no tempo certo, com o trecho e a velocidade certos
     AVATAR      presente do começo até a vinheta final, inclusive durante a propaganda (conforme o config.json)
+    TRANSIÇÃO   as planejadas estão lá, cada uma com o corte no meio, e nenhuma a mais
     LEGENDA     toda palavra dita tem legenda
 
 Roda logo depois da montagem. Não serve para rascunho que o usuário já editou: ali a diferença é de propósito.
@@ -19,6 +20,7 @@ import anchors
 import postprocess_draft
 import project
 import promo
+import transitions
 
 # Microssegundos por segundo, a unidade do CapCut
 MICROSECONDS = 1_000_000
@@ -151,6 +153,44 @@ def avatar_problems(tracks, preferences, cut, has_ending=True):
     return problems
 
 
+def transition_problems(tracks, items, fps):
+    """Transições fora do lugar, faltando ou sobrando.
+
+    Args:
+        tracks (list): O resultado de read_tracks.
+        items (list): As transições planejadas.
+        fps (float): Quadros por segundo.
+
+    Returns:
+        list: Problemas em texto.
+    """
+    placed = segments_of(tracks, transitions.TRACK)
+    problems = [f"TRANSIÇÃO: o rascunho tem {len(placed)} e o plano tem {len(items)}"] if len(placed) != len(items) else []
+    for item in items:
+        start = transitions.frame_span(item, fps)[0] / fps
+        if not any(abs(segment["start"] - start) <= FRAME and f"_{item['kind']}_" in segment["file"] for segment in placed):
+            problems.append(f"TRANSIÇÃO: falta {item['kind']} em {item['t']:.2f}s ({item['use']})")
+    return problems
+
+
+def planned_transitions(cut):
+    """Transições que o rascunho deveria ter.
+
+    Args:
+        cut (PromoCut): Corte da propaganda.
+
+    Returns:
+        list: As transições; vazia se estão desligadas no config.json.
+    """
+    import blocks
+
+    options = project.channel_config()["montagem"]["transicoes"]
+    if not options["usar"]:
+        return []
+    times, _ = anchors.resolve_times(anchors.load_anchors(), anchors.load_words())
+    return transitions.plan_transitions(project.read_json(project.ANIMATION_DIR / "plan.json"), getattr(blocks, "TRANSITIONS", []), times, cut, options)[0]
+
+
 def caption_problems(tracks, words, cut):
     """Palavras ditas sem legenda na tela.
 
@@ -203,6 +243,7 @@ def main():
     words = anchors.load_words() if postprocess_draft.load_captions()["tracks"] else None
     problems = check_draft(drafts[0], spec, words, cut)
     timeline = read_tracks(drafts[0])
+    problems += transition_problems(timeline, planned_transitions(cut), drafts[0].get("fps") or 30.0)
     problems += [f"CÓPIAS: {path.parent.name}/{path.name} é diferente da principal" for path, draft in zip(files[1:], drafts[1:]) if read_tracks(draft) != timeline]
     for problem in problems[:MAX_SHOWN]:
         print("  !!", problem)
