@@ -33,7 +33,7 @@ SOURCE_FPS, OUTPUT_FPS = 60, 30
 
 
 def upstream_version(package_version):
-    """Versão do programa sem a parte da distro: `2:4.0.4-9ubuntu1` vira `4.0.4`.
+    """Versão do programa sem a parte da distro: `2:4.0.4-9ubuntu1` vira `4.0.4`, e `3.2.2ubuntu0.1` vira `3.2.2`.
 
     Args:
         package_version (str): Versão do pacote.
@@ -41,7 +41,7 @@ def upstream_version(package_version):
     Returns:
         str: A versão que o programa mostra.
     """
-    return re.split(r"[-+~]", re.sub(r"^\d+:", "", package_version))[0]
+    return re.split(r"[-+~]|ubuntu|mint", re.sub(r"^\d+:", "", package_version))[0]
 
 
 def captions(facts):

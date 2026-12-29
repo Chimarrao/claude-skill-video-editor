@@ -162,11 +162,13 @@ def measure_clips(clips, sources, deadline):
         Returns:
             Optional[tuple]: O mesmo que measure, ou False se acabou o tempo.
         """
-        key = f"{sources[clip['src']]} {clip['in']}-{clip['out']}"
+        path = project.find_source(sources[clip["src"]])
+        # O tamanho entra na chave: arquivo trocado com o mesmo nome é medido de novo
+        key = f"{sources[clip['src']]} {path.stat().st_size} {clip['in']}-{clip['out']}"
         if key not in known:
             if time.monotonic() > deadline:
                 return False
-            known[key] = measure_span(project.find_source(sources[clip["src"]]), clip["in"], clip["out"])
+            known[key] = measure_span(path, clip["in"], clip["out"])
         return known[key]
 
     with ThreadPoolExecutor(3) as pool:

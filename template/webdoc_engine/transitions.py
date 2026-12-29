@@ -81,15 +81,18 @@ def snap_marks(marks, times, cuts):
     Returns:
         list: Pares (instante, situação).
     """
-    placed = []
+    placed, lost = [], []
     for anchor, use in marks:
         if use not in PRIORITY:
             raise project.ProjectError(f"TRANSITIONS: situação '{use}' não existe (há: {', '.join(PRIORITY)})")
         moment = anchors.parse_time(anchor, times)
         nearest = min(cuts, key=lambda cut: abs(cut - moment), default=None)
         if nearest is None or abs(nearest - moment) > SNAP:
-            raise project.ProjectError(f"TRANSITIONS: não há troca de cena perto de {anchor} ({moment:.1f}s); acrescente a âncora em CUTS")
+            lost.append(f"{anchor} ({moment:.1f}s)")
+            continue
         placed.append((nearest, use))
+    if lost:
+        raise project.ProjectError(f"TRANSITIONS: não há troca de cena perto de {', '.join(lost)}; acrescente a âncora em CUTS, ou tire a marca se a cena entra emendada em outra animação")
     return placed
 
 

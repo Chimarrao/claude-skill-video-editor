@@ -14,8 +14,10 @@ import blocks as config
 import gate_broll_quality
 import page_camera
 import project
+import promo
 import sync_images
 import timeline
+import transitions
 from PIL import Image
 
 # Pasta do motor HTML
@@ -120,6 +122,25 @@ def build_plan():
     return plan
 
 
+def check_before_rendering(plan):
+    """Confere o que só daria erro depois de horas de render: animação em cima do corte da propaganda e transição sem troca de cena.
+
+    Args:
+        plan (dict): O plano.
+
+    Returns:
+        list: Problemas; vazia se está tudo certo.
+    """
+    cut = promo.project_cut()
+    problems = [f"animação de {window['s']} a {window['e']}s atravessa o corte da propaganda ({cut.stop} a {cut.resume}s): termine antes ou comece depois" for window in plan["windows"] if timeline.crosses_cut(window, cut)]
+    times, _ = anchors.resolve_times(anchors.load_anchors(), anchors.load_words())
+    try:
+        transitions.snap_marks(getattr(config, "TRANSITIONS", []), times, transitions.scene_cuts(plan["blocks"]))
+    except project.ProjectError as error:
+        problems.append(str(error))
+    return problems
+
+
 def main():
     """Gera o plano, mostra o resumo e roda os gates imediatos.
 
@@ -137,7 +158,10 @@ def main():
     collisions = timeline.overlaps(plan["blocks"])
     for footage, drawn in collisions:
         print("!! B-roll sobreposto à animação:", footage, drawn)
-    return 1 if collisions or not gate_broll_quality.main() == 0 else 0
+    problems = check_before_rendering(plan)
+    for problem in problems:
+        print("!!", problem)
+    return 1 if collisions or problems or not gate_broll_quality.main() == 0 else 0
 
 
 if __name__ == "__main__":

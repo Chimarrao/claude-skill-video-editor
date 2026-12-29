@@ -65,6 +65,9 @@ def sample_frames(path, count=SAMPLES):
     for moment in np.linspace(duration * EDGE, duration * (1 - EDGE), count):
         command = ["ffmpeg", "-v", "error", "-noaccurate_seek", "-skip_frame", "nokey", "-ss", f"{moment:.2f}", "-i", str(path), "-frames:v", "1", "-vf", f"scale={WIDTH}:{HEIGHT},format=gray", "-f", "rawvideo", "-"]
         raw = subprocess.run(command, capture_output=True).stdout
+        if len(raw) != WIDTH * HEIGHT:
+            # Clipe curto pode não ter outro quadro-chave dali em diante: abre o quadro exato, que demora mais
+            raw = subprocess.run([part for part in command if part not in ("-noaccurate_seek", "-skip_frame", "nokey")], capture_output=True).stdout
         if len(raw) == WIDTH * HEIGHT:
             frames.append(np.frombuffer(raw, np.uint8).reshape(HEIGHT, WIDTH))
     if len(frames) < count // 2:

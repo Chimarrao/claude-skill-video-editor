@@ -188,6 +188,23 @@ def test_allocate_clips_rules():
     assert "sem trecho livre" in warnings[0]
 
 
+def test_plan_problems_show_up_before_rendering(monkeypatch):
+    """Animação sobre o corte da propaganda e transição sem troca de cena reprovam já no plano."""
+    import build
+
+    plan = {"blocks": [{"k": "A", "s": 0, "e": 13}, {"k": "F", "s": 13, "e": 20}], "windows": [{"k": "A", "s": 0, "e": 13}]}
+    monkeypatch.setattr(build.promo, "project_cut", lambda: promo.PromoCut(10, 12, 9.5, 12.2, 30))
+    monkeypatch.setattr(build.anchors, "resolve_times", lambda *_: ({"a_x": 13.0, "a_y": 6.0}, []))
+    monkeypatch.setattr(build.anchors, "load_anchors", dict)
+    monkeypatch.setattr(build.anchors, "load_words", list)
+    monkeypatch.setattr(build.config, "TRANSITIONS", [("a_x", "item"), ("a_y", "item")], raising=False)
+    problems = build.check_before_rendering(plan)
+    assert len(problems) == 2 and "propaganda" in problems[0] and "a_y" in problems[1] and "a_x" not in problems[1]
+    monkeypatch.setattr(build.config, "TRANSITIONS", [], raising=False)
+    monkeypatch.setattr(build.promo, "project_cut", lambda: promo.NO_PROMO)
+    assert build.check_before_rendering(plan) == []
+
+
 def test_windows_and_promo_cut():
     """Janela longa é dividida; clipe que atravessa o corte recomeça sem voltar no tempo da fonte."""
     windows = timeline.overlay_windows([{"k": "A", "s": 0, "e": 2 * timeline.MAX_WINDOW + 1}, {"k": "F", "s": 100, "e": 110}])

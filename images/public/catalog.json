@@ -434,6 +434,16 @@
    "description": "Ícone de teclado lilás: teclas roxas em fileiras, barra de espaço larga e sombra na base."
   },
   {
+   "path": "icons/label.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de etiqueta com furo."
+  },
+  {
    "path": "icons/laptop.png",
    "width": 512,
    "height": 512,
@@ -554,6 +564,16 @@
    "description": "Ícone de caixa de papelão em perspectiva, com fita marrom na tampa e uma etiqueta cinza na frente."
   },
   {
+   "path": "icons/page.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de folha de papel com a ponta dobrada."
+  },
+  {
    "path": "icons/person_supervillain.png",
    "width": 512,
    "height": 512,
@@ -562,6 +582,16 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Ícone de supervilão: cabelo loiro, máscara roxa pontuda, olhos verdes, gola rosa e capa roxa com broche."
+  },
+  {
+   "path": "icons/puzzle.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de peça de quebra-cabeça."
   },
   {
    "path": "icons/ring_buoy.png",
@@ -662,6 +692,16 @@
    "license": "marca registrada (uso editorial)",
    "real_side": 512,
    "description": "Rosto amarelo de olhos arregalados e sobrancelha erguida, com a mão laranja encostada no queixo."
+  },
+  {
+   "path": "icons/thumbs_up.png",
+   "width": 800,
+   "height": 800,
+   "real_side": 800,
+   "license": "MIT",
+   "source_url": "https://github.com/microsoft/fluentui-emoji",
+   "artist": "Microsoft Fluent Emoji",
+   "description": "Ícone de mão com o polegar para cima."
   },
   {
    "path": "icons/trophy.png",
@@ -2091,6 +2131,17 @@
    "description": "Logo do Bootstrap: quadrado roxo com B branco e, abaixo, a palavra Bootstrap em roxo mais escuro."
   },
   {
+   "path": "logos/bottles/icon_color.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-3.0 (marca do dono)",
+   "source_url": "https://github.com/bottlesdevs/Bottles",
+   "description": "Três garrafas coloridas, laranja, azul e vermelha, sem texto.",
+   "color": "color",
+   "layout": "icon"
+  },
+  {
    "path": "logos/brave/icon_orange.png",
    "width": 852,
    "height": 1000,
@@ -2137,6 +2188,29 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Círculo vermelho com uma onda branca e, à direita, a palavra BROADCOM em preto."
+  },
+  {
+   "path": "logos/btop/icon_red.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "Apache-2.0 (marca do dono)",
+   "source_url": "https://github.com/aristocratos/btop",
+   "description": "Letra B em blocos vermelhos, no estilo de terminal, com sombra preta.",
+   "color": "red",
+   "layout": "icon"
+  },
+  {
+   "path": "logos/budgie/icon_color.png",
+   "width": 1280,
+   "height": 1280,
+   "real_side": 1280,
+   "license": "CC BY-SA 4.0",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Budgie.svg",
+   "description": "Passarinho branco em disco cinza, símbolo do ambiente Budgie.",
+   "artist": "Ikey Doherty, equipe do Solus e Joshua Strobl",
+   "color": "color",
+   "layout": "icon"
   },
   {
    "path": "logos/bun/icon_black.png",
@@ -3659,6 +3733,17 @@
    "description": "Símbolo do Flatpak: hexágono azul de cantos arredondados, com um cubo isométrico vazado no meio."
   },
   {
+   "path": "logos/flatseal/icon_white.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-3.0 (marca do dono)",
+   "source_url": "https://github.com/tchx84/Flatseal",
+   "description": "Rolo de fita adesiva branca, ícone do Flatseal.",
+   "color": "white",
+   "layout": "icon"
+  },
+  {
    "path": "logos/forgejo/icon_orange.png",
    "width": 640,
    "height": 1000,
@@ -4031,6 +4116,28 @@
    "description": "Raposa em vermelho e laranja à esquerda e a palavra GitLab em preto à direita."
   },
   {
+   "path": "logos/gnome/deja_dup/icon_gray.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-3.0 (marca do dono)",
+   "source_url": "https://gitlab.gnome.org/World/deja-dup",
+   "description": "Porta de cofre cinza, ícone do Déjà Dup (Backups).",
+   "color": "gray",
+   "layout": "icon"
+  },
+  {
+   "path": "logos/gnome/extension_manager/icon_blue.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-3.0 (marca do dono)",
+   "source_url": "https://github.com/mjakeman/extension-manager",
+   "description": "Peça de quebra-cabeça azul, ícone do Gerenciador de Extensões.",
+   "color": "blue",
+   "layout": "icon"
+  },
+  {
    "path": "logos/gnome/gimp/icon_wordmark_below_yellow.png",
    "width": 944,
    "height": 1000,
@@ -4123,6 +4230,17 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Pegada preta do GNOME à esquerda e a palavra GNOME em preto, maiúscula e grossa, à direita."
+  },
+  {
+   "path": "logos/gnome/pika_backup/icon_purple.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-3.0 (marca do dono)",
+   "source_url": "https://gitlab.gnome.org/World/pika-backup",
+   "description": "Discos empilhados roxo e laranja com um relógio de voltar no tempo, ícone do Pika Backup.",
+   "color": "purple",
+   "layout": "icon"
   },
   {
    "path": "logos/gnu/bash/icon_blue.png",
@@ -5164,6 +5282,17 @@
    "description": "Logo do Grafana em laranja: espiral com pontas acima da palavra Grafana. A base das letras está cortada."
   },
   {
+   "path": "logos/gufw/icon_blue.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-3.0 (marca do dono)",
+   "source_url": "https://github.com/costales/gufw",
+   "description": "Escudo azul e branco, ícone do firewall Gufw.",
+   "color": "blue",
+   "layout": "icon"
+  },
+  {
    "path": "logos/hacker_news/icon_orange.png",
    "width": 1000,
    "height": 1000,
@@ -6179,6 +6308,17 @@
    "description": "K azul junto de meia engrenagem azul, miolo vazado; o topo do K e o dente de baixo chegam à borda."
   },
   {
+   "path": "logos/kde/kde_connect/icon_black.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-2.0 (marca do dono)",
+   "source_url": "https://github.com/KDE/kdeconnect-kde",
+   "description": "Celular com a engrenagem e o K do KDE na tela, ícone do KDE Connect.",
+   "color": "black",
+   "layout": "icon"
+  },
+  {
    "path": "logos/kde/kde_linux/icon_blue.png",
    "width": 1024,
    "height": 1024,
@@ -6235,6 +6375,17 @@
    "license": "MIT (marca registrada do dono)",
    "real_side": 1000,
    "description": "Círculo em degradê verde-azulado, anéis e núcleo brancos, com sombra longa para baixo à direita."
+  },
+  {
+   "path": "logos/kde/okular/icon_color.png",
+   "width": 512,
+   "height": 512,
+   "real_side": 512,
+   "license": "GPL-2.0 (marca do dono)",
+   "source_url": "https://github.com/KDE/okular",
+   "description": "Folha com a letra U azul e um par de óculos, ícone do leitor Okular.",
+   "color": "color",
+   "layout": "icon"
   },
   {
    "path": "logos/kde/plasma/icon_blue.png",
@@ -8632,6 +8783,17 @@
    "description": "Faixa preta opaca com o texto moz://a vazado, em letras sem serifa e duas barras inclinadas."
   },
   {
+   "path": "logos/mpv/icon_purple.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "LGPL-2.1 (marca do dono)",
+   "source_url": "https://github.com/mpv-player/mpv",
+   "description": "Disco roxo com o símbolo de reproduzir no centro, ícone do mpv.",
+   "color": "purple",
+   "layout": "icon"
+  },
+  {
    "path": "logos/msi/icon_red.png",
    "width": 822,
    "height": 1000,
@@ -9306,6 +9468,17 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Símbolo do ONLYOFFICE em cinza-escuro: três folhas losango empilhadas, separadas por vãos."
+  },
+  {
+   "path": "logos/open_container_initiative/icon_blue.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "Apache-2.0 (marca do dono)",
+   "source_url": "https://github.com/opencontainers/artwork",
+   "description": "Quadrado azul-escuro com as letras C e i, símbolo da Open Container Initiative.",
+   "color": "blue",
+   "layout": "icon"
   },
   {
    "path": "logos/open_source/icon_green.png",
@@ -11946,6 +12119,17 @@
    "description": "Espiral verde-clara de traço grosso que enrola para dentro, formando um S sem começo nem fim."
   },
   {
+   "path": "logos/shotcut/icon_teal.png",
+   "width": 1063,
+   "height": 1134,
+   "real_side": 1134,
+   "license": "GPL-3.0 (marca do dono)",
+   "source_url": "https://github.com/mltframework/shotcut",
+   "description": "Retângulo verde-azulado cortado por uma barra vermelha, ícone do Shotcut.",
+   "color": "teal",
+   "layout": "icon"
+  },
+  {
    "path": "logos/signal/icon_blue.png",
    "width": 1000,
    "height": 1000,
@@ -12278,6 +12462,30 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Pequeno símbolo angular laranja à esquerda e o nome Sublime Text em branco, com fonte de largura fixa e serifas quadradas."
+  },
+  {
+   "path": "logos/sun/icon_blue.png",
+   "width": 1280,
+   "height": 1280,
+   "real_side": 1280,
+   "license": "Public domain",
+   "source_url": "https://commons.wikimedia.org/wiki/File:SUN_microsystems_logo_ambigram.png",
+   "description": "Losango azul formado pela palavra sun repetida, símbolo da Sun Microsystems.",
+   "artist": "Vaughan Pratt",
+   "color": "blue",
+   "layout": "icon"
+  },
+  {
+   "path": "logos/sun/solaris/icon_wordmark_below_red.png",
+   "width": 1280,
+   "height": 994,
+   "real_side": 1280,
+   "license": "Public domain",
+   "source_url": "https://commons.wikimedia.org/wiki/File:Solaris_9_logo.svg",
+   "description": "Sol vermelho sobre onda lilás, com o nome Solaris embaixo.",
+   "artist": "Sun Microsystems, Inc.",
+   "color": "red",
+   "layout": "icon_wordmark_below"
   },
   {
    "path": "logos/suno/wordmark_black.png",
@@ -12652,6 +12860,17 @@
    "description": "Círculo azul-céu com um avião de papel branco inclinado para cima e à direita, com uma dobra sombreada na asa."
   },
   {
+   "path": "logos/termius/icon_blue.png",
+   "width": 512,
+   "height": 512,
+   "real_side": 512,
+   "license": "uso justo (marca do dono)",
+   "source_url": "https://snapcraft.io/termius-app",
+   "description": "Nuvem branca com um cursor de terminal em fundo azul-escuro, ícone do Termius.",
+   "color": "blue",
+   "layout": "icon"
+  },
+  {
    "path": "logos/terraform/icon_black.png",
    "width": 874,
    "height": 1000,
@@ -13008,6 +13227,17 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Espiral preta de faixas curvas grossas que giram em torno de um núcleo com um corte em cunha, formando um círculo."
+  },
+  {
+   "path": "logos/ublock_origin/icon_red.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-3.0 (marca do dono)",
+   "source_url": "https://github.com/gorhill/uBlock",
+   "description": "Escudo vermelho-escuro com as letras uO em branco, ícone do uBlock Origin.",
+   "color": "red",
+   "layout": "icon"
   },
   {
    "path": "logos/udemy/icon_purple.png",
@@ -14044,6 +14274,17 @@
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
    "description": "Marca do X.Org em laranja: letra X feita de duas barras diagonais grossas cruzadas sobre um anel elíptico, com aparência de átomo."
+  },
+  {
+   "path": "logos/xournalpp/icon_color.png",
+   "width": 1000,
+   "height": 1000,
+   "real_side": 1000,
+   "license": "GPL-2.0 (marca do dono)",
+   "source_url": "https://github.com/xournalpp/xournalpp",
+   "description": "Folha pautada com a letra x e um lápis laranja, ícone do Xournal++.",
+   "color": "color",
+   "layout": "icon"
   },
   {
    "path": "logos/zabbix/icon_red.png",

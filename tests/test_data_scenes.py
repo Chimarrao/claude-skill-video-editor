@@ -84,7 +84,7 @@ def test_captions_come_from_the_machine():
     """A versão perde a parte da distro, e dado que falta para tudo em vez de ser inventado."""
     module = load("template/webdoc_engine/frame_recording.py")
     assert module.captions(FACTS) == ("htop 3.4.1", "Rodando no Linux Mint 27", "Cinnamon 6.8.7, kernel 7.0.0-48")
-    assert [module.upstream_version(text) for text in ("2:4.0.4-9ubuntu1", "1.35+dfsg-4", "1.22-1build1")] == ["4.0.4", "1.35", "1.22"]
+    assert [module.upstream_version(text) for text in ("2:4.0.4-9ubuntu1", "1.35+dfsg-4", "1.22-1build1", "3.2.2ubuntu0.1")] == ["4.0.4", "1.35", "1.22", "3.2.2"]
     with pytest.raises(module.project.ProjectError, match="version"):
         module.captions({**FACTS, "version": ""})
 

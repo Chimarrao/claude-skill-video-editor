@@ -21,7 +21,7 @@ console.log('DROP:',(await p.evaluate('window.DROP')).join(' | '));
 const semFonte=await p.evaluate(async()=>{const r=[];for(const f of document.fonts){await f.load().catch(()=>0);if(f.status!=='loaded')r.push(window.ESTILO.fontes[f.family.replace(/"/g,'')]||f.family)}return [...new Set(r)]});
 console.log('FONTE QUE NÃO ABRIU (instalar no computador ou apontar o arquivo no config.json):',semFonte.length?semFonte.join(' | '):'nenhuma');if(semFonte.length)process.exitCode=1;
 const baseLogos=fs.existsSync(HERE+'/logos_base.json')?JSON.parse(fs.readFileSync(HERE+'/logos_base.json','utf8')):{};await p.evaluate(n=>{window.LOGO_BASE=n},Object.keys(baseLogos));const semLogo=new Map(),tapado=new Map();
-const END=await p.evaluate('window.DUR');const bad=new Map();const bal=[];const esticada=new Map();
+const END=await p.evaluate('window.DUR');const semPeca=[],blocosAnim=(await p.evaluate('window.D.BLK||[]')).filter(b=>b.k==='A');const bad=new Map();const bal=[];const esticada=new Map();
 for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
  const r=await p.evaluate(()=>{const op=e=>{let o=1;for(let x=e;x&&x!==document.body;x=x.parentElement)o*=parseFloat(getComputedStyle(x).opacity);return o};
   const v=window.ITEMS.map(([e,k])=>({e,k,o:op(e),r:e.getBoundingClientRect(),t:(e.textContent||'').trim().slice(0,28)})).filter(x=>x.o>.55&&x.r.width>0);
@@ -39,7 +39,9 @@ for(let t=0.2;t<END;t+=0.25){await p.evaluate(t=>window.__seek(t),t);
    let topo=e;while(topo.parentElement&&topo.parentElement.id!=='hud'&&topo.parentElement!==document.body)topo=topo.parentElement;return !topo.querySelector('img,svg')&&!vis.some(s=>s.includes(n))}).map(([e,n])=>[e.textContent.trim(),n]);
   let l=1e9,rr=-1e9;v.forEach(x=>{if(x.r.width<1100){l=Math.min(l,x.r.left);rr=Math.max(rr,x.r.right)}});
   const cx=window.ESTILO.avatar.caixa,av=cx?v.filter(x=>Math.min(x.r.right,cx[2])-Math.max(x.r.left,cx[0])>6&&Math.min(x.r.bottom,cx[3])-Math.max(x.r.top,cx[1])>6).map(x=>x.k+':'+x.t):[];
-  return {out,l,rr,n:v.length,est,sem,av}});
+  // nem toda peça passa por ITEMS (tecla, barra, letra solta): vale qualquer imagem ou texto que apareça
+  const vazio=!v.length&&![...document.body.querySelectorAll('*')].some(e=>!e.closest('#bg,#av,script,style')&&(e.tagName==='IMG'||(!e.children.length&&e.textContent.trim()))&&e.getBoundingClientRect().width>0&&getComputedStyle(e).visibility!=='hidden'&&op(e)>.3);
+  return {out,l,rr,n:v.length,est,sem,av,vazio}});if(r.vazio)semPeca.push(+t.toFixed(2));
  r.av.forEach(k=>{if(!tapado.has(k))tapado.set(k,t)});
  r.sem.forEach(([tx,n])=>{if(!semLogo.has(tx))semLogo.set(tx,[t,n])});
  r.est.forEach(([n,e,w])=>{if(e>(esticada.get(n)||[0])[0])esticada.set(n,[e,t,w])});
@@ -52,6 +54,10 @@ console.log('NOME SEM LOGO, e ela existe na base (pôr a logo, ou LOGO_OK no blo
  console.log('IMAGEM ESTICADA além da resolução dela (trocar por maior ou mostrar menor):',g.length?g.join(' | '):'nenhuma');if(g.length)process.exitCode=1;
  const gr=[...esticada].filter(([n,[,,w]])=>w>1280*.45&&ex.some(x=>n.includes(x))).map(([n])=>n);
  console.log('IMAGEM DE EXCEÇÃO grande demais (até 45% da largura, com moldura de arquivo):',gr.length?gr.join(' | '):'nenhuma');if(gr.length)process.exitCode=1}
+// só o fundo na tela entre duas animações: com o plano, dentro de um bloco de animação; no ensaio, sem plano, buraco curto demais para um clipe
+{const buracos=[];for(const t of semPeca){const u=buracos[buracos.length-1];if(u&&t-u[1]<=.3)u[1]=t;else buracos.push([t,t])}
+ const maus=buracos.map(([a,c])=>[a,c+.25]).filter(([a,c])=>blocosAnim.length?blocosAnim.some(b=>Math.min(c,b.e)-Math.max(a,b.s)>=1.5):c-a>=1.5&&c-a<=2.6&&a>.5&&c<END-1);
+ console.log('TELA VAZIA no meio da animação (esticar a peça de antes até perto da próxima):',maus.length?maus.map(([a,c])=>a.toFixed(1)+' a '+c.toFixed(1)).join(' | '):'nenhuma');if(maus.length)process.exitCode=1}
 let runs=0,cur=0,last=-9;for(const [t] of bal){cur=(t-last<=.3)?cur+.25:0;if(cur>=3&&cur<3.25){runs++;console.log('  desequilíbrio t≈',t.toFixed(1),'centro',bal.find(b=>b[0]==t)[1])}last=t}
 console.log('DESEQUILIBRADOS (>=3s seguidos fora do centro):',runs);if(runs)process.exitCode=1;
 const _sc=fs.readFileSync(decodeURIComponent(new URL('./scene.js',import.meta.url).pathname),'utf8');const _g=[...new Set(_sc.match(/[→←↔⇄⇒⇔➜➔⟶⟷]/g)||[])];
