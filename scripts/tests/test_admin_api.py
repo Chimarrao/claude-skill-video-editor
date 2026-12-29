@@ -134,6 +134,8 @@ try:
     V = call("/api/auth/login", "POST", {"username": "v1", "password": "1234"})[1]["token"]
     t("C1 leitura pode listar", call("/api/images", token=V)[0] == 200)
     t("C2 leitura NÃO envia/exclui/gerencia", call("/api/images/logo_zz2", "DELETE", token=V)[0] == 403 and call("/api/users", token=V)[0] == 403)
+    (skill / ".env").write_text("CHAVE=segredo_do_teste", encoding="utf8")
+    t("D0 arquivo de chaves não abre, não grava e não aparece na busca", call("/api/skills/skill/file?path=.env", token=T)[0] == 403 and call("/api/skills/skill/file", "PUT", dict(path=".env", content="x"), token=T)[0] == 403 and not call("/api/skills/skill/search?q=segredo_do_teste", token=T)[1])
     t("D1 travessia de caminho bloqueada", call("/api/skills/skill/file?path=../../etc/passwd", token=T)[0] in (400, 404))
     s, r = call("/api/skills")
     t("D2 skills listadas", call("/api/skills", token=T)[0] == 200)

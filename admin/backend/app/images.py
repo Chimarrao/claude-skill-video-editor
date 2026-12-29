@@ -237,8 +237,33 @@ def _write_json(path: Path, data: dict) -> None:
     os.replace(temporary, path)
 
 
+def _project_sources(root: Path) -> list:
+    """Arquivos em que um projeto de vídeo cita imagens: plan_data.py (motor antigo) e scene_body.js (motor webdoc).
+
+    Args:
+        root (Path): Pasta com os projetos.
+
+    Returns:
+        list: Os arquivos.
+    """
+    patterns = ("*/animacao/plan_data.py", "*/*/animacao/plan_data.py", "*/animacao/engine/scene_body.js", "*/*/animacao/engine/scene_body.js")
+    return [path for pattern in patterns for path in root.glob(pattern)]
+
+
+def _project_folder(source: Path) -> Path:
+    """Pasta do vídeo a que um arquivo do projeto pertence.
+
+    Args:
+        source (Path): Arquivo devolvido por _project_sources.
+
+    Returns:
+        Path: A pasta que contém animacao/.
+    """
+    return next(parent.parent for parent in source.parents if parent.name == "animacao")
+
+
 def _usages_for(names: set) -> dict:
-    """Projetos que citam cada nome, lendo cada plan_data.py uma vez só.
+    """Projetos que citam cada nome, lendo cada arquivo uma vez só.
 
     Args:
         names (set): Nomes procurados.
@@ -254,10 +279,9 @@ def _usages_for(names: set) -> dict:
         folder = Path(root)
         if not folder.exists():
             continue
-        plans = list(folder.glob("*/animacao/plan_data.py")) + list(folder.glob("*/*/animacao/plan_data.py"))
-        for plan in plans:
+        for plan in _project_sources(folder):
             try:
-                texts.append((str(plan.parent.parent.relative_to(folder)), plan.read_text(encoding="utf8", errors="ignore")))
+                texts.append((str(_project_folder(plan).relative_to(folder)), plan.read_text(encoding="utf8", errors="ignore")))
             except OSError:
                 continue
     for name in names:
@@ -315,7 +339,7 @@ def duplicates(user=Depends(auth.current_user)):
 
 
 def _find_usages(name: str, limit: int = 30) -> list:
-    """Procura o nome da imagem nos plan_data.py dos projetos (para avisar antes de excluir/renomear).
+    """Procura o nome da imagem nos projetos (para avisar antes de excluir/renomear).
 
     Args:
         name (str): Nome.
@@ -330,10 +354,10 @@ def _find_usages(name: str, limit: int = 30) -> list:
         r = Path(root)
         if not r.exists():
             continue
-        for pd in list(r.glob("*/animacao/plan_data.py")) + list(r.glob("*/*/animacao/plan_data.py")):
+        for pd in _project_sources(r):
             try:
                 if pat.search(pd.read_text(encoding="utf8", errors="ignore")):
-                    hits.append(str(pd.parent.parent.relative_to(r)))
+                    hits.append(str(_project_folder(pd).relative_to(r)))
             except Exception:
                 pass
             if len(hits) >= limit:

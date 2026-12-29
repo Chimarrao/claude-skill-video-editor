@@ -213,6 +213,18 @@ def find_skill(sid: str) -> Path:
     raise HTTPException(404, "Skill não encontrada")
 
 
+def holds_secrets(path: Path) -> bool:
+    """True para arquivos de chaves (.env e variações), que o painel não mostra, não procura e não copia.
+
+    Args:
+        path (Path): O arquivo.
+
+    Returns:
+        bool: True se guarda chaves.
+    """
+    return path.name == ".env" or path.name.startswith(".env.") and path.name != ".env.example"
+
+
 def _safe(skill: Path, rel: str) -> Path:
     """Caminho dentro da skill; recusa os que saem dela.
 
@@ -226,6 +238,8 @@ def _safe(skill: Path, rel: str) -> Path:
     p = (skill / rel).resolve()
     if not config.inside(p, skill):
         raise HTTPException(400, "Caminho fora da skill")
+    if holds_secrets(p):
+        raise HTTPException(403, "Arquivo de chaves: não abre no painel")
     return p
 
 
@@ -268,7 +282,7 @@ def tree(sid: str, path: str = "", user=Depends(auth.current_user)):
             continue
         d = p.is_dir()
         hidden = d and p.name in SKIP_DIRS
-        items.append(dict(name=p.name, dir=d, size=None if d else p.stat().st_size, editable=(not d) and p.suffix.lower() in TEXT_EXT and p.stat().st_size <= MAX_TEXT, skipped=hidden, children=(len(list(p.iterdir())) if d and not hidden else None)))
+        items.append(dict(name=p.name, dir=d, size=None if d else p.stat().st_size, editable=(not d) and not holds_secrets(p) and p.suffix.lower() in TEXT_EXT and p.stat().st_size <= MAX_TEXT, skipped=hidden, children=(len(list(p.iterdir())) if d and not hidden else None)))
     return dict(path=path, items=items)
 
 
@@ -436,7 +450,7 @@ def search(sid: str, q: str = Query(..., min_length=2), user=Depends(auth.curren
     for f in sk.rglob("*"):
         if len(hits) >= 150:
             break
-        if not f.is_file() or f.suffix.lower() not in TEXT_EXT or f.stat().st_size > MAX_TEXT:
+        if not f.is_file() or holds_secrets(f) or f.suffix.lower() not in TEXT_EXT or f.stat().st_size > MAX_TEXT:
             continue
         rel = f.relative_to(sk)
         if any(part in SKIP_DIRS for part in rel.parts[:-1]):
