@@ -1,5 +1,6 @@
 """Biblioteca de vídeos de stock: lista, miniatura, reprodução, inclusão e edição. O que envolve o Telegram roda como tarefa (jobs.py)."""
 
+import json
 import shutil
 import tempfile
 import time
@@ -58,6 +59,20 @@ def list_videos(q: str = "", subject: str = "", state: str = "", sort: str = "by
     field = sort if sort in ("name", "duration", "added") else "bytes"
     found.sort(key=lambda video: video[field], reverse=field != "name")
     return dict(items=found, subjects=sorted({video["subject"] for video in library}), totals=totals, frames=stock_videos.FRAMES, pending=len(stock_convert.read_pending()), max_bytes=TELEGRAM_MAX_BYTES)
+
+
+@router.get("/upload-progress")
+def upload_progress(user=Depends(auth.current_user)):
+    """Progresso do envio ao Telegram, gravado pelo próprio envio.
+
+    Returns:
+        dict: O estado; idle quando não há envio.
+    """
+    folder = config.SKILL_ROOT / "videos" / "stock" / ".upload.json"
+    try:
+        return json.loads(folder.read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        return {"status": "idle"}
 
 
 @router.get("/{name}/thumb")

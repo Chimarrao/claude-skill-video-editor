@@ -19,6 +19,7 @@ skill = tmp / "skill"
 (skill / "scripts" / "tests").mkdir(parents=True)
 for module in ("asset_store", "common", "backup"):
     shutil.copytree(ADMIN.parent / "scripts" / module, skill / "scripts" / module, ignore=shutil.ignore_patterns("__pycache__"))
+shutil.copy(ADMIN.parent / "scripts" / "git_push.sh", skill / "scripts" / "git_push.sh")
 (skill / "images/private/variations").mkdir(parents=True)
 (skill / "images/private/variations/V01.png").write_bytes(b"imagem")
 database = sqlite3.connect(skill / "database/assets.db")
@@ -193,7 +194,31 @@ try:
     t("J10 totais por situação", call("/api/videos", token=T)[1]["totals"]["local"]["count"] == 1)
     s, r = call("/api/backups", token=T)
     t("L1 backups: situação dos dois serviços", s == 200 and r["backblaze"]["last"] is None and r["telegram"]["totals"]["local"]["count"] == 1, str(r))
-    t("L2 o painel não mexe mais no git", call("/api/git/status", token=T)[0] == 404 and not {"git_commit", "publish"} & set(presets))
+    bare = tmp / "bare.git"
+    subprocess.run(["git", "init", "--bare", "-q", str(bare)], check=True)
+    subprocess.run(["git", "-C", str(skill), "remote", "add", "origin", str(bare)], check=True)
+    (skill / "nota.txt").write_text("ok\n", encoding="utf8")
+    git = ["git", "-C", str(skill), "-c", "user.email=t@test", "-c", "user.name=t"]
+    subprocess.run([*git, "add", "nota.txt"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "nota de teste"], check=True)
+    s, r = call("/api/git/status", token=T)
+    t("L2 status mostra o que falta enviar, sem a URL do remoto", s == 200 and r["ahead"] >= 1 and r["commits"][0]["subject"] == "nota de teste" and r["dirty"] and "url" not in r and "remote" not in r, str(r)[:300])
+    t("L2b o painel só tem push, sem commit nem publicar", "git_push" in presets and not {"git_commit", "publish"} & set(presets))
+    call("/api/users", "POST", {"username": "ed1", "password": "1234", "role": "editor"}, token=T)
+    editor = call("/api/auth/login", "POST", {"username": "ed1", "password": "1234"})[1]["token"]
+    t("L2c só o administrador envia", call("/api/jobs/run", "POST", {"preset": "git_push"}, token=editor)[0] == 403)
+    s, r = call("/api/jobs/run", "POST", {"preset": "git_push"}, token=T)
+    for _ in range(40):
+        if call(f"/api/jobs/{r['id']}", token=T)[1]["job"]["status"] != "running":
+            break
+        time.sleep(0.25)
+    pushed = call(f"/api/jobs/{r['id']}", token=T)[1]
+    arrived = subprocess.run(["git", "--git-dir", str(bare), "rev-parse", "--verify", "HEAD"], capture_output=True).returncode == 0
+    t("L2d o push vai para o repositório de teste", s == 200 and pushed["job"]["status"] == "done" and "Enviado" in pushed["text"] and arrived, pushed["text"][-400:])
+    t("L2e depois do push não falta nada", call("/api/git/status", token=T)[1]["ahead"] == 0)
+    (skill / "videos" / "stock").mkdir(parents=True, exist_ok=True)
+    (skill / "videos" / "stock" / ".upload.json").write_text(json.dumps({"status": "running", "file_percent": 40, "batch_percent": 10}), encoding="utf8")
+    t("L3 o painel lê o progresso do envio", call("/api/videos/upload-progress", token=T)[1]["file_percent"] == 40)
     t("K1 rota desconhecida é 404, e não a página", call("/api/nada", token=T)[0] == 404)
     t("H1 auditoria registra as ações", any(x["action"] == "imagem.excluir" for x in call("/api/audit?n=100", token=T)[1]))
 finally:

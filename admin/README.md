@@ -1,7 +1,7 @@
 # Painel da skill (Electron + React + Python/FastAPI)
 
 Painel local, estilo laravel-admin, para administrar a skill `animacao-narracao`: biblioteca de imagens, assuntos de coleta, banco de dados,
-skills (editor de código, com Markdown ao lado e histórico), projetos de vídeo, tarefas com log ao vivo, backups, usuários, auditoria e configurações. Commit e publicação ficam fora do painel: são do terminal.
+skills (editor de código, com Markdown ao lado e histórico), projetos de vídeo, tarefas com log ao vivo, backups, usuários, auditoria e configurações. O painel só faz push; commit continua no terminal.
 
 - **Porta:** `9123` · **login padrão:** `admin` / `admin` (o painel avisa para trocar a senha)
 - **Back:** `backend/` (FastAPI, Python 3.12) · **Front:** `frontend/` (React + Vite) · **Casca:** `electron/main.js`
@@ -20,13 +20,13 @@ Desenvolvimento do front com recarga: `npm run dev` (porta 5173, proxy para a 91
 |---|---|
 | Dashboard | números gerais, armazenamento, git, atividade recente |
 | Biblioteca de imagens | grade ou lista com detalhes, tamanho das miniaturas, carregamento conforme a rolagem, busca e filtros (tipo, qualidade, licença, nonfree, "vai ao GitHub", assunto, sem arquivo), detalhe com edição de metadados, enviar (arrastar), baixar por URL, renomear, excluir, ações em lote (qualidade, assunto, tag, licença, ZIP), duplicatas (sha1) e conferência catálogo × disco |
-| Biblioteca de vídeos | vídeos de stock: onde cada um está (Mac, Telegram), espaço usado, seleção em lote, enviar, baixar, conferir e apagar do Mac (só com backup confirmado); com o painel aberto, os vídeos que a skill pede são baixados sozinhos |
+| Biblioteca de vídeos | vídeos de stock: onde cada um está (Mac, Telegram), espaço usado, seleção em lote, enviar, baixar, conferir e apagar do Mac (só com backup confirmado); durante o envio, progresso por vídeo e do lote (bytes, velocidade e tempo restante); com o painel aberto, os vídeos que a skill pede são baixados sozinhos |
 | Assuntos de coleta | edita `scripts/images/subjects.py` (com backup), colhe assuntos (tarefa), busca de jogos na Steam |
 | Banco de dados | visão geral/consistência, transcrições, vídeos referenciados, variações de lista, console SQL **somente leitura**, sync/público/curadoria |
 | Skills | árvore de arquivos, editor de código (numeração, busca, ⌘S, backup a cada salvamento, histórico com diff; no Markdown: leitura, lado a lado e índice), busca, seções do SKILL.md |
 | Projetos de vídeo | acha `*/animacao/plan_data.py`: duração, B-roll %, gates, render, linha do tempo das janelas, logs, abrir no Finder |
-| Tarefas | presets seguros (colher, steam, curadoria, sync, banco público, backups, testes) com log ao vivo e cancelar |
-| Backups | Backblaze (imagens): espaço usado, última execução, conferir, sincronizar e agendar; Telegram (vídeos): o que falta enviar, testar, enviar e conferir |
+| Tarefas | presets seguros (colher, steam, curadoria, sync, banco público, backups, push, testes) com log ao vivo e cancelar |
+| Backups | Backblaze (imagens): espaço usado, última execução, conferir, sincronizar e agendar; Telegram (vídeos): o que falta enviar, teste, envio com progresso e conferência; GitHub: branch, commits que faltam e push (só administrador; o commit continua no terminal) |
 | Usuários · Auditoria · Configurações | papéis admin/editor/leitura; toda ação que altera algo fica em `data/audit.jsonl` |
 
 ## Segurança e regras

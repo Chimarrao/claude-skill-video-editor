@@ -6,6 +6,14 @@ import {Badge, Box, Empty, Modal, Spinner, fmtTime, useAsync, useConfirm, useToa
 const ST = {running: ['rodando', 'blue'], done: ['concluída', 'ok'], error: ['erro', 'bad'], cancelled: ['cancelada', 'gray'], interrupted: ['interrompida', 'warn']};
 
 // Inicia uma tarefa e leva para a tela de acompanhamento
+export async function confirmGitPush(confirm) {
+  const status = await api('/api/git/status');
+  if (!status.ahead) return false;
+  const list = (status.commits || []).map((commit) => `${commit.hash} ${commit.subject}`).join('\n');
+  const dirty = status.dirty ? '\n\nHá arquivos ainda não commitados. Eles não entram neste envio.' : '';
+  return confirm({title: 'Enviar ao GitHub', message: `Estes commits vão para o GitHub, no branch ${status.branch}:\n\n${list}${dirty}`, ok: 'Enviar ao GitHub'});
+}
+
 export function useStartJob() {
   const nav = useNavigate();
   const toast = useToast();
@@ -36,7 +44,9 @@ export default function Jobs({user}) {
   const canEdit = user.role !== 'viewer';
   const launch = async (key, p) => {
     const pr = presets.data[key];
-    if (pr.danger && !(await confirm({title: pr.title, message: `${pr.desc}\n\nConfirma?`, danger: true, ok: 'Executar'}))) return;
+    if (key === 'git_push') {
+      if (!(await confirmGitPush(confirm))) return;
+    } else if (pr.danger && !(await confirm({title: pr.title, message: `${pr.desc}\n\nConfirma?`, danger: true, ok: 'Executar'}))) return;
     setForm(null);
     start(key, p);
   };

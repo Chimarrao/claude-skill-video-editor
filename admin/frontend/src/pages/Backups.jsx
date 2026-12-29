@@ -1,8 +1,34 @@
 import React from 'react';
 import {Link} from 'react-router-dom';
 import {api} from '../api.js';
-import {Badge, Box, Empty, Spinner, fmtBytes, fmtNum, fmtTime, useAsync} from '../components/ui.jsx';
-import {useStartJob} from './Jobs.jsx';
+import {Badge, Box, Empty, Spinner, fmtBytes, fmtNum, fmtTime, useAsync, useConfirm} from '../components/ui.jsx';
+import {UploadProgress} from '../components/upload-progress.jsx';
+import {confirmGitPush, useStartJob} from './Jobs.jsx';
+
+function GitBox({user}) {
+  const start = useStartJob();
+  const confirm = useConfirm();
+  const git = useAsync(() => api('/api/git/status'), []);
+  if (!git.data) return null;
+  const data = git.data;
+  const push = async () => {
+    if (await confirmGitPush(confirm)) start('git_push');
+  };
+  return (
+    <Box title="Código da skill · GitHub" kind={data.ahead ? 'warn' : 'ok'} tools={<button className="btn ghost sm" onClick={git.reload}>↻</button>}>
+      {!data.repo ? <Empty>Esta pasta não é um repositório git.</Empty> : <>
+        <div className="kv">
+          <div>Branch</div><div className="mono">{data.branch || '—'}</div>
+          <div>Último commit</div><div className="mono small">{data.last ? `${data.last.hash} ${data.last.subject}` : '—'}</div>
+          <div>Falta enviar</div><div>{data.ahead ? <Badge kind="warn">{data.ahead} commit(s)</Badge> : <Badge kind="ok">nada</Badge>}</div>
+        </div>
+        {data.commits?.length > 0 && <div className="logbox" style={{maxHeight: 160, marginTop: 10}}>{data.commits.map((commit) => `${commit.hash} ${commit.subject}`).join('\n')}</div>}
+        {data.dirty && <div className="banner" style={{marginTop: 10}}>Há arquivos ainda não commitados. O envio não os inclui; o commit continua no terminal.</div>}
+        {user.role === 'admin' && <div className="row" style={{marginTop: 14}}><button className="btn" disabled={!data.ahead} onClick={push}>Enviar ao GitHub (git push)</button></div>}
+      </>}
+    </Box>
+  );
+}
 
 export default function Backups({user}) {
   const start = useStartJob();
@@ -54,9 +80,11 @@ export default function Backups({user}) {
             <button className="btn ghost" onClick={() => start('drive_test')}>🔌 Testar conexão</button>
             <Link className="btn ghost" to="/videos">Escolher vídeos →</Link>
           </div>}
+          <UploadProgress />
           <div className="muted small" style={{marginTop: 10}}>O aplicativo Telegram Drive precisa estar aberto neste Mac.</div>
         </Box>
       </div>
+      <GitBox user={user} />
     </div>
   );
 }

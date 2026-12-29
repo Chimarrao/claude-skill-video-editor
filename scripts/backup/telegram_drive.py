@@ -153,6 +153,8 @@ class TelegramDrive:
         self.url = (url or get_setting("TELEGRAM_DRIVE_URL", DEFAULT_URL)).rstrip("/") + "/api/v1"
         self.folder = folder or get_setting("TELEGRAM_DRIVE_FOLDER", DEFAULT_FOLDER)
         self._folder_id = None
+        # Aviso opcional antes de esperar o limite do Telegram: recebe os segundos
+        self.on_wait = None
         if not self.key:
             raise DriveError("falta TELEGRAM_DRIVE_KEY no .env")
 
@@ -177,6 +179,8 @@ class TelegramDrive:
                     raise
                 if error.cooling:
                     wait = COOLDOWN_WAITS[min(number, len(COOLDOWN_WAITS) - 1)]
+                    if self.on_wait:
+                        self.on_wait(wait)
                     print(f"   o Telegram limitou a velocidade desta conta: nova tentativa em {wait // 60} min ({error})", flush=True)
                 else:
                     print(f"   tentando de novo em {wait} s: {error}", flush=True)

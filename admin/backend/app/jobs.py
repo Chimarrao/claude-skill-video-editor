@@ -60,6 +60,7 @@ def presets() -> dict:
         "videos_check": dict(title="Conferir vídeos no Telegram", desc="Pergunta ao Telegram quais vídeos estão mesmo lá.", params=[dict(name="names", label=ALL_VIDEOS, required=False)]),
         "videos_download": dict(title="Baixar vídeos do Telegram", desc="Traz de volta para o Mac.", params=[dict(name="names", label=VIDEO_NAMES, required=True)]),
         "videos_free": dict(title="Apagar vídeos do Mac", desc="Libera espaço. Só apaga os que têm a cópia do Telegram confirmada na hora.", params=[dict(name="names", label=VIDEO_NAMES, required=True)], danger=True),
+        "git_push": dict(title="Enviar o código ao GitHub", desc="Faz git push do branch atual. Não commita, não baixa e não troca de branch.", params=[], danger=True),
         "test_all": dict(title="Rodar todos os testes", desc="Roda a suíte completa neste computador. A primeira vez demora mais, porque prepara o ambiente.", params=[]),
         "test": dict(title="Rodar um teste da skill", desc="Executa scripts/tests/<arquivo>. Alguns testes precisam rodar dentro de um projeto (animacao/).", params=[dict(name="file", label="Arquivo", required=True, options=_tests()), dict(name="cwd", label="Pasta de execução (opcional: caminho do projeto animacao/)", required=False)]),
     }
@@ -121,6 +122,8 @@ def _cmd(preset: str, p: dict):
         return ["bash", str(S / "scripts/run_tests.sh")], S
     if preset == "drive_test":
         return [PY, str(S / "scripts/backup/sync_videos.py"), "test"], S
+    if preset == "git_push":
+        return ["bash", str(S / "scripts/git_push.sh")], S
     if preset.startswith("videos_"):
         if preset == "videos_import":
             return [PY, str(S / "scripts/assets_db.py"), "stock-import"], S
@@ -240,7 +243,7 @@ def run(body: dict = Body(...), user=Depends(auth.editor)):
         dict: Dados da tarefa criada.
     """
     preset = body.get("preset")
-    if preset in ("externalize", "videos_free") and user["role"] != "admin":
+    if preset in ("externalize", "videos_free", "git_push") and user["role"] != "admin":
         raise HTTPException(403, "Somente admin")
     if any(j["status"] == "running" and j["preset"] == preset for j in JOBS.values()):
         raise HTTPException(409, "Já existe uma tarefa deste tipo rodando")

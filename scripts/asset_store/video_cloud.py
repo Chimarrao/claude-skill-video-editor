@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import time
+import urllib.parse
 from pathlib import Path
 
 from asset_store import stock_videos, store
@@ -16,6 +17,7 @@ from asset_store import stock_videos, store
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backup"))
 
 from telegram_drive import DriveError, TelegramDrive  # noqa: E402
+from upload_meter import NettopWatch, UploadProgress, baseline_rate, listener_pid  # noqa: E402
 
 # Pedidos de download feitos por quem não alcança o Telegram Drive
 REQUESTS = ".requests"
@@ -72,26 +74,57 @@ def upload_videos(names=None, drive=None):
     if not pending:
         return []
     drive = drive or TelegramDrive()
-    already_there = {(file["name"], file["size"]): file["id"] for file in drive.list_files()}
-    total, sent = len(pending), 0
-    for turn in range(1, ROUNDS + 1):
-        failed = []
-        for video in pending:
-            path, label = stock_videos.video_path(video), f"[{sent + 1}/{total}] {video['name']}:"
-            try:
-                known = already_there.get((path.name, video["bytes"]))
-                stock_videos.mark_uploaded(video["name"], known or drive.upload(path, progress=progress_printer(label)), drive.folder_id())
-            except (DriveError, OSError) as error:
-                failed.append(video)
-                print(f"{label} falhou nesta volta: {error}", flush=True)
-                continue
-            sent += 1
-            print(f"{label} {'já estava lá' if known else 'enviado'}", flush=True)
-        pending = failed
-        if not pending:
-            break
-        print(f"volta {turn} de {ROUNDS}: faltam {len(pending)}", flush=True)
-    return [video["name"] for video in pending]
+    progress, watch = UploadProgress(store.ROOT / stock_videos.FOLDER), None
+    progress.begin(pending)
+    try:
+        pid = listener_pid(urllib.parse.urlparse(drive.url).port)
+        if pid:
+            progress.set_rate(baseline_rate(pid))
+            watch = NettopWatch(pid, progress.network)
+            watch.start()
+        else:
+            progress.unmeasured()
+        drive.on_wait = progress.pause
+        already_there = {(file["name"], file["size"]): file["id"] for file in drive.list_files()}
+        total, sent = len(pending), 0
+        for turn in range(1, ROUNDS + 1):
+            failed = []
+            for video in pending:
+                path, label = stock_videos.video_path(video), f"[{sent + 1}/{total}] {video['name']}:"
+                progress.start_file(video["name"], video["bytes"])
+                try:
+                    known = already_there.get((path.name, video["bytes"]))
+                    printer = progress_printer(label)
+                    started = time.time()
+
+                    def both(fraction, printer=printer):
+                        """Mostra a entrega local e avisa o medidor.
+
+                        Args:
+                            fraction (float): Fração lida do disco.
+                            printer (Callable): O que imprime as dezenas no log.
+                        """
+                        printer(fraction)
+                        progress.local(fraction)
+
+                    file_id = known or drive.upload(path, progress=both)
+                    stock_videos.mark_uploaded(video["name"], file_id, drive.folder_id())
+                    progress.file_done(video["bytes"], 0 if known else time.time() - started)
+                except (DriveError, OSError) as error:
+                    failed.append(video)
+                    print(f"{label} falhou nesta volta: {error}", flush=True)
+                    continue
+                sent += 1
+                print(f"{label} {'já estava lá' if known else 'enviado'}", flush=True)
+            pending = failed
+            if not pending:
+                break
+            print(f"volta {turn} de {ROUNDS}: faltam {len(pending)}", flush=True)
+        return [video["name"] for video in pending]
+    finally:
+        if watch:
+            watch.close()
+        progress.finish(len(pending))
 
 
 # ---------- conferência ----------

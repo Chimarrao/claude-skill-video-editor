@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {api, authUrl, getToken, qs} from '../api.js';
 import {LoadMore, ViewOptions, gridStyle, rowThumb, useSlice, useView} from '../components/browse.jsx';
+import {UploadProgress} from '../components/upload-progress.jsx';
 import {Badge, Box, Empty, Modal, Spinner, copy, fmtBytes, fmtDur, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
 
 const FIELDS = [['title', 'Título', 'ex.: Corredor de data center'], ['subject', 'Assunto *', 'ex.: servidores'], ['description', 'Descrição (o que aparece no vídeo)', ''], ['tags', 'Tags (vírgula)', ''], ['source', 'Banco de origem', 'Shutterstock, Pexels…'], ['source_url', 'Página de origem', 'https://…'], ['artist', 'Autor', ''], ['license', 'Licença', '']];
@@ -131,6 +132,7 @@ export default function Videos({user}) {
   return (
     <div className="fade-in">
       {jobs.map((job) => <JobBanner key={job.id} job={job} />)}
+      <UploadProgress />
       {canEdit && list.data?.pending > 0 && !jobs.some((job) => job.preset === 'videos_import' && job.status === 'running') && (
         <div className="banner">
           🎬 <span style={{flex: 1}}><b>{list.data.pending} vídeo(s) pesado(s) esperando conversão para H.264.</b> Já estão catalogados; os originais ficam como estão. O HD precisa estar ligado.</span>
