@@ -70,6 +70,15 @@ BLK.filter(b=>b.k==='P').forEach(page);
 function cstamp(txt,t0,t1,y,col,rot,fs,big){const f=fitA(t0,t1,'stamp '+txt);if(!f)return stubD();[t0,t1]=f;col=col||AMB;const w=mk('',null,null,{position:'absolute',left:0,top:y,width:1280,display:'flex',justifyContent:'center',zIndex:7});
   const s=mk('ant',txt,w,{fontSize:(fs||46)+'px',color:col,border:'4px solid '+col,padding:'0 22px',borderRadius:8,transform:`rotate(${0}deg)`,background:'rgba(5,11,22,.9)',whiteSpace:'nowrap'});
   reg(s,'stamp');w._t=[t0,t1];s._w=w;gsap.set(w,{opacity:0});gsap.set(s,{scale:1.6});tl.to(w,{opacity:1,duration:.2,immediateRender:false},t0);tl.to(s,{scale:1,duration:.25,ease:'power4.out',immediateRender:false},t0);ev(t0,'hit');if(big)ev(t0-.05,'whoosh');tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}
+/* Correção de fala, como em conversa: *palavra certa. o.icon põe um emoji grande ao lado (um por vídeo, senão DROP); o.y muda a altura */
+let emojisUsados=0;
+function correction(t0,t1,text,o){o=o||{};const f=fitA(t0,t1,'correção '+text);if(!f)return stubD();[t0,t1]=f;const w=mk('',null,null,{position:'absolute',left:0,top:o.y||488,width:1280,display:'flex',justifyContent:'center',alignItems:'center',gap:'34px',zIndex:7});w._t=[t0,t1];
+  const s=mk('',`<span style="color:${AMB}">*</span>${text}`,w,{font:'700 92px/1.2 JBM,monospace',color:'#fff',background:'#0a101e',border:'5px solid '+AMB,borderRadius:18,padding:'6px 40px',whiteSpace:'nowrap'});reg(s,'card');
+  gsap.set(w,{opacity:0});gsap.set(s,{scale:.4});tl.to(w,{opacity:1,duration:.12,immediateRender:false},t0);tl.to(s,{scale:1,duration:.4,ease:'back.out(2)',immediateRender:false},t0);ev(t0,'pop');
+  if(o.icon&&++emojisUsados>1)DROP.push('correção '+text+': só um emoji grande por vídeo');
+  if(o.icon){const e=mk('',`<div style="width:190px;height:190px">${ph(o.icon)}</div>`,w,{});reg(e,'card');gsap.set(e,{scale:0});tl.to(e,{scale:1,duration:.45,ease:'back.out(2.2)',immediateRender:false},t0+.35);ev(t0+.35,'pop');
+    for(let i=0;i<4;i++)tl.to(e,{rotation:i%2?-7:7,duration:.16,ease:'sine.inOut',immediateRender:false},t0+.9+i*.16);tl.to(e,{rotation:0,duration:.16,immediateRender:false},t0+1.54)}
+  tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}
 function ctxt(t0,t1,html,y,css){const f=fitA(t0,t1,'txt '+html.replace(/<[^>]+>/g,'').slice(0,30));if(!f)return stubD();[t0,t1]=f;const w=mk('',null,null,{position:'absolute',left:0,top:y,width:1280,display:'flex',justifyContent:'center',zIndex:6});
   reg(mk('',html,w,Object.assign({font:'800 36px Inter,sans-serif',color:'#fff',textShadow:'0 3px 12px #000',textAlign:'center',whiteSpace:'nowrap'},css||{})),'txt').parentNode._t=[t0,t1];gsap.set(w,{opacity:0});
   tl.fromTo(w,{opacity:0,y:16},{opacity:1,y:0,duration:.4,ease:E,immediateRender:false},t0);tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}

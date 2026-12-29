@@ -63,6 +63,18 @@ def test_showcase_passes_every_gate(animation):
 
 
 @needs_browser
+def test_speech_correction_allows_one_emoji(animation):
+    """A correção de fala passa nos gates; o segundo emoji grande do vídeo é recusado."""
+    showcase = SHOWCASE.read_text(encoding="utf8")
+    footer = showcase[showcase.index(FOOTER) :]
+    one = "correction(1,5,'pwd',{icon:'icons/thumbs_up'});correction(6,9,'16 KB');"
+    code, output = check_scene(animation, one + footer, 11)
+    assert code == 0, output
+    code, output = check_scene(animation, one + "correction(10,14,'grep',{icon:'icons/thumbs_up'});" + footer, 16)
+    assert code == 1 and "só um emoji grande por vídeo" in output
+
+
+@needs_browser
 def test_misuse_is_reported(animation):
     """Passo sem tempo, passo com nome errado, ícone faltando, cena curta e sigla atropelada viram DROP."""
     talks = "icons:['icons/laptop','icons/globe'],labels:['A','B'],talks:[['oi','olá']]"

@@ -151,6 +151,13 @@ def copy_used_images(scene_code, catalog_module, images_dir=IMAGES_DIR):
         # Imagem própria do vídeo (posta à mão na pasta) tem prioridade
         if any((images_dir / f"{name}{extension}").exists() for extension in (".png", ".jpg", ".svg")):
             continue
+        # Emoji mandado pelo usuário: fica na pasta particular, fora do catálogo público
+        own = catalog_module.PUBLIC_DIR.parents[1] / "private" / f"{name}.png"
+        if name.startswith("emoji/") and own.exists():
+            (images_dir / "emoji").mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(own, images_dir / f"{name}.png")
+            copied.append(name)
+            continue
         image = find_image(name, catalog, catalog_module)
         if image is None:
             continue
