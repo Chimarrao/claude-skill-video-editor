@@ -3016,7 +3016,7 @@
    "source_url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/digitalocean/digitalocean-original-wordmark.svg",
    "license": "MIT (marca registrada do dono)",
    "real_side": 1000,
-   "description": "Logo azul da DigitalOcean com o símbolo no alto, separado da palavra DigitalOcean. O D e o n final estão cortados nas bordas."
+   "description": "Logo azul da DigitalOcean com o símbolo no alto, separado da palavra DigitalOcean. O D e o n final estão."
   },
   {
    "path": "logos/discord/icon_blue.png",
@@ -4720,7 +4720,7 @@
    "source_url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/flutter/flutter-original.svg",
    "license": "MIT (marca registrada do dono)",
    "real_side": 1000,
-   "description": "Símbolo do Flutter em ciano e azul-escuro, em forma de F. As pontas de cima e de baixo estão cortadas nas bordas."
+   "description": "Símbolo do Flutter em ciano e azul-escuro, em forma de F. As pontas de cima e de baixo estão."
   },
   {
    "path": "logos/google/flutter/icon_wordmark_right_blue.png",
@@ -4756,7 +4756,7 @@
    "source_url": "https://raw.githubusercontent.com/gilbarbara/logos/main/logos/google-gemini-icon.svg",
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
-   "description": "Estrela de quatro pontas do Gemini nas cores do Google, com uma estrela azul menor. As pontas estão cortadas nas bordas."
+   "description": "Estrela de quatro pontas do Gemini nas cores do Google, com uma estrela azul menor. As pontas estão."
   },
   {
    "path": "logos/google/gemini/wordmark_blue.png",
@@ -4981,7 +4981,7 @@
    "real_side": 990,
    "license": "trademark",
    "source_url": "https://photos.google.com",
-   "description": "Símbolo do Google Fotos: cata-vento de quatro cores"
+   "description": "Cata-vento do Google Photos com gradientes: amarelo, vermelho-rosa, verde-ciano e azul-lilás."
   },
   {
    "path": "logos/google/photos/icon_color_2.png",
@@ -5580,6 +5580,13 @@
    "license": "MIT (marca registrada do dono)",
    "real_side": 1000,
    "description": "A palavra HTML em laranja acima de um escudo laranja chapado, com o número 5 vazado no meio."
+  },
+  {
+   "path": "logos/htop/icon_black.png",
+   "width": 1280,
+   "height": 1280,
+   "real_side": 1280,
+   "license": "marca registrada (uso editorial)"
   },
   {
    "path": "logos/huawei/harmonyos/icon_black.png",
@@ -6191,7 +6198,7 @@
    "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/kdenlive.svg",
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
-   "description": "Barras azuis à esquerda, haste vertical e triângulo de play à direita; o desenho é cortado nas bordas."
+   "description": "Barras azuis à esquerda, haste vertical e triângulo de play à direita; o desenho é."
   },
   {
    "path": "logos/kde/krita/icon_blue.png",
@@ -7415,7 +7422,7 @@
    "source_url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/hyperv/hyperv-original-wordmark.svg",
    "license": "MIT (marca registrada do dono)",
    "real_side": 1000,
-   "description": "A palavra Hyper-V em azul-escuro; o H, o topo das letras e o V chegam cortados nas bordas."
+   "description": "A palavra Hyper-V em azul-escuro; o H, o topo das letras e o V chegam."
   },
   {
    "path": "logos/microsoft/icon_color.png",
@@ -8766,7 +8773,7 @@
    "source_url": "https://raw.githubusercontent.com/gilbarbara/logos/main/logos/netflix.svg",
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
-   "description": "Palavra NETFLIX em vermelho, com as letras das pontas cortadas nas bordas esquerda e direita."
+   "description": "Palavra NETFLIX em vermelho, com as letras das pontas."
   },
   {
    "path": "logos/netlify/icon_black.png",
@@ -9170,7 +9177,7 @@
    "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/nubank.svg",
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
-   "description": "As letras nu em roxo, com o arco do n e a base dos traços cortados nas bordas da imagem."
+   "description": "As letras nu em roxo, com o arco do n e a base dos traços."
   },
   {
    "path": "logos/nvidia/icon_green.png",
@@ -10260,7 +10267,7 @@
    "source_url": "https://raw.githubusercontent.com/simple-icons/simple-icons/develop/icons/plex.svg",
    "license": "CC0-1.0 (marca registrada do dono)",
    "real_side": 1000,
-   "description": "Palavra plex em amarelo, com o topo e a base das letras cortados nas bordas."
+   "description": "Palavra plex em amarelo, com o topo e a base das letras."
   },
   {
    "path": "logos/portainer/icon_blue.png",

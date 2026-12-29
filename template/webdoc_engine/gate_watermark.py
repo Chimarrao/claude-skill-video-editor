@@ -5,13 +5,15 @@ A leitura de texto (gate_burned_text.py) não vê símbolo. Aqui o que denuncia 
 no mesmo lugar o vídeo inteiro enquanto tudo em volta muda. Ícone de barra de tarefas também fica parado, mas a barra em volta
 dele fica junto, e por isso não conta.
 
-Uso: gate_watermark.py [--files VÍDEO...]      --files confere vídeos soltos, sem projeto
-Saída: 0 = ok · 1 = há marca; a folha sheets/marcas.jpg mostra cada uma. Placar de jogo e relógio na tela também ficam parados:
+Uso: gate_watermark.py [SEGUNDOS] [--files VÍDEO...]      --files confere vídeos soltos, sem projeto
+Com SEGUNDOS, para quando o tempo acaba; a fonte já conferida e limpa não é lida de novo.
+Saída: 0 = ok · 2 = falta conferir (rode de novo) · 1 = há marca; a folha sheets/marcas.jpg mostra cada uma. Placar de jogo e relógio na tela também ficam parados:
 depois de olhar, se for do próprio jogo ou sistema, WATERMARK_OK = {'LETRA'} no blocks.py.
 """
 
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -42,6 +44,10 @@ MIN_CHANGING_SHARE = 0.75
 JOIN = 9
 # Pixels de contorno mínimos dentro da marca
 MIN_PIXELS = 40
+# Fontes já conferidas e limpas, com tamanho e data do arquivo
+CLEAN_FILE = project.ANIMATION_DIR / "marcas_conferidas.json"
+# Vídeos lidos ao mesmo tempo
+READERS = 4
 
 
 def sample_frames(path, count=SAMPLES):
@@ -169,24 +175,64 @@ def inspect(path):
     return frames, find_marks(frames)
 
 
+def file_signature(path):
+    """Identificação de um arquivo: se ele for trocado, a conferência antiga deixa de valer.
+
+    Args:
+        path (Path): O vídeo.
+
+    Returns:
+        str: Nome, tamanho e data.
+    """
+    info = path.stat()
+    return f"{path.name}|{info.st_size}|{int(info.st_mtime)}"
+
+
+def check_targets(targets, budget):
+    """Confere os vídeos que faltam, em grupos, até o tempo acabar.
+
+    Args:
+        targets (dict): Nome para caminho.
+        budget (float | None): Segundos disponíveis; None confere tudo, sem guardar nada.
+
+    Returns:
+        tuple: Reprovados (nome, quadros, caixas) e quantidade que ficou sem conferir.
+    """
+    started = time.monotonic()
+    clean = set(project.read_json(CLEAN_FILE, [])) if budget is not None else set()
+    waiting = [name for name, path in targets.items() if file_signature(path) not in clean]
+    found = []
+    with ThreadPoolExecutor(READERS) as pool:
+        while waiting and (budget is None or time.monotonic() - started < budget):
+            group, waiting = waiting[:READERS], waiting[READERS:]
+            for name, (frames, boxes) in zip(group, pool.map(inspect, [targets[name] for name in group])):
+                if boxes:
+                    found.append((name, frames, boxes))
+                else:
+                    clean.add(file_signature(targets[name]))
+            if budget is not None:
+                project.write_json(CLEAN_FILE, sorted(clean), indent=0)
+    return found, len(waiting)
+
+
 def main():
     """Confere as fontes usadas no plano, ou os arquivos dados.
 
     Returns:
-        int: 1 se alguma tiver marca.
+        int: 1 se alguma tiver marca, 2 se faltou conferir alguma.
     """
+    budget = None
     if "--files" in sys.argv:
         targets, allowed = {Path(name).stem[:24]: Path(name) for name in sys.argv[sys.argv.index("--files") + 1 :]}, set()
     else:
         import blocks
 
+        budget = float(sys.argv[1]) if len(sys.argv) > 1 else float("inf")
         used = {clip["src"] for clip in project.read_json(project.ANIMATION_DIR / "plan.json")["clips"]}
         targets, allowed = {letter: project.find_source(blocks.SRC[letter]) for letter in sorted(used)}, set(getattr(blocks, "WATERMARK_OK", ()))
     targets = {name: path for name, path in targets.items() if name not in allowed}
     cv2.setNumThreads(1)
-    with ThreadPoolExecutor(4) as pool:
-        results = list(pool.map(inspect, targets.values()))
-    found = [(name, frames, boxes) for name, (frames, boxes) in zip(targets, results) if boxes]
+    found, missing = check_targets(targets, budget)
     for name, _, boxes in found:
         where = ", ".join(f"{'topo' if y < HEIGHT / 2 else 'pé'} {'esquerdo' if x + width / 2 < WIDTH / 2 else 'direito'}" for x, y, width, _ in boxes)
         print(f"  !! fonte {name} ({targets[name].name[:60]}): desenho parado no canto ({where})")
@@ -195,6 +241,9 @@ def main():
         write_sheet(found, sheet)
         print(f"GATE MARCA D'ÁGUA: {len(found)} fonte(s); olhar {sheet}")
         return 1
+    if missing:
+        print(f"GATE MARCA D'ÁGUA: faltam {missing} fonte(s); rode de novo")
+        return 2
     print("GATE MARCA D'ÁGUA: ok")
     return 0
 

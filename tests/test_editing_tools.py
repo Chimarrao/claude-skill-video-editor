@@ -457,6 +457,31 @@ def test_learning_reads_the_taste(changes, expected):
     assert {item["id"]: item["value"] for item in found} == expected
 
 
+def test_learning_sees_stock_clips():
+    """Clipe de banco mais lento e repetição tirada aparecem na lista."""
+    def summary(speed, names, screens=0):
+        """Medidas de um rascunho com clipes de banco e telas gravadas a 2x.
+
+        Args:
+            speed (float): Velocidade dos clipes de banco.
+            names (str): Uma letra por clipe de banco.
+            screens (int): Telas gravadas, depois deles.
+
+        Returns:
+            dict: As medidas.
+        """
+        materials = [{"id": name, "path": f"/x/banco_de_{name} - cena.mp4"} for name in set(names)] + [{"id": "tela", "path": "/x/gravacao_de_tela.mp4"}]
+        pieces = [(name, speed) for name in names] + [("tela", 2.0)] * screens
+        segments = [{"material_id": name, "speed": rate, "target_timerange": {"start": index * 5 * MICRO, "duration": 4 * MICRO}} for index, (name, rate) in enumerate(pieces)]
+        return learn.summarize({"materials": {"videos": materials}, "tracks": [{"type": "video", "name": "clips", "segments": segments}]})
+
+    found = {item["id"]: item for item in learn.suggestions(summary(2.0, "abcda"), summary(1.5, "abcd"))}
+    assert found["velocidade_de_banco"]["value"] == 1.5 and found["velocidade_de_banco"]["option"] == "broll.velocidade_de_banco"
+    assert "tirou 1 de 1" in found["bancos_repetidos"]["text"]
+    listed = {item["id"]: item for item in learn.suggestions(summary(2.0, "abc", 5), summary(1.5, "abc", 5))}
+    assert "deixou 3 clipes" in listed["clipes_mais_lentos"]["text"] and "velocidade" not in listed
+
+
 def test_learning_history_and_apply(tmp_path, capsys):
     """Duas vezes a mesma coisa vira sugestão firme; aplicar muda só aquela opção e mantém os comentários."""
     config = tmp_path / "config.json"
@@ -674,6 +699,20 @@ def test_watermark_command(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["x", "--files", str(tmp_path / "marcado.mp4")])
     assert watermark.main() == 1 and (tmp_path / "sheets/marcas.jpg").exists()
     assert "topo direito" in capsys.readouterr().out
+
+
+def test_watermark_resumes_where_it_stopped(tmp_path, monkeypatch):
+    """Sem tempo, diz quanto falta; a fonte limpa não é lida de novo, a não ser que o arquivo mude."""
+    monkeypatch.setattr(watermark, "CLEAN_FILE", tmp_path / "limpas.json")
+    read = []
+    monkeypatch.setattr(watermark, "inspect", lambda path: (read.append(path.name), (None, []))[1])
+    targets = {name: tmp_path / f"{name}.mp4" for name in ("a", "b")}
+    for path in targets.values():
+        path.write_bytes(b"x")
+    assert watermark.check_targets(targets, 0) == ([], 2) and not read
+    assert watermark.check_targets(targets, 60) == ([], 0) and len(read) == 2
+    targets["a"].write_bytes(b"outro")
+    assert watermark.check_targets(targets, 60) == ([], 0) and read[2:] == ["a.mp4"]
 
 
 # ---------- B-roll repetido ----------

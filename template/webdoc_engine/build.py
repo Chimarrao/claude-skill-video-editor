@@ -12,9 +12,11 @@ import subprocess
 import anchors
 import blocks as config
 import gate_broll_quality
+import page_camera
 import project
 import sync_images
 import timeline
+from PIL import Image
 
 # Pasta do motor HTML
 ENGINE_DIR = project.ANIMATION_DIR / "engine"
@@ -33,8 +35,11 @@ def page_blocks(times):
     for anchor, length, page, marks in config.PAGES:
         start = anchors.parse_time(anchor, times)
         mark_list = [{"i": index, "t": round(anchors.parse_time(moment, times), 2)} for index, moment in marks]
-        blocks.append({"k": "P", "s": round(start, 2), "e": round(start + length, 2), "page": page, "marks": mark_list})
         pages[page] = project.read_json(project.ANIMATION_DIR / "pages" / f"{page}.json")
+        rects = [rect for mark in mark_list for rect in pages[page]["marks"][mark["i"]]["rects"]]
+        with Image.open(project.ANIMATION_DIR / "pages" / f"{page}.png") as image:
+            view = page_camera.camera(image, rects)
+        blocks.append({"k": "P", "s": round(start, 2), "e": round(start + length, 2), "page": page, "marks": mark_list, "cam": view})
     return blocks, pages
 
 
@@ -74,8 +79,9 @@ def footage_rules(times):
     Returns:
         FootageRules: As regras.
     """
-    hints = sorted((anchors.parse_time(moment, times), letter, second) for moment, letter, second in config.HINTS)
-    return timeline.FootageRules(config.SRC, hints, config.SPEED, config.SPEED_PEOPLE, set(config.PEOPLE), config.ALT, config.FIXED)
+    hints = sorted(((anchors.parse_time(moment, times), letter, second, *speed) for moment, letter, second, *speed in config.HINTS), key=lambda hint: hint[0])
+    stock_speed = project.channel_config()["broll"]["velocidade_de_banco"]
+    return timeline.FootageRules(config.SRC, hints, config.SPEED, config.SPEED_PEOPLE, set(config.PEOPLE), config.ALT, config.FIXED, stock_speed)
 
 
 def build_plan():
@@ -122,6 +128,8 @@ def main():
     """
     plan = build_plan()
     footage_seconds = sum(clip["dur"] for clip in plan["clips"])
+    fast = sorted({clip["src"] for clip in plan["clips"] if clip["speed"] >= config.SPEED and not timeline.is_stock(config.SRC[clip["src"]])})
+    print(f"a {config.SPEED:g}x: fontes {', '.join(fast) or 'nenhuma'}. Isso é para tela gravada e mão trabalhando; objeto parado, prateleira ou lugar sem gente pede 1.5 ou 1.2 no HINTS")
     animated = [block for block in plan["blocks"] if block["k"] == "A"]
     longest = sorted(((round(block["e"] - block["s"], 1), block["s"]) for block in animated), reverse=True)[:5]
     print(f"blocos de animação {len(animated)} · B-roll {len(plan['clips'])} clipes, {footage_seconds:.0f}s ({footage_seconds / plan['end']:.0%}) · janelas {len(plan['windows'])}")

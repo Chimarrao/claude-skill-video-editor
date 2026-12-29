@@ -550,7 +550,7 @@ O usuário reprovou o Motion Canvas ("não está profissional"). O overlay agora
 
 
 ## Motor webdoc (LiberNT, 10/12/2026) — ver `template/webdoc_engine/README.md`
-Regras aprendidas (gates): B-roll sempre 2x; blocos curtos alternando A (animação no A-roll Linux do kit) / F (B-roll) / P (print com marca-texto);
+Regras aprendidas (gates): velocidade do B-roll conforme o que aparece (ver "Velocidade e clipes de banco"); blocos curtos alternando A (animação no A-roll Linux do kit) / F (B-roll) / P (print com marca-texto);
 fundo e avatar sempre os do kit (loop alpha separado; avatar do pacote de marca removido); whoosh raro (≤ ~12); legendas fora do overlay, em
 trilha de texto nativa do CapCut preservando as do usuário; SFX em trilha separada baixa; reler o rascunho do usuário antes de montar; rodar 1x só.
 
@@ -562,7 +562,7 @@ trilha de texto nativa do CapCut preservando as do usuário; SFX em trilha separ
 
 
 ### Aprendizados do HarmonyOS (14/12/2026) — "edição ótima"; dois ajustes para os próximos vídeos
-- **B-roll com PESSOAS REAIS em cena (comerciais, pessoas usando o aparelho, apresentadores): 1,5x, não 2x.** A 2x o movimento das pessoas fica artificial. Telas, paisagens, drones, UI e produtos continuam a 2x. No motor: liste em `blocks.py` as chaves de `SRC` com gente em `PEOPLE={...}` (`SPEED_PEOPLE=1.5`); o `build.py` usa a velocidade por fonte (o clipe ocupa o mesmo tempo na timeline, então o trecho da fonte é 1,5x o vão em vez de 2x). Triagem dos clipes: marcar quais têm pessoas.
+- **B-roll com PESSOAS REAIS em cena (comerciais, pessoas usando o aparelho, apresentadores): 1,5x, não 2x.** A 2x o movimento das pessoas fica artificial. Telas e UI continuam a 2x; paisagem, objeto e lugar sem gente vão a 1,5x ou 1,2x (regra de 29/12/2026). No motor: liste em `blocks.py` as chaves de `SRC` com gente em `PEOPLE={...}` (`SPEED_PEOPLE=1.5`); o `build.py` usa a velocidade por fonte (o clipe ocupa o mesmo tempo na timeline, então o trecho da fonte é 1,5x o vão em vez de 2x). Triagem dos clipes: marcar quais têm pessoas.
 - **Nunca usar glifo de seta (→ ← ↔ ⇄) dentro de texto/rótulo da animação.** A fonte cai em fallback e a seta sai torta/deslocada/minúscula (ex.: "NEXT · 2023 → 2024", "iPhone ↔ Mac"). Use a seta desenhada do motor (`arr`, centralizada e terminando no alvo) ou separe em duas peças. O `engine/check.mjs` agora reprova glifos de seta no `scene.js`.
 
 
@@ -578,6 +578,12 @@ O usuário não informa o tipo de edição: a skill lê o roteiro e escolhe/mist
 - **Aprender com a edição** (`scripts/capcut/learn_from_edits.py "<rascunho>"`): rode quando ele terminar um vídeo. Mostra o que ele mudou e sugere ajuste. "De olho" = um vídeo só; "firme" = dois ou mais. Mostre a lista e **só aplique (`--apply`) o que ele aprovar**. `analyze_user_edits.py` continua para o detalhe dos projetos Motion Canvas.
 - **Shorts** (`scripts/shorts/`): `suggest_shorts.py "<rascunho>" animacao/transcription.json` lista trechos; LEIA os textos e escolha pelo sentido, não pela nota. `make_short.py` cria um projeto novo em pé, sem tocar no longo. O visual é um padrão inicial: o usuário vai passar um melhor.
 - **Buscar B-roll** (`scripts/broll/search_broll.py "<pasta do vídeo>"`): assuntos da narração, o que já existe e candidatos em 1080p. `--topic` acrescenta assunto sem logo na base; `--download 1,4` baixa. Continua obrigatório olhar as folhas.
+- **Velocidade e clipes de banco** (correções do usuário em 29/12/2026):
+  - **2x** só para tela gravada e mão trabalhando. **1,5x** para gente, para clipe de banco (Shutterstock, Pixabay e parecidos: nome começa com `banco_`, sai sozinho a 1,5x) e para objeto ou lugar sem gente e sem tela; se ainda ficar corrido, **1,2x**. A velocidade vai na própria dica: `('a_ancora','M',148,1.2)`.
+  - Clipe de banco **não repete**. Só em vídeo de mais de 10 min, e só um do começo que volta no fim.
+  - Dois clipes de banco seguidos é caso pontual (até 2 duplas por vídeo); três, quase nunca. Prefira tela gravada, trecho de vídeo do assunto ou animação: nem tudo é stock. Faltou imagem? Alongue o clipe vizinho em vez de encher com banco.
+  - Quem confere é o `gate_stock_use.py`, logo depois do plano. Escolha de propósito: `STOCK_OK={'a_ancora'}`.
+- **Print de página** (`page_camera.py`): a aproximação nunca corta texto nos lados nem tira um marca-texto da tela; página que ocupa a largura toda fica parada, só com o grifo animado. O `shots.mjs` acha a frase caractere por caractere: se o grifo sair deslocado, é bug, não ajuste.
 - **Marca d'água** (`gate_watermark.py`, no assemble): desenho parado no canto por cima da cena. Placar de jogo e ícone de área de trabalho também acusam: olhe `sheets/marcas.jpg` e, se for do próprio sistema, `WATERMARK_OK`.
 - **B-roll repetido** (`gate_reused_broll.py`, aviso no assemble): trecho que já saiu em outro vídeo. A lista fica em `private/broll_usado.json` e é preenchida sozinha.
 - **Zoom suave** (`montagem.zoom_suave` no config.json): foto e clipe de `STATIC_OK` crescem 5% devagar, como keyframe do CapCut. Print de página fica de fora porque a cena já aproxima dele.

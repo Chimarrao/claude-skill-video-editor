@@ -13,6 +13,8 @@ import timeline
 
 # Clipe mais curto que isso logo depois da propaganda é descartado (viraria um piscar)
 MIN_CLIP_AFTER_PROMO = 2.0
+# Idem para a sobra de clipe logo antes dela
+MIN_CLIP_BEFORE_PROMO = 1.0
 
 
 def spec_clips(plan_clips, cut, sources, durations):
@@ -29,17 +31,16 @@ def spec_clips(plan_clips, cut, sources, durations):
     """
     clips, errors = [], []
     for index, original in enumerate(plan_clips, start=1):
-        clip = timeline.cut_clip(original, cut)
-        if clip is None:
-            continue
-        right_after = cut.exists and cut.resume - 1e-6 <= clip["t"] < cut.resume + 3
-        if right_after and clip["dur"] < MIN_CLIP_AFTER_PROMO:
-            continue
-        # Trecho escolhido à mão pode encostar no fim da fonte
-        margin = 0.05 if clip.get("fixo") else 0.5
-        if clip["out"] > durations[clip["src"]] - margin:
-            errors.append(f"clipe {index} passa do fim da fonte {clip['src']}")
-        clips.append({"file": str(sources[clip["src"]]), "in": clip["in"], "out": clip["out"], "speed": clip["speed"], "t_start": clip["t"], "item": f"f{index:02d}"})
+        for clip in timeline.cut_clip(original, cut):
+            right_after = cut.exists and cut.resume - 1e-6 <= clip["t"] < cut.resume + 3
+            right_before = cut.exists and abs(clip["t"] + clip["dur"] - cut.stop) < 1e-6
+            if right_after and clip["dur"] < MIN_CLIP_AFTER_PROMO or right_before and clip["dur"] < MIN_CLIP_BEFORE_PROMO:
+                continue
+            # Trecho escolhido à mão pode encostar no fim da fonte
+            margin = 0.05 if clip.get("fixo") else 0.5
+            if clip["out"] > durations[clip["src"]] - margin:
+                errors.append(f"clipe {index} passa do fim da fonte {clip['src']}")
+            clips.append({"file": str(sources[clip["src"]]), "in": clip["in"], "out": clip["out"], "speed": clip["speed"], "t_start": clip["t"], "item": f"f{index:02d}"})
     return clips, errors
 
 
@@ -63,6 +64,31 @@ def overlay_parts(windows, cut, windows_dir):
             errors.append(f"janela não renderizada: {path.name}")
         parts.append({"file": str(path), "start": window["s"], "duration": round(window["e"] - window["s"], 3)})
     return parts, errors
+
+
+def empty_stretches(clips, parts, cut, end, longest):
+    """Trechos da narração sem clipe nem janela: na tela ficaria só o fundo.
+
+    Args:
+        clips (list): Clipes da receita.
+        parts (list): Partes do overlay.
+        cut (PromoCut): Corte da propaganda.
+        end (float): Fim da narração, em segundos.
+        longest (float): Maior vão aceito: o plano deixa sem clipe só o que é curto demais para um.
+
+    Returns:
+        list: Erros, um por trecho.
+    """
+    covered = [(clip["t_start"], clip["t_start"] + (clip["out"] - clip["in"]) / clip["speed"]) for clip in clips]
+    covered += [(part["start"], part["start"] + part["duration"]) for part in parts]
+    if cut.exists:
+        covered.append((cut.stop, cut.resume))
+    errors, reached = [], 0.0
+    for start, stop in sorted(covered) + [(end, end)]:
+        if start - reached > longest:
+            errors.append(f"só o fundo na tela de {reached:.1f}s a {start:.1f}s")
+        reached = max(reached, stop)
+    return errors
 
 
 def build_spec(plan, cut, settings, clips, parts):
@@ -113,7 +139,7 @@ def main():
     durations = {letter: project.media_duration(path) for letter, path in sources.items()}
     clips, clip_errors = spec_clips(plan["clips"], cut, sources, durations)
     parts, part_errors = overlay_parts(plan["windows"], cut, project.ANIMATION_DIR / "ov")
-    problems += clip_errors + part_errors
+    problems += clip_errors + part_errors + empty_stretches(clips, parts, cut, plan["end"], config.MIN_F)
     if problems:
         print("!! RASCUNHO BLOQUEADO:")
         print("\n".join(f"   - {problem}" for problem in problems))

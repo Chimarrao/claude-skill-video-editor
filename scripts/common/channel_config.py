@@ -46,7 +46,7 @@ DEFAULTS = {
             },
         },
     },
-    "broll": {"velocidade": 2.0, "velocidade_com_pessoas": 1.5, "clipe_minimo": 2.5, "clipe_maximo": 12.0},
+    "broll": {"velocidade": 2.0, "velocidade_com_pessoas": 1.5, "velocidade_de_banco": 1.5, "clipe_minimo": 2.5, "clipe_maximo": 12.0},
     "montagem": {
         "pacote_de_marca": {"pasta": "private/brand_pack"},
         "musica": {"usar": True, "arquivo": None, "volume": 0.47},
@@ -86,6 +86,7 @@ LIMITS = {
     "visual.avatar.margem_vertical": (0, 400),
     "broll.velocidade": (0.25, 8),
     "broll.velocidade_com_pessoas": (0.25, 8),
+    "broll.velocidade_de_banco": (0.25, 8),
     "broll.clipe_minimo": (0.5, 30),
     "broll.clipe_maximo": (1, 120),
     "montagem.musica.volume": (0, 1),

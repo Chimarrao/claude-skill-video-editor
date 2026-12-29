@@ -9,7 +9,9 @@ São duas travas, as duas obrigatórias (make_spec.py não gera a receita sem el
      SELO     bloco chapado amarelo, laranja, vermelho ou magenta com algo dentro (pílula, >>>, "subscribe")
      RABISCO  traço vermelho feito à mão (sublinhado, seta, círculo)
      PALAVRA  subscribe, inscreva-se, patreon... em qualquer tamanho legível
-   Achado bloqueia: ou o trecho sai (--apply) ou é liberado, depois de olhar, em ocr_ok.json.
+     SOBREPOSTO  texto pequeno que fica parado enquanto a câmera anda (crédito no canto)
+   Só reprova o que foi colocado na edição: etiqueta de equipamento, tela e placa que andam com a cena passam (overlay_check.py).
+   Gravação nossa (gravacao_...) não passa por aqui. Achado bloqueia: ou o trecho sai (--apply) ou é liberado, depois de olhar, em ocr_ok.json.
 2. VISUAL: --sheets gera folhas de contato de todos os clipes, com a fala embaixo; quem edita OLHA se está limpo e se MOSTRA o que é dito,
    e registra com --approve.
    A aprovação vale só para aquele trecho exato: mudou o clipe, revisa de novo.
@@ -30,16 +32,19 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import anchors
+import overlay_check
 import project
+import timeline
 
 # Muda quando as regras mudam: resultados antigos deixam de valer
-RULES_VERSION = "3.0"
+RULES_VERSION = "4.4"
 # Tamanho em que os quadros são analisados
 WIDTH, HEIGHT = 1280, 720
 # Quadros por segundo na conferência dos clipes e na varredura da fonte inteira
@@ -60,6 +65,15 @@ FRAMES_PER_CLIP = 6
 CHANNEL_WORDS = re.compile(r"^(subscribe[dr]?|inscrev[ae]r?|inscreva-se|patreon|sponsor(ed)?|patrocinad\w*|suscr[ií]bete|abonnieren)$", re.I)
 # Faixas de matiz (OpenCV, 0 a 180) dos selos chapados
 BADGE_HUES = {"amarelo/laranja": [(14, 36)], "vermelho": [(0, 6), (173, 180)], "magenta": [(145, 172)]}
+
+# Variação de brilho aceita na cor de um selo, de 0 a 255
+MAX_SHADE = 14
+# Começo do nome das gravações feitas por nós: nelas todo texto é da própria tela
+OWN_FOOTAGE = "gravacao_"
+# Página ou terminal: linhas da mesma altura na mesma margem, diferença de altura aceita e folga da margem em pixels
+PAGE_LINES, PAGE_HEIGHT_SHARE, PAGE_MARGIN = 3, 0.3, 15
+# Palavras pequenas julgadas em cada quadro
+SMALL_WORDS = 6
 
 # Resultados já calculados
 CACHE_FILE = project.ANIMATION_DIR / "ocr_cache.json"
@@ -227,6 +241,23 @@ def caption_findings(words):
     return findings
 
 
+def part_of_page(line, lines):
+    """True se a linha faz parte de uma coluna de texto: várias outras da mesma altura, começando na mesma margem.
+
+    É o que separa página e terminal de legenda e título, que ficam centralizados ou soltos.
+
+    Args:
+        line (list): Palavras da linha.
+        lines (list): Todas as linhas do quadro.
+
+    Returns:
+        bool: True se faz.
+    """
+    height = max(word[4] for word in line)
+    column = [other for other in lines if other is not line and abs(other[0][1] - line[0][1]) <= PAGE_MARGIN]
+    return sum(abs(max(word[4] for word in other) - height) <= PAGE_HEIGHT_SHARE * height for other in column) >= PAGE_LINES
+
+
 def find_badges(frame):
     """Regra SELO: retângulos de cor viva e chapada com texto ou desenho dentro. Devolve (cor, x, y, largura, altura).
 
@@ -251,6 +282,10 @@ def find_badges(frame):
                 continue
             inside = cv2.cvtColor(frame[y + 3 : y + height - 3, x + 6 : x + width - 6], cv2.COLOR_BGR2GRAY)
             if not inside.size:
+                continue
+            # Selo é pintado com um tom só; pano, plástico e metal têm sombra
+            painted = value[y : y + height, x : x + width][mask[y : y + height, x : x + width] > 0]
+            if np.percentile(painted, 85) - np.percentile(painted, 15) > MAX_SHADE:
                 continue
             contrast = (np.abs(inside.astype(int) - int(np.median(inside))) > 70).mean()
             if 0.05 < contrast < 0.6:
@@ -294,8 +329,45 @@ def find_scribbles(frame):
     return scribbles
 
 
+def locate_findings(frame):
+    """Aplica todas as regras a um quadro e diz onde está cada achado.
+
+    Args:
+        frame (numpy.ndarray): Quadro em BGR.
+
+    Returns:
+        dict: Texto do achado e a caixa dele (x, y, largura, altura).
+    """
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    places, small = {}, []
+    # Normal e invertido: texto sobre amarelo ou claro só é lido em um dos dois
+    for image in (gray, 255 - gray):
+        words = read_words(image)
+        rows = group_lines(words)
+        page = {id(word) for line in rows if part_of_page(line, rows) for word in line}
+        for word in words:
+            found = word_findings([word])
+            if id(word) in page:
+                found = [text for text in found if text.startswith("PALAVRA")]
+            places.update({text: word[1:5] for text in found})
+            if not found and word[5] >= 70 and letters(word[0]) >= 4 and word[4] >= 9:
+                small.append(word)
+        for line in group_lines([word for word in words if 0.024 * HEIGHT <= word[4] <= 0.2 * HEIGHT]):
+            left, top = line[0][1], min(word[2] for word in line)
+            box = (left, top, max(word[1] + word[3] for word in line) - left, max(word[2] + word[4] for word in line) - top)
+            if not all(id(word) in page for word in line):
+                places.update({text: box for text in caption_findings(line)})
+    for word in sorted(small, key=lambda item: -item[5])[:SMALL_WORDS]:
+        places[f"{overlay_check.SMALL} {word[0]}"] = word[1:5]
+    places.update({f"SELO {name} {width}x{height}@{x},{y}": (x, y, width, height) for name, x, y, width, height in find_badges(frame)})
+    # Rabisco é regra de tela gravada: numa filmagem, vermelho é objeto
+    if overlay_check.is_screen(frame):
+        places.update({f"RABISCO {width}x{height}@{x},{y}": (x, y, width, height) for x, y, width, height in find_scribbles(frame)})
+    return places
+
+
 def analyze_frame(frame):
-    """Aplica todas as regras a um quadro e devolve a lista de achados, sem repetição.
+    """Achados de um quadro sozinho, sem repetição e sem o texto pequeno, que precisa do movimento para ser julgado.
 
     Args:
         frame (numpy.ndarray): Quadro em BGR.
@@ -303,19 +375,52 @@ def analyze_frame(frame):
     Returns:
         list: Os achados.
     """
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    findings = []
-    # Normal e invertido: texto sobre amarelo ou claro só é lido em um dos dois
-    for image in (gray, 255 - gray):
-        words = read_words(image)
-        findings += word_findings(words) + caption_findings(words)
-    findings += [f"SELO {name} {width}x{height}@{x},{y}" for name, x, y, width, height in find_badges(frame)]
-    findings += [f"RABISCO {width}x{height}@{x},{y}" for x, y, width, height in find_scribbles(frame)]
-    return sorted(set(findings))
+    return sorted(text for text in locate_findings(frame) if not text.startswith(overlay_check.SMALL))
+
+
+def judge_frame(path, moment, places):
+    """Decide se cada achado de um quadro foi colocado na edição ou faz parte da cena.
+
+    Args:
+        path (Path): Caminho do arquivo.
+        moment (float): Instante do quadro, em segundos.
+        places (dict): Resultado de locate_findings.
+
+    Returns:
+        list: Tuplas (instante, texto, caixa, veredito).
+    """
+
+    def around(margin, fps):
+        """Quadros em cinza em volta do instante, e a posição dele na lista.
+
+        Args:
+            margin (float): Segundos antes e depois.
+            fps (float): Quadros por segundo.
+
+        Returns:
+            tuple: Quadros e posição.
+        """
+        frames = [(time_, cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)) for time_, frame in read_frames(path, max(0, moment - margin), moment + margin, fps)]
+        return [gray for _, gray in frames], min(range(len(frames)), key=lambda index: abs(frames[index][0] - moment))
+
+    near = around(overlay_check.BEFORE, overlay_check.FPS)
+    moving, wide, judged = overlay_check.camera_moves(*near), None, []
+    for text, box in places.items():
+        is_small = text.startswith(overlay_check.SMALL)
+        # Texto pequeno só importa se for crédito de outro canal, e clipe de banco não tem canal: ali é desenho do próprio clipe
+        if is_small and (not moving or timeline.is_stock(Path(path).name)):
+            continue
+        verdict = overlay_check.judge(*near, box)
+        if verdict == overlay_check.UNKNOWN and not is_small:
+            wide = wide or around(overlay_check.STEADY_MARGIN, overlay_check.STEADY_FPS)
+            if overlay_check.is_steady(*wide, box):
+                verdict = overlay_check.STEADY
+        judged.append((moment, text, tuple(int(number) for number in box), verdict))
+    return judged
 
 
 def analyze_range(path, start, stop, fps):
-    """Analisa um trecho do vídeo e devolve [[instante, achados]] só dos quadros com problema.
+    """Analisa um trecho do vídeo e devolve [[instante, achados]] só dos quadros com texto colocado na edição.
 
     Args:
         path (Path): Caminho do arquivo.
@@ -326,16 +431,36 @@ def analyze_range(path, start, stop, fps):
     Returns:
         list: Os quadros com problema.
     """
+    if Path(path).name.startswith(OWN_FOOTAGE):
+        return []
     distinct, moments, previous = [], [], None
     for moment, frame in read_frames(path, start, stop, fps):
         if previous is None or not same_frame(previous, frame):
-            distinct.append(frame.copy())
-            previous = distinct[-1]
+            distinct.append((moment, frame.copy()))
+            previous = distinct[-1][1]
         # Quadro repetido herda o resultado do igual a ele; senão o trecho ruim sairia curto
         moments.append((moment, len(distinct) - 1))
+
+    def examine(item):
+        """Achados julgados de um quadro.
+
+        Args:
+            item (tuple): Instante e quadro.
+
+        Returns:
+            list: Tuplas (instante, texto, caixa, veredito).
+        """
+        places = locate_findings(item[1])
+        return judge_frame(path, item[0], places) if places else []
+
     with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
-        results = list(pool.map(analyze_frame, distinct))
-    return [[moment, results[index]] for moment, index in moments if results[index]]
+        examined = list(pool.map(examine, distinct))
+    # Cada instante conta, mesmo com a tela parada: é a repetição que mostra que o texto ficou ali
+    judged = [(moment, *finding[1:]) for moment, index in moments for finding in examined[index]]
+    problems = {}
+    for moment, text, _, _ in overlay_check.rejected(judged):
+        problems.setdefault(moment, set()).add(text)
+    return [[moment, sorted(texts)] for moment, texts in sorted(problems.items())]
 
 
 # ---------- clipes do plano ----------

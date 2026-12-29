@@ -26,6 +26,8 @@ Sem áudio ainda: `anchors.py narracao.txt` confere as âncoras e `mock_gates.sh
 | `project.py`, `anchors.py`, `promo.py`, `timeline.py` | caminhos e configuração; frases e tempos; corte da propaganda; distribuição dos blocos |
 | `build.py`, `make_spec.py`, `postprocess_draft.py` | plano; receita do CapCut; trilhas, avatar, efeitos e legendas |
 | `sync_images.py` | copia do catálogo as imagens citadas na cena e mede cada uma |
+| `page_camera.py` | aproximação do print de página, sem cortar texto |
+| `gate_stock_use.py` | clipe de banco repetido ou em sequência |
 | `gate_broll_quality.py`, `gate_burned_text.py` | resolução; texto, selo e rabisco de terceiros |
 | `gate_static_clips.py`, `gate_edge_strips.py` | clipe parado; barra de máquina virtual sobrando na borda |
 | `transitions.py`, `engine/transitions.js`, `engine/rtrans.mjs` | transições do vídeo, numa trilha própria: onde entram, o desenho e a gravação |
@@ -48,9 +50,10 @@ Para abrir em outro computador: `KDENLIVE_PATH_MAP="/pasta/daqui=/pasta/de/la"`.
 **Blocos.** Animação e B-roll nunca na mesma tela. Blocos de animação de até ~15 s. Nenhum trecho de fonte repetido. Janela de animação não atravessa
 a propaganda: deixe pelo menos `MIN_F` segundos de vão em volta dela.
 
-**B-roll.** Sempre 1080p: nunca ampliar; 4K se converte com `scripts/broll/convert_to_1080.sh`. A 2x, ou 1,5x com gente em cena. Sem marca d'água,
+**B-roll.** Sempre 1080p: nunca ampliar; 4K se converte com `scripts/broll/convert_to_1080.sh`. Tela gravada e mão trabalhando a 2x; gente, clipe de banco (`banco_*`), objeto e lugar vazio a 1,5x ou 1,2x (quarto campo do `HINTS`). Clipe de banco não repete nem vai em sequência (`gate_stock_use.py`). Sem marca d'água,
 legenda, selo ou rabisco de outro autor.
-- `gate_burned_text.py` lê todos os clipes e exige a revisão visual das folhas (`--sheets`, depois `--approve`). O OCR não vê tudo: olhe as folhas.
+- `gate_burned_text.py` lê todos os clipes e exige a revisão visual das folhas (`--sheets`, depois `--approve`). O OCR não vê tudo: olhe as folhas. `overlay_check.py` separa o que é da cena do que foi colado na edição: etiqueta, placa e tela andam com a câmera (ou estão iguais o plano inteiro) e passam; legenda, título, selo e crédito ficam parados ou entram e saem, e reprovam. Limite: título fixo durante um plano inteiro sem movimento só aparece nas folhas.
+- `make_spec.py` corta em dois o clipe que atravessa a propaganda e bloqueia o rascunho se sobrar um vão maior que `clipe_minimo` só com o fundo na tela.
 - As folhas trazem a fala embaixo de cada clipe. Confira clipe a clipe se a imagem MOSTRA o que é dito (sistema, versão, programa certo): limpo e errado também reprova.
 - `gate_real_resolution.py` mede o detalhe da imagem, não a etiqueta do arquivo. Rode `--file VÍDEO...` logo depois de baixar: fonte ampliada se troca antes de escolher trechos.
 - `check.mjs` reprova nome escrito na tela sem a logo quando ela existe na base. Em `steps`, use `{logo:'...'}`; em `chip`, o primeiro argumento. Sem logo de propósito: `LOGO_OK` no `blocks.py`.
@@ -82,7 +85,7 @@ automáticas. O último gate confere se toda mídia citada existe.
 
 **Gravar o próprio B-roll.** Programa livre que roda em servidor (painel web) sai melhor gravado do que baixado: sem webcam, sem marca de canal, em português e
 mostrando exatamente a fala. Rode o programa num ambiente descartável, com dados fictícios (`.exemplo`, `203.0.113.x`, `192.168.0.x`), e grave quadro a quadro com o
-Chrome em 1280x720 com escala 1,5. Guarde o arquivo com o DOBRO da duração (`setpts=2*PTS`): a 2x ele passa na velocidade natural. Nome: `gravacao_NN - Programa, cena.mp4` (nunca com 11 letras, que é o tamanho do código do YouTube: entraria nos créditos).
+Chrome em 1280x720 com escala 1,5. Guarde o arquivo com o DOBRO da duração (`setpts=2*PTS`): a 2x ele passa na velocidade natural. Nome: `gravacao_de_programa - cena.mp4`. O começo `gravacao_` faz o gate de texto pular o arquivo (a tela é nossa), e a parte antes do hífen nunca pode ter 11 letras, que é o tamanho do código do YouTube: entraria nos créditos.
 
 ## Imagens
 

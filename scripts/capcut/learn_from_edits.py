@@ -30,6 +30,10 @@ HISTORY = channel_config.SKILL_ROOT / "private" / "aprendizado.json"
 FIRM = 2
 # Parte de um grupo (legendas, um som, animações) que precisa sumir para virar sugestão
 REMOVED_SHARE = 0.5
+# Clipes prontos de banco têm este começo no nome; eles têm velocidade própria e quase não podem repetir
+STOCK_PREFIX = "banco_"
+# Clipes que precisam mudar de velocidade para virar sugestão
+MIN_CLIPS = 3
 # Mudança mínima que conta: volume e velocidade em proporção, duração em segundos, tamanho em proporção
 MIN_VOLUME, MIN_SPEED, MIN_SECONDS, MIN_SCALE = 0.1, 0.08, 0.5, 0.05
 
@@ -58,11 +62,17 @@ def summarize(draft):
             groups[group_of(track, piece, any(group == "drafts" for group, _ in extras))].append(piece)
     voice = groups.get("voz", [])
     narration_end = max((piece["start"] + piece["duration"] for piece in voice), default=0)
-    footage, ending, music = groups.get("broll", []), groups.get("vinheta", []), groups.get("musica", [])
+    footage = groups.get("broll", [])
+    stock = [piece for piece in footage if piece["file"].startswith(STOCK_PREFIX)]
+    ending, music = groups.get("vinheta", []), groups.get("musica", [])
     return {
         "clipes": len(footage),
         "clipe_mediano": round(statistics.median([piece["duration"] for piece in footage]), 2) if footage else None,
         "velocidade": Counter(round(piece["speed"], 1) for piece in footage).most_common(1)[0][0] if footage else None,
+        "velocidade_de_banco": round(statistics.median([piece["speed"] for piece in stock]), 1) if stock else None,
+        "bancos": len(stock),
+        "bancos_repetidos": len(stock) - len({piece["file"] for piece in stock}),
+        "velocidades": {f"{piece['file']}@{piece['start']:.0f}": round(piece["speed"], 2) for piece in footage},
         "zooms": sum(piece["zoom"] for piece in footage + groups.get("animacao", [])),
         "transicoes": sorted({name for pieces in groups.values() for piece in pieces for name in piece["transitions"] if name}),
         "animacoes": len(groups.get("animacao", [])),
@@ -149,6 +159,16 @@ def suggestions(before, after):
         add("legendas", f"tirou {before['legendas'] - after['legendas']} de {before['legendas']} legendas", "montagem.legendas.usar", False)
     if changed("velocidade", MIN_SPEED):
         add("velocidade", f"B-roll de {before['velocidade']:g}x para {after['velocidade']:g}x", "broll.velocidade", after["velocidade"])
+    if changed("velocidade_de_banco", MIN_SPEED):
+        add("velocidade_de_banco", f"clipes de banco de {before['velocidade_de_banco']:g}x para {after['velocidade_de_banco']:g}x", "broll.velocidade_de_banco", after["velocidade_de_banco"])
+    slowed = [name for name, speed in before["velocidades"].items() if after["velocidades"].get(name, speed) < speed * (1 - MIN_SPEED)]
+    # Se a velocidade geral já mudou, a lista clipe a clipe só repetiria
+    if len(slowed) >= MIN_CLIPS and "velocidade" not in {item["id"] for item in found}:
+        add("clipes_mais_lentos", f"deixou {len(slowed)} clipes mais lentos: {', '.join(name.split(' - ')[0].split('@')[0] + ' ' + name.rsplit('@', 1)[1] + 's' for name in slowed)}")
+    if after["bancos_repetidos"] < before["bancos_repetidos"]:
+        add("bancos_repetidos", f"tirou {before['bancos_repetidos'] - after['bancos_repetidos']} de {before['bancos_repetidos']} repetições de clipe de banco")
+    if before["bancos"] and after["bancos"] < before["bancos"] * (1 - REMOVED_SHARE / 2):
+        add("bancos", f"clipes de banco de {before['bancos']} para {after['bancos']}")
     if before["clipes"] and after["clipes"] and abs(after["clipe_mediano"] - before["clipe_mediano"]) >= MIN_SECONDS and abs(after["clipes"] / before["clipes"] - 1) >= 0.1:
         add("ritmo", f"clipe típico de {before['clipe_mediano']:g}s para {after['clipe_mediano']:g}s ({before['clipes']} clipes viraram {after['clipes']})")
     if changed("musica_volume", MIN_VOLUME):

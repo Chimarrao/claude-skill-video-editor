@@ -69,9 +69,10 @@
     }
   },
   "broll": {
-    "_ajuda": "Velocidades: 1 é a original. Durações em segundos: vão menor que clipe_minimo fica com a animação; clipe maior que clipe_maximo é dividido.",
+    "_ajuda": "Velocidades: 1 é a original; velocidade é para tela gravada e mão trabalhando, velocidade_de_banco para clipe pronto (Shutterstock, Pixabay). Durações em segundos: vão menor que clipe_minimo fica com a animação; clipe maior que clipe_maximo é dividido.",
     "velocidade": 2.0,
     "velocidade_com_pessoas": 1.5,
+    "velocidade_de_banco": 1.5,
     "clipe_minimo": 2.5,
     "clipe_maximo": 12.0
   },

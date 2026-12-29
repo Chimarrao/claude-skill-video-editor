@@ -12,10 +12,24 @@ MAX_WINDOW = 14.0
 MIN_ANIMATION = 0.5
 # Folga entre dois trechos usados da mesma fonte, em segundos
 SOURCE_GAP = 1.0
+# Começo do nome dos clipes prontos de banco (Shutterstock, Pixabay e parecidos)
+STOCK_PREFIX = "banco_"
 
 
 class NoFreeFootage(Exception):
     """A fonte não tem mais trecho livre do tamanho pedido."""
+
+
+def is_stock(source):
+    """True se a fonte é um clipe pronto de banco.
+
+    Args:
+        source (str): ID da fonte, como está no blocks.py.
+
+    Returns:
+        bool: True se é.
+    """
+    return source.startswith(STOCK_PREFIX)
 
 
 @dataclass
@@ -23,12 +37,26 @@ class FootageRules:
     """Regras de B-roll vindas do blocks.py."""
 
     sources: dict  # letra -> ID do vídeo
-    hints: list  # (tempo, letra, segundo da fonte), em ordem
+    hints: list  # (tempo, letra, segundo da fonte[, velocidade]), em ordem
     speed: float = 2.0
     people_speed: float = 1.5
     people: set = field(default_factory=set)  # letras com gente em cena
     fallback: list = field(default_factory=list)  # ordem das fontes reservas
     fixed: list = field(default_factory=list)  # escolhas do usuário: (início, letra, segundo, velocidade)
+    stock_speed: float = 1.5
+
+    def speed_of(self, letter):
+        """Velocidade de uma fonte quando a dica não diz outra.
+
+        Args:
+            letter (str): Letra da fonte.
+
+        Returns:
+            float: A velocidade.
+        """
+        if letter in self.people:
+            return self.people_speed
+        return self.stock_speed if is_stock(self.sources.get(letter, "")) else self.speed
 
 
 def merge_intervals(intervals, end, min_gap):
@@ -231,8 +259,8 @@ def allocate_clips(blocks, rules, allocator):
         else:
             # Vale a última dica antes do bloco (ou a primeira, no começo do vídeo)
             past = [hint for hint in rules.hints if hint[0] <= block["s"] + 0.01]
-            hint_time, letter, hint_second = past[-1] if past else rules.hints[0]
-            speed = rules.people_speed if letter in rules.people else rules.speed
+            hint_time, letter, hint_second, *asked = past[-1] if past else rules.hints[0]
+            speed = asked[0] if asked else rules.speed_of(letter)
             preferred = hint_second + max(0, block["s"] - hint_time) * speed
             letter, start = _take_with_fallback(allocator, letter, preferred, length * speed, rules.fallback, warnings)
         clip = {"t": block["s"], "dur": round(length, 2), "src": letter, "in": start, "out": round(start + length * speed, 2), "speed": speed}
@@ -308,23 +336,26 @@ def overlaps(blocks):
 
 
 def cut_clip(clip, cut):
-    """Ajusta um clipe ao corte da propaganda; None se ele cai todo dentro do trecho removido.
+    """Ajusta um clipe ao corte da propaganda. O que atravessa o corte vira dois pedaços, um de cada lado, seguindo a mesma fonte.
 
     Args:
         clip (dict): Clipe do plano.
         cut (PromoCut): Corte da propaganda.
 
     Returns:
-        Optional[dict]: O clipe ajustado, ou None.
+        list: Os pedaços; vazia se o clipe cai todo dentro do trecho removido.
     """
-    end = clip["t"] + clip["dur"]
-    if not cut.exists or end <= cut.stop + 1e-6 or clip["t"] >= cut.resume - 1e-6:
-        return clip
-    if end <= cut.resume + 1e-6:
-        return None
-    # O clipe atravessa o corte: passa a começar na retomada, sem voltar no tempo da fonte
-    removed = cut.resume - clip["t"]
-    return {**clip, "in": clip["in"] + removed * clip["speed"], "t": cut.resume, "dur": clip["dur"] - removed}
+    start, end = clip["t"], clip["t"] + clip["dur"]
+    if not cut.exists or end <= cut.stop + 1e-6 or start >= cut.resume - 1e-6:
+        return [clip]
+    pieces = []
+    if start < cut.stop - 1e-6:
+        before = cut.stop - start
+        pieces.append({**clip, "dur": before, "out": clip["in"] + before * clip["speed"]})
+    if end > cut.resume + 1e-6:
+        removed = cut.resume - start
+        pieces.append({**clip, "in": clip["in"] + removed * clip["speed"], "t": cut.resume, "dur": clip["dur"] - removed})
+    return pieces
 
 
 def crosses_cut(window, cut):

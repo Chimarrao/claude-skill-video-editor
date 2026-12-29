@@ -8,6 +8,8 @@ import types
 import anchors
 import channel_config
 import numpy as np
+import overlay_check as overlay
+import page_camera
 import project
 import promo
 import pytest
@@ -27,6 +29,7 @@ static = load("template/webdoc_engine/gate_static_clips.py")
 edges = load("template/webdoc_engine/gate_edge_strips.py")
 resolution = load("template/webdoc_engine/gate_real_resolution.py")
 brands = load("template/webdoc_engine/brand_names.py")
+stock_use = load("template/webdoc_engine/gate_stock_use.py")
 origins = load("template/webdoc_engine/origins.py")
 credits = load("template/webdoc_engine/gate_credits.py")
 subject = load("template/webdoc_engine/gate_subject.py")
@@ -191,9 +194,11 @@ def test_windows_and_promo_cut():
     assert len(windows) == 3 and windows[-1]["e"] == 2 * timeline.MAX_WINDOW + 1
     cut = promo.PromoCut(10, 12, 9.5, 12.2, 30)
     clip = {"t": 8, "dur": 8, "in": 0, "out": 16, "speed": 2}
-    assert timeline.cut_clip(clip, cut) == {"t": 12, "dur": 4, "in": 8, "out": 16, "speed": 2}
-    assert timeline.cut_clip({**clip, "t": 10.2, "dur": 1}, cut) is None
-    assert timeline.cut_clip({**clip, "t": 0}, cut)["t"] == 0
+    before, after = timeline.cut_clip(clip, cut)
+    assert before == {"t": 8, "dur": 2, "in": 0, "out": 4, "speed": 2} and after == {"t": 12, "dur": 4, "in": 8, "out": 16, "speed": 2}
+    assert timeline.cut_clip({**clip, "t": 10.2, "dur": 1}, cut) == []
+    assert timeline.cut_clip({**clip, "t": 0}, cut)[0]["t"] == 0
+    assert [piece["t"] for piece in timeline.cut_clip({**clip, "dur": 3.5, "out": 7}, cut)] == [8]
     assert timeline.crosses_cut({"s": 9, "e": 13}, cut) and not timeline.crosses_cut({"s": 12, "e": 13}, cut)
     assert not timeline.crosses_cut({"s": 9, "e": 13}, promo.NO_PROMO)
 
@@ -210,6 +215,90 @@ def test_spec_clips_and_parts(tmp_path):
     windows = [{"k": "A", "s": 0, "e": 5}, {"k": "A", "s": 8, "e": 14}]
     parts, errors = make_spec.overlay_parts(windows, promo.PromoCut(10, 12, 9, 13), tmp_path)
     assert parts[0]["duration"] == 5 and len(errors) == 2
+
+
+def test_empty_background_blocks_the_draft():
+    """Trecho sem clipe nem janela é apontado; o silêncio trocado pela propaganda não conta."""
+    clips = [{"t_start": 0, "in": 0, "out": 20, "speed": 2}]
+    parts = [{"start": 12, "duration": 8}]
+    cut = promo.PromoCut(10, 12, 9, 13, 30)
+    assert make_spec.empty_stretches(clips, parts, cut, 20, 1) == []
+    assert len(make_spec.empty_stretches(clips, parts, promo.NO_PROMO, 20, 1)) == 1
+    assert len(make_spec.empty_stretches(clips, parts, cut, 25, 1)) == 1 and not make_spec.empty_stretches(clips, parts, cut, 25, 6)
+
+
+def page_print(left, right):
+    """Print de página com um bloco de texto e uma barra de ponta a ponta no topo.
+
+    Args:
+        left (int): Começo do texto, em pixels.
+        right (int): Fim do texto, em pixels.
+
+    Returns:
+        PIL.Image.Image: O print.
+    """
+    image = Image.new("RGB", (1920, 1080), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 1920, 60), fill=(40, 50, 70))
+    for line in range(200, 900, 40):
+        draw.rectangle((left, line, right, line + 18), fill="black")
+    return image
+
+
+def test_page_camera_never_cuts_text():
+    """A aproximação mantém na tela o bloco inteiro de texto e todas as linhas do marca-texto."""
+    marks = [[994, 496, 314, 23], [193, 528, 60, 23]]
+    view = page_camera.camera(page_print(190, 1350), marks)
+    assert view["z"] > 1
+    for x in (190, 1350):
+        assert 0 <= x * 2 / 3 * view["z"] + view["x"] <= 1280
+    for _, y, _, height in marks:
+        assert 0 <= y * 2 / 3 * view["z"] + view["y"] and (y + height) * 2 / 3 * view["z"] + view["y"] <= 720
+    # O fundo nunca aparece em volta da página
+    assert 1280 * (1 - view["z"]) - 0.1 <= view["x"] <= 0 and 720 * (1 - view["z"]) - 0.1 <= view["y"] <= 0
+
+
+def test_page_camera_stays_still_on_a_full_page():
+    """Texto de ponta a ponta, marca fora da tela ou página vazia: sem aproximação."""
+    still = {"z": 1, "x": 0, "y": 0}
+    assert page_camera.camera(page_print(20, 1900), [[100, 400, 200, 20]]) == still
+    assert page_camera.camera(page_print(400, 1500), [[500, -300, 200, 20]]) == still
+
+
+def test_stock_clips_do_not_repeat():
+    """Repetição só em vídeo longo, do começo para o fim, uma vez."""
+    def clips(*times):
+        """Clipes da mesma fonte.
+
+        Args:
+            times (float): Instantes.
+
+        Returns:
+            list: Os clipes.
+        """
+        return [{"t": moment, "dur": 4, "src": "A"} for moment in times]
+
+    assert not stock_use.repeated(clips(30, 700), 720)
+    assert len(stock_use.repeated(clips(30, 400), 720)) == 1
+    assert len(stock_use.repeated(clips(30, 500), 550)) == 1
+    assert len(stock_use.repeated(clips(30, 650, 700), 720)) == 1
+
+
+def test_stock_clips_in_sequence():
+    """Três seguidos reprovam; duplas, só além da cota."""
+    row = [{"t": moment, "dur": 4, "src": "A"} for moment in (0, 4, 8)]
+    assert len(stock_use.in_sequence(row)) == 1 and not stock_use.in_sequence(row[:2])
+    pairs = [{"t": start + step, "dur": 4, "src": "A"} for start in (0, 50, 100) for step in (0, 4)]
+    assert [clip["t"] for clip, _ in stock_use.in_sequence(pairs)] == [104]
+
+
+def test_speed_follows_what_is_on_screen():
+    """Banco e gente mais devagar; a velocidade escrita na dica manda."""
+    rules = timeline.FootageRules({"T": "abcdefghijk", "B": "banco_de_luzes", "P": "lmnopqrstuv"}, [(0, "T", 5), (10, "B", 0), (20, "P", 0), (30, "T", 50, 1.2)], people={"P"})
+    blocks = [{"k": "F", "s": start, "e": start + 4} for start in (0, 10, 20, 30)]
+    clips, _ = timeline.allocate_clips(blocks, rules, timeline.FootageAllocator(dict.fromkeys("TBP", 100), {}))
+    assert [clip["speed"] for clip in clips] == [2.0, 1.5, 1.5, 1.2]
+    assert clips[3]["out"] - clips[3]["in"] == pytest.approx(4.8)
 
 
 def test_quality_gate():
@@ -339,13 +428,17 @@ def test_burned_text_on_real_frames():
 
 
 # ---------- plano ----------
-def test_page_blocks(monkeypatch):
-    """Print vira bloco com as marcas no tempo da fala."""
+def test_page_blocks(monkeypatch, tmp_path):
+    """Print vira bloco com as marcas no tempo da fala e a aproximação calculada pelo marca-texto."""
     monkeypatch.setattr(build.config, "PAGES", [("a_x", 5, "pagina", [(0, "a_x+1")])])
-    monkeypatch.setattr(build.project, "read_json", lambda path: {"arquivo": path.name})
-    blocks, pages = build.page_blocks({"a_x": 10.0})
-    assert blocks == [{"k": "P", "s": 10, "e": 15, "page": "pagina", "marks": [{"i": 0, "t": 11}]}]
-    assert pages == {"pagina": {"arquivo": "pagina.json"}}
+    monkeypatch.setattr(build.project, "ANIMATION_DIR", tmp_path)
+    (tmp_path / "pages").mkdir()
+    page_print(190, 1350).save(tmp_path / "pages" / "pagina.png")
+    page = {"url": "x", "marks": [{"text": "y", "rects": [[994, 496, 314, 23]]}]}
+    write_json(tmp_path / "pages" / "pagina.json", page)
+    (block,), pages = build.page_blocks({"a_x": 10.0})
+    assert (block["s"], block["e"], block["marks"]) == (10.0, 15.0, [{"i": 0, "t": 11.0}]) and block["cam"]["z"] > 1
+    assert pages == {"pagina": page}
 
 
 def test_footage_rules_sort_hints(monkeypatch):
@@ -480,6 +573,75 @@ def test_new_project(tmp_path):
     (animation / "blocks.py").write_text("# meu trabalho")
     run_script("template/webdoc_engine/new_project.sh", tmp_path / "Video", "Slug", check=False, SKILL_ROOT=ROOT)
     assert (animation / "blocks.py").read_text() == "# meu trabalho"
+
+
+# Quadros da cena de teste, passo da câmera entre eles (pixels) e caixa do texto (x, y, largura, altura)
+SHOT_FRAMES, CAMERA_STEP, TEXT_BOX = 9, 5, (420, 300, 300, 46)
+
+
+def filmed_shot(moving, attached, seen=range(SHOT_FRAMES)):
+    """Plano sintético em cinza, com um texto que anda com a cena ou fica parado na tela.
+
+    Args:
+        moving (bool): True se a câmera anda.
+        attached (bool): True se o texto faz parte da cena.
+        seen (Iterable[int]): Quadros em que o texto aparece.
+
+    Returns:
+        list: Quadros em cinza.
+    """
+    noise = np.random.default_rng(4).integers(60, 200, (60, 133), np.uint8)
+    scene = Image.fromarray(noise).resize((1600, 720), Image.BICUBIC)
+    font = ImageFont.load_default(40)
+    frames = []
+    center = SHOT_FRAMES // 2
+    for index in range(SHOT_FRAMES):
+        shift = 100 + (index - center) * CAMERA_STEP if moving else 100
+        frame = scene.crop((shift, 0, shift + 1280, 720))
+        if index in seen:
+            left = TEXT_BOX[0] - (shift - 100 if attached else 0)
+            draw = ImageDraw.Draw(frame)
+            draw.rectangle((left, TEXT_BOX[1], left + TEXT_BOX[2], TEXT_BOX[1] + TEXT_BOX[3]), fill=20)
+            draw.text((left + 8, TEXT_BOX[1]), "PORTA 8080 WAN", fill=240, font=font)
+        frames.append(np.asarray(frame))
+    return frames
+
+
+def test_text_of_the_scene_follows_the_camera():
+    """Etiqueta anda com a cena; crédito colado na edição fica parado."""
+    center = SHOT_FRAMES // 2
+    assert overlay.judge(filmed_shot(True, True), center, TEXT_BOX) == overlay.SCENE
+    assert overlay.judge(filmed_shot(True, False), center, TEXT_BOX) == overlay.OVERLAY
+    assert overlay.judge(filmed_shot(False, True), center, TEXT_BOX) == overlay.UNKNOWN
+    assert overlay.camera_moves(filmed_shot(True, True), center) and not overlay.camera_moves(filmed_shot(False, True), center)
+
+
+def test_caption_over_a_still_shot_is_not_steady():
+    """Com a câmera parada, a etiqueta está em todos os quadros; a legenda entra e sai."""
+    center = SHOT_FRAMES // 2
+    assert overlay.is_steady(filmed_shot(False, True), center, TEXT_BOX)
+    assert not overlay.is_steady(filmed_shot(False, False, seen=range(3, 6)), center, TEXT_BOX)
+
+
+def test_rejection_rules():
+    """Reprova o que se repete na mesma linha; passa leitura solta, o que anda com a cena e o que já estava ali."""
+    caption = [(1.0, "LEGENDA a", (400, 600, 300, 40), overlay.UNKNOWN), (2.0, "LEGENDA b", (380, 604, 340, 40), overlay.UNKNOWN)]
+    assert len(overlay.rejected(caption)) == 2
+    assert not overlay.rejected(caption[:1])
+    assert not overlay.rejected(caption + [(3.0, "LEGENDA c", (100, 90, 80, 40), overlay.SCENE)])
+    credit = [(moment, "SOBREPOSTO canal", (1000, 660, 160, 20), overlay.OVERLAY) for moment in (1.0, 2.0)]
+    assert len(overlay.rejected(credit)) == 2
+    assert not overlay.rejected([(moment, "SOBREPOSTO x", (10, 10, 60, 14), overlay.UNKNOWN) for moment in (1.0, 2.0)])
+    label = [(0.5, "GRANDE wan", (200, 200, 90, 50), overlay.STEADY), (1.0, "GRANDE wan", (200, 200, 90, 50), overlay.UNKNOWN), (1.5, "GRANDE wan", (200, 200, 90, 50), overlay.UNKNOWN)]
+    assert not overlay.rejected(label)
+
+
+def test_screen_is_told_from_footage():
+    """Página ou terminal tem poucas cores; filmagem, muitas."""
+    screen = np.full((720, 1280, 3), 245, np.uint8)
+    screen[100:140, 200:700] = 30
+    footage = np.random.default_rng(1).integers(0, 255, (720, 1280, 3), np.uint8)
+    assert overlay.is_screen(screen) and not overlay.is_screen(footage)
 
 
 @needs_ffmpeg

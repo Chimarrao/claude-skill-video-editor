@@ -58,9 +58,8 @@ function bar(t0,t1,x,y,w,label,val,fill,col,pct){const f=fitA(t0,t1,'bar');if(!f
 /* ---------- página com marca-texto (estilo G1: uma cor só, anima da esquerda p/ direita) ---------- */
 function page(b){const P=D.PAGES[b.page];const k=1280/1920;const w=mk('',null,null,{position:'absolute',inset:0,zIndex:6,overflow:'hidden',background:'#fff'});gsap.set(w,{opacity:0});
   const cam=mk('',null,w,{position:'absolute',inset:0,transformOrigin:'0 0'});const im_=document.createElement('img');im_.src='../pages/'+b.page+'.png';im_.style.cssText='width:1280px;height:720px;display:block';cam.appendChild(im_);
-  const r0=b.marks[0]&&P.marks[b.marks[0].i]&&P.marks[b.marks[0].i].rects[0];const fx=r0?(r0[0]+r0[2]/2)*k:640,fy=r0?(r0[1]+r0[3]/2)*k:360;const z=1.14;
-  const tx=Math.max(-(z-1)*1280,Math.min(0,640-fx*z)),ty=Math.max(-(z-1)*720,Math.min(0,360-fy*z));
-  tl.fromTo(cam,{scale:1,x:0,y:0},{scale:z,x:tx,y:ty,duration:b.e-b.s,ease:'power1.inOut',immediateRender:false},b.s);
+  /* a aproximação vem pronta do page_camera.py: nunca corta texto nos lados nem tira um marca-texto da tela */
+  const c=b.cam||{z:1,x:0,y:0};tl.fromTo(cam,{scale:1,x:0,y:0},{scale:c.z,x:c.x,y:c.y,duration:b.e-b.s,ease:'power1.inOut',immediateRender:false},b.s);
   tl.fromTo(w,{opacity:0},{opacity:1,duration:.18,immediateRender:false},b.s);tl.to(w,{opacity:0,duration:.15,immediateRender:false},b.e-.15);ev(b.s,'whoosh');
   b.marks.forEach(m=>{const mk_=P.marks[m.i];if(!mk_)return;mk_.rects.forEach(([x,y,ww,hh],j)=>{const d=mk('',null,cam,{position:'absolute',left:x*k-4,top:y*k-2,width:0,height:hh*k+4,background:'rgba(255,196,0,.58)',mixBlendMode:'multiply',borderRadius:3});
     tl.to(d,{width:ww*k+8,duration:.55,ease:'power2.inOut',immediateRender:false},m.t+j*.5)});ev(m.t,'tick')})}
@@ -87,6 +86,26 @@ function steps(t0,t1,y,title,items,o){o=o||{};const f=fitA(t0,t1,'etapas '+title
  items.forEach(([tx,tt,col,risca],i)=>{const x=x0+i*(w+g);if(tt>t1-.6){DROP.push('DROP etapa '+tx);return}const d=mk('',`<span>${tx}</span>`,null,{position:'absolute',left:x,top:y,width:w,height:h,display:'flex',alignItems:'center',justifyContent:'center',textAlign:'center',font:'800 30px/1.15 Inter,sans-serif',color:'#fff',background:'rgba(10,16,30,.95)',border:'4px solid '+(col||'#fff'),borderRadius:16,padding:'0 12px',zIndex:6});
   reg(d,'card');gsap.set(d,{opacity:0,scale:.8});tl.to(d,{opacity:1,scale:1,duration:.35,ease:'back.out(1.6)',immediateRender:false},tt);ev(tt,'pop');tl.to(d,{opacity:0,duration:.3,immediateRender:false},t1);if(i>0)arr(x-g+8,x-8,y+h/2,tt-.1,t1,'#fff');
   if(risca!=null){const X=mk('',`<svg width="110" height="110" viewBox="0 0 100 100"><path d="M18 18 82 82M82 18 18 82" stroke="#ff3b3b" stroke-width="11" stroke-linecap="round"/></svg>`,d,{position:'absolute',left:w/2-59,top:h/2-59});gsap.set(X,{opacity:0});tl.fromTo(X,{opacity:0,scale:1.6},{opacity:1,scale:1,duration:.25,ease:'power4.out',immediateRender:false},risca);ev(risca,'hit')}})}
+/* ================= KIT TECLADO — teclas grandes que afundam na fala, e a parte do teclado ABNT2 com uma tecla em destaque =================
+   keys(t0,t1,y,['Ctrl','R'],instanteDoAperto,{x:640,sub:'legenda'})   abnt(t0,t1,y,'\\ |',instante,'legenda') */
+/* aparência de uma tecla solta */
+const KEYCAP={background:'#f3f5f8',color:'#10151f',border:'3px solid #ffffff',borderBottom:'12px solid #a9b2c0',borderRadius:18,display:'flex',alignItems:'center',justifyContent:'center'};
+/* seta desenhada para as teclas de direção: SETA(0) direita, SETA(-90) cima */
+const SETA=g=>`<svg width="58" height="58" viewBox="0 0 24 24" style="transform:rotate(${g}deg)"><path d="M3 12H20M13 5l7 7-7 7" fill="none" stroke="#10151f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+/* combinação de teclas, centralizada em o.x; todas afundam juntas em `at` */
+function keys(t0,t1,y,names,at,o){o=o||{};const f=fitA(t0,t1,'teclas '+names.join('+'));if(!f)return stubD();[t0,t1]=f;const x=o.x||640;
+ const w=mk('',null,null,{position:'absolute',left:x-230,top:y,width:460,zIndex:6}),row=mk('',null,w,{display:'flex',justifyContent:'center',alignItems:'center',gap:18,height:140});
+ names.forEach((n,i)=>{if(i)mk('','+',row,{font:'800 54px Inter,sans-serif',color:'#fff'});const k=mk('',n,row,Object.assign({},KEYCAP,{height:126,minWidth:126,padding:'0 30px',font:'800 54px Inter,sans-serif'}));reg(k,'card');
+  if(at<t1-.4){tl.to(k,{y:9,background:AMB,borderBottomWidth:'3px',duration:.12,immediateRender:false},at);tl.to(k,{y:0,background:'#f3f5f8',borderBottomWidth:'12px',duration:.2,immediateRender:false},at+.45)}});
+ if(at<t1-.4)ev(at,'tick');if(o.sub)reg(mk('',`<span>${o.sub}</span>`,w,{textAlign:'center',marginTop:18,font:'800 32px Inter,sans-serif',color:'#fff',textShadow:'0 3px 12px #000'}).firstChild,'txt');
+ w._t=[t0,t1];gsap.set(w,{opacity:0,scale:.85});tl.to(w,{opacity:1,scale:1,duration:.35,ease:'back.out(1.6)',immediateRender:false},t0);ev(t0,'pop');tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}
+/* três fileiras do teclado brasileiro (ABNT2): a tecla pedida acende em `at` */
+const ABNT=[[['Tab',1.5],'Q','W','E','R','T','Y','U','I','O','P','´','[',['Enter',1.5]],[['Caps',1.75],'A','S','D','F','G','H','J','K','L','Ç','~',']',['Enter',1.25]],[['Shift',1.25],'\\ |','Z','X','C','V','B','N','M',',','.',';','/',['Shift',2.75]]];
+function abnt(t0,t1,y,key,at,sub){const f=fitA(t0,t1,'teclado');if(!f)return stubD();[t0,t1]=f;const U=64,w=mk('',null,null,{position:'absolute',left:140,top:y,width:1000,padding:'22px 20px',background:'#101828',border:'3px solid #fff',borderRadius:18,zIndex:6});reg(w,'card');
+ let hit=null;ABNT.forEach(r=>{const row=mk('',null,w,{display:'flex',justifyContent:'center',gap:6,marginBottom:8});r.forEach(c=>{const [n,u]=Array.isArray(c)?c:[c,1];const k=mk('',n,row,Object.assign({},KEYCAP,{width:U*u-6,height:74,borderRadius:10,borderBottomWidth:'6px',background:'#2a3650',color:'#dfe6f1',border:'2px solid #465473',font:`700 ${n.length>3?17:24}px Inter,sans-serif`,whiteSpace:'nowrap'}));if(n===key)hit=k})});
+ if(!hit)DROP.push('DROP teclado: tecla não achada '+key);else{tl.to(hit,{background:AMB,color:'#10151f',scale:1.25,duration:.3,ease:'back.out(2)',immediateRender:false},at);ev(at,'tick')}
+ if(sub)mk('',sub,w,{textAlign:'center',marginTop:16,font:'800 32px Inter,sans-serif',color:'#fff'});
+ gsap.set(w,{opacity:0,y:24});tl.to(w,{opacity:1,y:0,duration:.4,ease:E,immediateRender:false},t0);ev(t0,'pop');tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}
 /* ================= KIT MECANISMO — mostra COMO algo funciona: dois nós, um fio, pílulas que vão e voltam, painel que troca =================
    nós: bub(270,250,...) e bub(1010,250,...); fio: wire(365,915,250,t0,t1); pílula: fly('200: tudo certo',830,450,200,t0,1.4,cor) (50 px acima do fio)
    painel: swap(t0,t1,x,y,largura,'Título',[[instante,'texto',cor],...],fonte); batimentos: beats(t0,t1,y,quantos,instanteDaQueda) */
