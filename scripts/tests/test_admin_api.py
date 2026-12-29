@@ -34,6 +34,8 @@ database.close()
 (skill / "SKILL.md").write_text("---\nname: t\ndescription: teste\n---\n# t\n## A\ntexto\n")
 (skill / "database" / "image_catalog.json").write_text(json.dumps(dict(images={}, subjects={})))
 (skill / "scripts" / "images" / "subjects.py").write_text('X = [\n    ("a", "A", "t"),\n]\nSUBJECTS = []\n')
+for name in ("curate_images.py", "similar_images.py"):
+    shutil.copy(ADMIN.parent / "scripts" / "images" / name, skill / "scripts" / "images" / name)
 subprocess.run(["git", "init", "-q"], cwd=skill)
 shutil.copytree(ADMIN / "backend" / "app", tmp / "admin" / "backend" / "app")
 (tmp / "admin" / "data").mkdir(parents=True)
@@ -126,6 +128,8 @@ try:
     s, r = call(f"/api/images/{name}/rename", "POST", {"new": "logo_zz2"}, token=T)
     t("B4 renomear move o arquivo", s == 200 and (skill / "images" / "private" / "originals" / "logo_zz2.png").exists() and not (skill / "images" / "private" / "originals" / "logo_zz.png").exists())
     t("B5 duplicata detectada no upload", call("/api/images", "POST", token=T, form={"files": ("b.png", b.getvalue()), "kind": "logo", "subject": "zz"})[1]["results"][0].get("duplicate_of") == "logo_zz2")
+    dups = call("/api/images/duplicates", token=T)[1]
+    t("F0 duplicatas trazem a ficha e uma sugestão", any(any(i.get("name") == "logo_zz2" for i in g.get("images", [])) for g in dups.get("groups", [])) and all(g.get("keep") for g in dups.get("groups", [])), str(dups)[:240])
     call("/api/users", "POST", {"username": "v1", "password": "1234", "role": "viewer"}, token=T)
     V = call("/api/auth/login", "POST", {"username": "v1", "password": "1234"})[1]["token"]
     t("C1 leitura pode listar", call("/api/images", token=V)[0] == 200)
@@ -165,12 +169,43 @@ try:
     bad = call("/api/skills/skill/file?path=extra/SKILL.md", token=T)[1]
     t("D13 cabeçalho inválido avisa", bad["frontmatter"]["ok"] is False and any("name" in item or "description" in item for item in bad["frontmatter"]["issues"]), str(bad))
     t("E1 SQL só leitura (DELETE recusado)", call("/api/db/query", "POST", {"sql": "DELETE FROM assets"}, token=T)[0] == 400)
+    original = (skill / "images" / "private" / "originals" / "logo_zz2.png").read_bytes()
     t("F1 excluir remove arquivo e catálogo", call("/api/images/logo_zz2", "DELETE", token=T)[0] == 200 and not (skill / "images" / "private" / "originals" / "logo_zz2.png").exists())
+    trash = call("/api/images/trash", token=T)[1]
+    t("F2 a exclusão fica guardada para desfazer", trash.get("available") and "logo_zz2" in trash.get("names", []), str(trash))
+    t("F2b leitura não desfaz", call("/api/images/trash/undo", "POST", token=V)[0] == 403 and not (skill / "images" / "private" / "originals" / "logo_zz2.png").exists())
+    s, r = call("/api/images/trash/undo", "POST", token=T)
+    restored = skill / "images" / "private" / "originals" / "logo_zz2.png"
+    t("F3 desfazer traz o mesmo arquivo", s == 200 and "logo_zz2" in r.get("restored", []) and restored.read_bytes() == original and call("/api/images/logo_zz2", token=T)[0] == 200, str(r))
+    t("F4 desfazer de novo não tem o que fazer", call("/api/images/trash/undo", "POST", token=T)[0] == 404)
+    blue = io.BytesIO()
+    Image.new("RGBA", (48, 48), (0, 40, 220, 255)).save(blue, "PNG")
+    s, r = call("/api/images", "POST", token=T, form={"files": ("c.png", blue.getvalue()), "kind": "foto", "subject": "yy", "license": "CC0"})
+    other = r["results"][0].get("name") if s == 200 else ""
+    sha_a = call("/api/images/logo_zz2", token=T)[1]["entry"]["sha1"]
+    sha_b = call(f"/api/images/{other}", token=T)[1]["entry"]["sha1"]
+    report = {"built": 10, "scanned": 2, "pairs": [{"a": "logo_zz2", "b": other, "sha": [sha_a, sha_b], "shape": 1, "color": 2, "aspect": 0.01}]}
+    (skill / "admin" / "data").mkdir(parents=True, exist_ok=True)
+    (skill / "admin" / "data" / "similar.json").write_text(json.dumps(report), encoding="utf8")
+    got = call("/api/images/similar?rigor=rigoroso", token=T)[1]
+    t("M1 similares mostram o par e a ficha", got.get("total_groups") == 1 and {i["name"] for i in got["groups"][0]["images"]} == {"logo_zz2", other} and got["groups"][0]["images"][0].get("format"), str(got)[:300])
+    t("M2 filtro de assunto esconde o par", call("/api/images/similar?subject=naoexiste", token=T)[1]["total_groups"] == 0)
+    t("M3 leitura não dispensa o par", call("/api/images/similar/dismiss", "POST", {"a": "logo_zz2", "b": other}, token=V)[0] == 403)
+    t("M4 dispensar tira o par para sempre", call("/api/images/similar/dismiss", "POST", {"a": "logo_zz2", "b": other}, token=T)[0] == 200 and call("/api/images/similar", token=T)[1]["total_groups"] == 0)
+    green, yellow = io.BytesIO(), io.BytesIO()
+    Image.new("RGB", (20, 20), (1, 2, 3)).save(green, "PNG")
+    Image.new("RGB", (20, 20), (4, 5, 6)).save(yellow, "PNG")
+    n1 = call("/api/images", "POST", token=T, form={"files": ("d.png", green.getvalue()), "kind": "tela", "subject": "qq"})[1]["results"][0]["name"]
+    n2 = call("/api/images", "POST", token=T, form={"files": ("e.png", yellow.getvalue()), "kind": "tela", "subject": "qq"})[1]["results"][0]["name"]
+    call("/api/images/bulk", "POST", {"names": [n1, n2], "action": "delete"}, token=T)
+    back = call("/api/images/trash/undo", "POST", token=T)[1]
+    t("F5 desfazer o lote traz as duas", set(back.get("restored", [])) == {n1, n2} and (skill / "images" / "private" / "originals" / f"{n1}.png").exists(), str(back))
     t("G1 assunto novo entra em subjects.py", call("/api/subjects", "POST", {"slug": "zz_novo", "wiki": "Zz", "tags": "t"}, token=T)[0] == 200 and "zz_novo" in (skill / "scripts/images/subjects.py").read_text())
     t("G2 assunto removido sai do subjects.py", call("/api/subjects/zz_novo", "DELETE", token=T)[0] == 200 and "zz_novo" not in (skill / "scripts/images/subjects.py").read_text())
     t("I1 miniatura da variação de lista abre", call("/api/db/variations/V01/thumb", token=T) == (200, b"imagem"))
     presets = call("/api/jobs/presets", token=T)[1]
     t("I2 painel oferece o Backblaze e o Telegram Drive", {"backup_sync", "backup_check", "videos_upload", "videos_download", "videos_free"} <= set(presets))
+    t("M5 a busca de similares é uma tarefa", "similar_images" in presets)
     clip = tmp / "Data Center.mp4"
     subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=10:duration=1", "-pix_fmt", "yuv420p", str(clip)], check=True)
     s, r = call("/api/videos", "POST", token=T, form={"file": (clip.name, clip.read_bytes()), "subject": "Servidores", "license": "CC0"})

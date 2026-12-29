@@ -47,6 +47,7 @@ def presets() -> dict:
         "harvest": dict(title="Colher imagens (Wikipédia/Commons)", desc="Baixa imagens dos assuntos de subjects.py que ainda não foram colhidos (ou só os informados).", params=[dict(name="only", label="Assuntos (slugs separados por vírgula; vazio = todos os pendentes)", required=False)]),
         "steam_art": dict(title="Arte oficial de jogos (Steam)", desc="Baixa capa, hero e banner pela CDN da Steam. Formato: slug:appid slug:appid", params=[dict(name="items", label="slug:appid …", required=True)]),
         "curate": dict(title="Curadoria automática (marca imagens ruins)", desc="Marca como low: lisas, transparentes, banners, pequenas e quase-duplicatas.", params=[]),
+        "similar_images": dict(title="Procurar imagens similares", desc="Agrupa imagens parecidas (outro tamanho, compressão ou corte). Não apaga nada.", params=[]),
         "sync_library": dict(title="Sincronizar library → banco privado", desc="Importa para o assets.db as imagens novas da images/private/originals/ (arquivos em images/private/bank).", params=[]),
         "externalize": dict(title="Externalizar banco (base64 → arquivos)", desc="Converte um banco antigo (imagens em base64) para arquivos. Uso raro.", params=[]),
         "build_public": dict(title="Gerar banco público", desc="Regenera assets.publico.db e images/public (só logos livres, reduzidas).", params=[]),
@@ -108,6 +109,8 @@ def _cmd(preset: str, p: dict):
         return [PY, str(S / "scripts/images/steam_art.py")] + items, S
     if preset == "curate":
         return [PY, str(S / "scripts/images/curate_images.py")], S
+    if preset == "similar_images":
+        return [PY, str(S / "scripts/images/similar_images.py")], S
     if preset == "sync_library":
         return [PY, str(S / "scripts/assets_db.py"), "sync", str(config.LIB)], S
     if preset == "externalize":

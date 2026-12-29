@@ -1,11 +1,17 @@
-"""API da biblioteca de imagens: listar/filtrar, detalhar, editar metadados, enviar, baixar por URL, excluir, ações em lote, duplicatas e miniaturas."""
+"""API da biblioteca de imagens: listar/filtrar, detalhar, editar metadados, enviar, baixar por URL, excluir, ações em lote, duplicatas, similares e miniaturas."""
 
+import contextlib
+import contextvars
 import importlib.util
 import io
+import json
 import mimetypes
+import os
 import re
+import shutil
 import time
 import urllib.request
+import uuid
 import zipfile
 from pathlib import Path
 from typing import List, Optional
@@ -23,6 +29,9 @@ KINDS = ("logo", "tela", "foto", "obj")
 QUALITIES = ("ok", "check", "low")
 
 _adb = None
+_similar = None
+# A exclusão em curso, para várias imagens virarem um único Desfazer
+_batch = contextvars.ContextVar("image_deletion_batch", default=None)
 
 
 def assets_db():
@@ -182,20 +191,127 @@ def subject_names(user=Depends(auth.current_user)):
     return sorted({e.get("subject") for e in catalog.images().values() if e.get("subject")})
 
 
+def similar_lib():
+    """Carrega o script que compara as imagens parecidas.
+
+    Returns:
+        module: O módulo.
+    """
+    global _similar
+    if _similar is None:
+        path = config.SKILL_ROOT / "scripts" / "images" / "similar_images.py"
+        spec = importlib.util.spec_from_file_location("similar_images_panel", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _similar = module
+    return _similar
+
+
+def _read_json(path: Path) -> dict:
+    """Lê um JSON do painel, ou um vazio se ele não existir ou estiver quebrado.
+
+    Args:
+        path (Path): O arquivo.
+
+    Returns:
+        dict: O conteúdo.
+    """
+    if not path.is_file():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _write_json(path: Path, data: dict) -> None:
+    """Grava JSON trocando o arquivo só no final.
+
+    Args:
+        path (Path): Destino.
+        data (dict): Conteúdo.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf8")
+    os.replace(temporary, path)
+
+
+def _usages_for(names: set) -> dict:
+    """Projetos que citam cada nome, lendo cada plan_data.py uma vez só.
+
+    Args:
+        names (set): Nomes procurados.
+
+    Returns:
+        dict: Lista de projetos por nome.
+    """
+    hits = {name: [] for name in names}
+    if not names:
+        return hits
+    texts = []
+    for root in config.settings().get("projects_roots", []):
+        folder = Path(root)
+        if not folder.exists():
+            continue
+        plans = list(folder.glob("*/animacao/plan_data.py")) + list(folder.glob("*/*/animacao/plan_data.py"))
+        for plan in plans:
+            try:
+                texts.append((str(plan.parent.parent.relative_to(folder)), plan.read_text(encoding="utf8", errors="ignore")))
+            except OSError:
+                continue
+    for name in names:
+        quoted = (f'"{name}"', f"'{name}'")
+        for label, text in texts:
+            if quoted[0] in text or quoted[1] in text:
+                hits[name].append(label)
+    return hits
+
+
+def _cards(names: list) -> list:
+    """Fichas das imagens, com formato e projetos que as usam.
+
+    Args:
+        names (list): Nomes.
+
+    Returns:
+        list: Uma ficha por imagem que ainda existe.
+    """
+    images = catalog.images()
+    usages = _usages_for({name for name in names if name in images})
+    cards = []
+    for name in names:
+        entry = images.get(name)
+        if not entry:
+            continue
+        item = view(name, entry)
+        item["format"] = Path(entry.get("file") or "").suffix.lower().lstrip(".")
+        item["usages"] = usages.get(name, [])
+        cards.append(item)
+    return cards
+
+
 @router.get("/duplicates")
 def duplicates(user=Depends(auth.current_user)):
-    """Grupos de imagens com o mesmo conteúdo.
+    """Grupos de imagens com o mesmo conteúdo, com a ficha de cada uma.
 
     Returns:
         dict: Grupos e total deles.
     """
     by = {}
-    for n, e in catalog.images().items():
-        if e.get("sha1"):
-            by.setdefault(e["sha1"], []).append(n)
-    groups = [sorted(v) for v in by.values() if len(v) > 1]
-    groups.sort(key=lambda g: -len(g))
-    return dict(groups=groups[:300], total_groups=len(groups))
+    for name, entry in catalog.images().items():
+        if entry.get("sha1"):
+            by.setdefault(entry["sha1"], []).append(name)
+    raw = [sorted(names) for names in by.values() if len(names) > 1]
+    raw.sort(key=len, reverse=True)
+    shown = raw[:300]
+    cards = {item["name"]: item for item in _cards([name for group in shown for name in group])}
+    groups = []
+    for names in shown:
+        images = [cards[name] for name in names if name in cards]
+        if len(images) > 1:
+            groups.append({"images": images, "keep": similar_lib().suggest_keep(images), "pairs": []})
+    return {"groups": groups, "total_groups": len(raw)}
 
 
 def _find_usages(name: str, limit: int = 30) -> list:
@@ -223,6 +339,127 @@ def _find_usages(name: str, limit: int = 30) -> list:
             if len(hits) >= limit:
                 return hits
     return hits
+
+
+def _live_pairs(pairs: list) -> list:
+    """Tira pares de imagem que saiu do catálogo ou cujo arquivo mudou.
+
+    Args:
+        pairs (list): Pares gravados pela busca.
+
+    Returns:
+        list: Os pares que ainda valem.
+    """
+    images = catalog.images()
+    live = []
+    for pair in pairs:
+        left, right = images.get(pair.get("a")), images.get(pair.get("b"))
+        if not left or not right:
+            continue
+        sha = pair.get("sha") or []
+        if left.get("sha1") and left.get("sha1") == right.get("sha1"):
+            continue
+        if len(sha) == 2 and {left.get("sha1"), right.get("sha1")} != set(sha):
+            continue
+        live.append(pair)
+    return live
+
+
+@router.get("/similar")
+def similar(rigor: str = "rigoroso", subject: str = "", kind: str = "", user=Depends(auth.current_user)):
+    """Grupos de imagens parecidas, no rigor pedido.
+
+    Args:
+        rigor (str): rigoroso, normal ou solto.
+        subject (str): Só grupos que tenham esse assunto.
+        kind (str): Só grupos que tenham esse tipo.
+
+    Returns:
+        dict: Grupos, quando a busca rodou e os filtros.
+    """
+    if rigor not in ("rigoroso", "normal", "solto"):
+        raise HTTPException(400, "Rigor inválido")
+    report = _read_json(config.DATA / "similar.json")
+    dismissed = _read_json(config.DATA / "similar-dismissed.json").get("pairs") or []
+    lib = similar_lib()
+    built = lib.groups_from(_live_pairs(report.get("pairs") or []), rigor, dismissed)
+    images = catalog.images()
+    subjects, kinds, selected = set(), {}, []
+    for group in built:
+        entries = [images[name] for name in group["names"] if name in images]
+        if len(entries) < 2:
+            continue
+        for entry in entries:
+            if entry.get("subject"):
+                subjects.add(entry["subject"])
+            kinds[entry.get("kind")] = kinds.get(entry.get("kind"), 0) + 1
+        if subject and all(entry.get("subject") != subject for entry in entries):
+            continue
+        if kind and all(entry.get("kind") != kind for entry in entries):
+            continue
+        selected.append(group)
+    shown = selected[:300]
+    cards = {item["name"]: item for item in _cards([name for group in shown for name in group["names"]])}
+    groups = []
+    for group in shown:
+        items = [cards[name] for name in group["names"] if name in cards]
+        if len(items) > 1:
+            groups.append({"images": items, "keep": lib.suggest_keep(items), "pairs": group["pairs"]})
+    return {
+        "rigor": rigor,
+        "built": report.get("built"),
+        "scanned": report.get("scanned"),
+        "total_groups": len(selected),
+        "groups": groups,
+        "subjects": sorted(subjects),
+        "kinds": kinds,
+    }
+
+
+@router.post("/similar/dismiss")
+def dismiss_similar(body: dict = Body(...), user=Depends(auth.editor)):
+    """Tira um par da lista de parecidas para sempre.
+
+    Args:
+        body (dict): Os dois nomes, a e b.
+
+    Returns:
+        dict: Confirmação.
+    """
+    images = catalog.images()
+    left, right = images.get(str(body.get("a") or "")), images.get(str(body.get("b") or ""))
+    if not left or not right or not left.get("sha1") or not right.get("sha1") or left["sha1"] == right["sha1"]:
+        raise HTTPException(400, "Escolha duas imagens diferentes")
+    key = similar_lib().pair_key(left["sha1"], right["sha1"])
+    path = config.DATA / "similar-dismissed.json"
+    data = _read_json(path)
+    pairs = list(data.get("pairs") or [])
+    if key not in pairs:
+        pairs.append(key)
+    _write_json(path, {"pairs": pairs})
+    audit.log(user["username"], "imagem.similares.dispensar", f"{body.get('a')} {body.get('b')}")
+    return {"ok": True}
+
+
+@router.get("/trash")
+def trash_status(user=Depends(auth.current_user)):
+    """Diz se a última exclusão ainda pode ser desfeita.
+
+    Returns:
+        dict: Quantas imagens e os nomes.
+    """
+    last = _last_deletion()
+    return {"available": bool(last), "count": len(last.get("names") or []), "names": last.get("names") or [], "when": last.get("when")}
+
+
+@router.post("/trash/undo")
+def trash_undo(user=Depends(auth.editor)):
+    """Desfaz a última exclusão.
+
+    Returns:
+        dict: O que voltou.
+    """
+    return undo_last(user)
 
 
 @router.get("/{name}")
@@ -391,8 +628,148 @@ def _remove_files(name: str, e: dict) -> list:
     return removed
 
 
+def _trash_root() -> Path:
+    """Pasta das cópias do que foi excluído.
+
+    Returns:
+        Path: A pasta, criada se precisar.
+    """
+    folder = config.BACKUPS / "_excluidos"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+@contextlib.contextmanager
+def deletion_batch():
+    """Reúne as exclusões deste pedido numa cópia só, a que o Desfazer restaura.
+
+    Yields:
+        Path: A pasta da cópia.
+    """
+    folder = _trash_root() / (time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4])
+    state = {"folder": folder, "names": []}
+    token = _batch.set(state)
+    try:
+        yield folder
+    finally:
+        _batch.reset(token)
+        if state["names"]:
+            _write_json(folder / "batch.json", {"names": state["names"], "when": time.time()})
+            _write_json(_trash_root() / "last.json", {"dir": folder.name, "names": state["names"], "when": time.time(), "undone": False})
+
+
+def _db_snapshot(name: str):
+    """A linha do banco, sem o base64 antigo, para poder restaurar.
+
+    Args:
+        name (str): Nome.
+
+    Returns:
+        dict: A linha, ou None.
+    """
+    connection = catalog.db()
+    if not connection:
+        return None
+    try:
+        row = connection.execute("SELECT * FROM assets WHERE name=?", (name,)).fetchone()
+        if not row:
+            return None
+        data = dict(row)
+        data.pop("base64", None)
+        return data
+    finally:
+        connection.close()
+
+
+def _db_restore(row: dict) -> None:
+    """Devolve a linha da imagem ao banco.
+
+    Args:
+        row (dict): A linha guardada.
+    """
+    if not row:
+        return
+    connection = catalog.db()
+    if not connection:
+        return
+    try:
+        columns = {item[1] for item in connection.execute("PRAGMA table_info(assets)")}
+        keys = [key for key in row if key in columns and key != "base64"]
+        if not keys:
+            return
+        marks = ", ".join("?" for _ in keys)
+        connection.execute(f"INSERT OR REPLACE INTO assets ({', '.join(keys)}) VALUES ({marks})", [row[key] for key in keys])
+        connection.commit()
+    finally:
+        connection.close()
+
+
+def _kept_files(name: str, entry: dict) -> list:
+    """Arquivos que a exclusão apaga e que a cópia precisa guardar.
+
+    Args:
+        name (str): Nome.
+        entry (dict): Registro.
+
+    Returns:
+        list: Caminhos existentes, dentro da biblioteca ou do banco.
+    """
+    found, seen = [], set()
+    candidates = [catalog.file_of(entry)]
+    candidates += [path for ext in catalog.EXTS for path in config.IMG_DIR.glob(f"*/*/{name}.{ext}")]
+    for path in candidates:
+        if path in seen or not path.exists():
+            continue
+        if config.inside(path, config.LIB) or config.inside(path, config.IMG_DIR):
+            seen.add(path)
+            found.append(path)
+    return found
+
+
+def _archive(name: str, entry: dict) -> None:
+    """Copia a imagem e os dados do catálogo antes de apagar.
+
+    Args:
+        name (str): Nome.
+        entry (dict): Registro.
+    """
+    state = _batch.get()
+    if state is None:
+        return
+    folder = state["folder"] / name
+    folder.mkdir(parents=True, exist_ok=True)
+    files = []
+    for index, path in enumerate(_kept_files(name, entry)):
+        saved = f"{index}_{path.name}"
+        shutil.copy2(path, folder / saved)
+        files.append({"saved": saved, "rel": path.relative_to(config.SKILL_ROOT).as_posix()})
+    meta = {"name": name, "entry": entry, "files": files, "db": _db_snapshot(name)}
+    (folder / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf8")
+    state["names"].append(name)
+
+
+def _delete_now(name: str, user: dict, data: dict, entry: dict) -> dict:
+    """Tira a imagem do catálogo, do disco e do banco, depois de guardar a cópia.
+
+    Args:
+        name (str): Nome.
+        user (dict): Usuário conectado.
+        data (dict): Catálogo, alterado no lugar.
+        entry (dict): Registro.
+
+    Returns:
+        dict: Se deu certo e o que saiu.
+    """
+    _archive(name, entry)
+    data["images"].pop(name, None)
+    removed = _remove_files(name, entry)
+    catalog.db_delete(name)
+    audit.log(user["username"], "imagem.excluir", name, ", ".join(removed))
+    return dict(name=name, ok=True, removed=removed)
+
+
 def delete_one(name: str, user: dict, data: dict) -> dict:
-    """Remove a imagem do catálogo, do disco e do banco.
+    """Remove a imagem do catálogo, do disco e do banco, guardando uma cópia antes.
 
     Args:
         name (str): Nome.
@@ -402,13 +779,72 @@ def delete_one(name: str, user: dict, data: dict) -> dict:
     Returns:
         dict: Se deu certo e o que saiu.
     """
-    e = data["images"].pop(name, None)
-    if e is None:
+    entry = data["images"].get(name)
+    if entry is None:
         return dict(name=name, ok=False)
-    removed = _remove_files(name, e)
-    catalog.db_delete(name)
-    audit.log(user["username"], "imagem.excluir", name, ", ".join(removed))
-    return dict(name=name, ok=True, removed=removed)
+    if _batch.get() is None:
+        with deletion_batch():
+            return _delete_now(name, user, data, entry)
+    return _delete_now(name, user, data, entry)
+
+
+def _last_deletion() -> dict:
+    """A última exclusão, se ainda der para desfazer.
+
+    Returns:
+        dict: A pasta e os nomes, ou vazio.
+    """
+    last = _read_json(_trash_root() / "last.json")
+    if not last or last.get("undone"):
+        return {}
+    folder = _trash_root() / str(last.get("dir") or "")
+    if not config.inside(folder, _trash_root()):
+        return {}
+    return {"dir": folder, "names": last.get("names") or [], "when": last.get("when")}
+
+
+def undo_last(user: dict) -> dict:
+    """Restaura a última exclusão: arquivos, catálogo e banco.
+
+    Args:
+        user (dict): Usuário conectado.
+
+    Returns:
+        dict: O que voltou e o que já existia de novo.
+    """
+    last = _last_deletion()
+    if not last:
+        raise HTTPException(404, "Não há exclusão para desfazer")
+    data = catalog.load()
+    restored, skipped, subjects = [], [], set()
+    for name in last["names"]:
+        meta_path = last["dir"] / name / "meta.json"
+        if not meta_path.is_file():
+            skipped.append(name)
+            continue
+        meta = json.loads(meta_path.read_text(encoding="utf8"))
+        missing = name not in data["images"]
+        if missing:
+            data["images"][name] = meta["entry"]
+            subjects.add((meta.get("entry") or {}).get("subject"))
+            _db_restore(meta.get("db"))
+            restored.append(name)
+        else:
+            skipped.append(name)
+        for item in meta.get("files") or []:
+            dest = config.SKILL_ROOT / item["rel"]
+            if not config.inside(dest, config.SKILL_ROOT):
+                continue
+            if missing or not dest.exists():
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(last["dir"] / name / item["saved"], dest)
+    catalog.recount_subjects(data, subjects)
+    catalog.save(data)
+    current = _read_json(_trash_root() / "last.json")
+    current["undone"] = True
+    _write_json(_trash_root() / "last.json", current)
+    audit.log(user["username"], "imagem.desfazer", f"{len(restored)} imagens", ", ".join(restored))
+    return {"ok": True, "restored": restored, "skipped": skipped}
 
 
 @router.delete("/{name}")
@@ -426,7 +862,8 @@ def delete(name: str, user=Depends(auth.editor)):
     if name not in data["images"]:
         raise HTTPException(404)
     subj = data["images"][name].get("subject")
-    r = delete_one(name, user, data)
+    with deletion_batch():
+        r = delete_one(name, user, data)
     catalog.recount_subjects(data, {subj})
     catalog.save(data)
     return r
@@ -657,34 +1094,36 @@ def bulk(body: dict = Body(...), user=Depends(auth.editor)):
     value = body.get("value")
     data = catalog.load()
     done, missing, touched = [], [], set()
-    for n in names:
-        e = data["images"].get(n)
-        if not e:
-            missing.append(n)
-            continue
-        touched.add(e.get("subject"))
-        if action == "delete":
-            delete_one(n, user, data)
-        elif action == "set_quality" and value in QUALITIES:
-            e["quality"] = value
-            catalog.db_update_meta(n, dict(quality=value))
-        elif action == "set_subject":
-            e["subject"] = value
-            touched.add(value)
-            catalog.db_update_meta(n, dict(subject=value))
-        elif action == "set_license":
-            e["license"] = value
-            catalog.db_update_meta(n, dict(license=value))
-        elif action == "set_nonfree":
-            e["nonfree"] = bool(value)
-            catalog.db_update_meta(n, dict(nonfree=int(bool(value))))
-        elif action == "add_tag" and value:
-            e["tags"] = sorted(set(e.get("tags", [])) | {str(value)})
-        elif action == "remove_tag" and value:
-            e["tags"] = [t for t in e.get("tags", []) if t != value]
-        else:
-            raise HTTPException(400, "Ação inválida")
-        done.append(n)
+    context = deletion_batch() if action == "delete" else contextlib.nullcontext()
+    with context:
+        for n in names:
+            e = data["images"].get(n)
+            if not e:
+                missing.append(n)
+                continue
+            touched.add(e.get("subject"))
+            if action == "delete":
+                delete_one(n, user, data)
+            elif action == "set_quality" and value in QUALITIES:
+                e["quality"] = value
+                catalog.db_update_meta(n, dict(quality=value))
+            elif action == "set_subject":
+                e["subject"] = value
+                touched.add(value)
+                catalog.db_update_meta(n, dict(subject=value))
+            elif action == "set_license":
+                e["license"] = value
+                catalog.db_update_meta(n, dict(license=value))
+            elif action == "set_nonfree":
+                e["nonfree"] = bool(value)
+                catalog.db_update_meta(n, dict(nonfree=int(bool(value))))
+            elif action == "add_tag" and value:
+                e["tags"] = sorted(set(e.get("tags", [])) | {str(value)})
+            elif action == "remove_tag" and value:
+                e["tags"] = [t for t in e.get("tags", []) if t != value]
+            else:
+                raise HTTPException(400, "Ação inválida")
+            done.append(n)
     catalog.recount_subjects(data, touched)
     catalog.save(data)
     if action != "delete":

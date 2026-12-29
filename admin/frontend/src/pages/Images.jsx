@@ -2,7 +2,9 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {api, authUrl, fileUrl, qs, thumbUrl} from '../api.js';
 import {Badge, Box, Empty, Modal, Spinner, Tabs, copy, fmtBytes, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
+import {ImageGroups, UndoBar} from '../components/image-groups.jsx';
 import {LoadMore, ViewOptions, gridStyle, rowThumb, usePages, useView} from '../components/browse.jsx';
+import {useStartJob} from './Jobs.jsx';
 
 const KIND = {logo: ['Logo', 'blue'], tela: ['Tela', 'purple'], foto: ['Foto', 'teal'], obj: ['Objeto', 'warn']};
 // imagens pedidas de cada vez
@@ -13,9 +15,10 @@ export default function Images({user}) {
   const [tab, setTab] = useState('lib');
   return (
     <div className="fade-in">
-      <Tabs tabs={[['lib', '🖼️ Biblioteca'], ['dup', '👯 Duplicatas'], ['files', '🧪 Conferir arquivos']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['lib', '🖼️ Biblioteca'], ['dup', '👯 Duplicatas'], ['sim', '🔎 Similares'], ['files', '🧪 Conferir arquivos']]} value={tab} onChange={setTab} />
       {tab === 'lib' && <Library user={user} />}
-      {tab === 'dup' && <Duplicates />}
+      {tab === 'dup' && <Duplicates user={user} />}
+      {tab === 'sim' && <Similars user={user} />}
       {tab === 'files' && <FileCheck user={user} />}
     </div>
   );
@@ -47,11 +50,12 @@ function Library({user}) {
   const selAll = () => setSel(new Set(items.map((i) => i.name)));
   const bulk = async (action, value, label) => {
     const names = [...sel];
-    if (action === 'delete' && !(await confirm({title: 'Excluir imagens', message: `Excluir ${names.length} imagem(ns)? Remove arquivo, catálogo e banco. Não dá para desfazer.`, danger: true, ok: 'Excluir'}))) return;
+    if (action === 'delete' && !(await confirm({title: 'Excluir imagens', message: `Excluir ${names.length} imagem(ns)?\n\n${names.slice(0, 40).join('\n')}${names.length > 40 ? `\n… e mais ${names.length - 40}` : ''}\n\nRemove arquivo, catálogo e banco. Dá para desfazer só a última exclusão.`, danger: true, ok: 'Excluir'}))) return;
     try {
       const r = await api('/api/images/bulk', {method: 'POST', body: {names, action, value}});
       toast.ok(`${label || action}: ${r.done} imagem(ns)`);
       setSel(new Set());
+      if (action === 'delete') window.dispatchEvent(new Event('painel-trash'));
       list.reload();
       facets.reload();
     } catch (e) { toast.err(e); }
@@ -72,6 +76,7 @@ function Library({user}) {
 
   return (
     <>
+      <UndoBar onDone={() => { list.reload(); facets.reload(); }} />
       <Box title={`Biblioteca${list.total !== null ? ` · ${fmtNum(list.total)} resultado(s)` : ''}`} flush
         tools={
           <div className="row">
@@ -295,8 +300,8 @@ function ImageDetail({name, user, onClose, onChanged, onNav}) {
   };
   const del = async () => {
     const use = d.data.usages.length ? `\n\n⚠️ Usada em: ${d.data.usages.join(', ')}` : '';
-    if (!(await confirm({title: 'Excluir imagem', message: `Excluir "${name}"? Remove arquivo, catálogo, banco e cópia pública.${use}`, danger: true, ok: 'Excluir'}))) return;
-    try { await api(`/api/images/${encodeURIComponent(name)}`, {method: 'DELETE'}); toast.ok('Excluída'); onChanged(); onClose(); } catch (x) { toast.err(x); }
+    if (!(await confirm({title: 'Excluir imagem', message: `Excluir "${name}"? Remove arquivo, catálogo, banco e cópia pública. Dá para desfazer só esta última exclusão.${use}`, danger: true, ok: 'Excluir'}))) return;
+    try { await api(`/api/images/${encodeURIComponent(name)}`, {method: 'DELETE'}); toast.ok('Excluída'); window.dispatchEvent(new Event('painel-trash')); onChanged(); onClose(); } catch (x) { toast.err(x); }
   };
   const rename = async () => {
     const nn = prompt('Novo nome (a-z, 0-9, _):', name);
@@ -356,31 +361,48 @@ function ImageDetail({name, user, onClose, onChanged, onNav}) {
   );
 }
 
-function Duplicates() {
-  const toast = useToast();
-  const confirm = useConfirm();
+function Duplicates({user}) {
   const d = useAsync(() => api('/api/images/duplicates'), []);
-  const [open, setOpen] = useState(null);
-  const del = async (n) => {
-    if (!(await confirm({title: 'Excluir duplicata', message: `Excluir "${n}"?`, danger: true, ok: 'Excluir'}))) return;
-    try { await api(`/api/images/${encodeURIComponent(n)}`, {method: 'DELETE'}); toast.ok('Excluída'); d.reload(); } catch (e) { toast.err(e); }
-  };
-  if (d.loading) return <Spinner />;
   return (
-    <Box title={`Duplicatas (mesmo sha1) · ${d.data.total_groups} grupo(s)`} flush>
-      {d.data.groups.length === 0 ? <Empty>Nenhuma duplicata. 🎉</Empty> : d.data.groups.map((g, i) => (
-        <div key={i} className="row" style={{padding: 12, borderBottom: '1px solid var(--line)', alignItems: 'flex-start'}}>
-          {g.map((n) => (
-            <div key={n} style={{width: 150}}>
-              <div className="pic" style={{height: 100, background: 'var(--checker)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer'}} onClick={() => setOpen(n)}><img src={thumbUrl(n, 200)} style={{maxWidth: '100%', maxHeight: '100%'}} alt="" /></div>
-              <div className="small mono" style={{wordBreak: 'break-all', margin: '4px 0'}}>{n}</div>
-              <button className="btn bad sm" onClick={() => del(n)}>Excluir</button>
-            </div>
-          ))}
-        </div>
-      ))}
-      {open && <ImageDetail name={open} user={{role: 'viewer'}} onClose={() => setOpen(null)} onChanged={d.reload} onNav={() => {}} />}
-    </Box>
+    <>
+      <UndoBar onDone={d.reload} />
+      <ImageGroups title={`Duplicatas (mesmo sha1) · ${d.data ? d.data.total_groups : '…'} grupo(s)`} data={d.data} loading={d.loading} canEdit={user.role !== 'viewer'} onReload={d.reload} empty="Nenhuma duplicata." />
+    </>
+  );
+}
+
+function Similars({user}) {
+  const start = useStartJob();
+  const [rigor, setRigor] = useState('rigoroso');
+  const [subject, setSubject] = useState('');
+  const [kind, setKind] = useState('');
+  const subjectQuery = useDebounced(subject);
+  const d = useAsync(() => api('/api/images/similar?' + qs({rigor, subject: subjectQuery, kind})), [rigor, subjectQuery, kind]);
+  const canEdit = user.role !== 'viewer';
+  const tools = (
+    <div className="row">
+      <select value={rigor} onChange={(e) => setRigor(e.target.value)} aria-label="Rigor">
+        <option value="rigoroso">Rigoroso</option>
+        <option value="normal">Normal</option>
+        <option value="solto">Solto</option>
+      </select>
+      <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tipo">
+        <option value="">Todos os tipos</option>
+        {Object.entries(KIND).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
+      </select>
+      <input list="sim-subjects" placeholder="Assunto" style={{width: 150}} value={subject} onChange={(e) => setSubject(e.target.value)} aria-label="Assunto" />
+      <datalist id="sim-subjects">{(d.data?.subjects || []).map((item) => <option key={item} value={item} />)}</datalist>
+      {canEdit && <button className="btn sm" onClick={() => start('similar_images')}>Procurar similares</button>}
+      <button className="btn ghost sm" onClick={d.reload}>Atualizar</button>
+    </div>
+  );
+  const when = d.data?.built ? ` · busca ${new Date(d.data.built * 1000).toLocaleString('pt-BR')}` : '';
+  const empty = d.data?.built ? 'Nenhum grupo neste rigor. Tente um rigor mais solto.' : 'Ainda não houve uma busca. Ela roda em segundo plano e não apaga nada.';
+  return (
+    <>
+      <UndoBar onDone={d.reload} />
+      <ImageGroups title={`Similares · ${d.data ? d.data.total_groups : '…'} grupo(s)${when}`} data={d.data} loading={d.loading} canEdit={canEdit} onReload={d.reload} tools={tools} showDismiss empty={empty} />
+    </>
   );
 }
 
