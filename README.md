@@ -32,7 +32,7 @@ Tipos de vídeo suportados: **Lista sem B-roll · Webdoc sem B-roll · Lista de 
 
 ## Painel admin (porta 9123)
 
-Painel local no estilo laravel-admin para administrar a skill: biblioteca de imagens (buscar, filtrar, enviar, baixar por URL, editar, renomear, excluir, lote, duplicatas), assuntos de coleta, banco de dados (inclui console SQL só de leitura), skills (editor com histórico e diff), projetos de vídeo, tarefas com log ao vivo, Git/publicação, usuários, auditoria e configurações.
+Painel local no estilo laravel-admin para administrar a skill: biblioteca de imagens (buscar, filtrar, enviar, baixar por URL, editar, renomear, excluir, lote, duplicatas), assuntos de coleta, banco de dados (inclui console SQL só de leitura), skills (editor de código com histórico, diff e leitura de Markdown), projetos de vídeo, tarefas com log ao vivo, usuários, auditoria e configurações. O commit continua no terminal.
 
 ```bash
 cd admin
