@@ -80,7 +80,7 @@ fi
 # Confere as peças sem as quais nada roda
 missing=0
 for file in engine/assets/js/gsap.min.js engine/assets/fonts/inter-latin-800-normal.woff2 engine/assets/img/avatar.png \
-  engine/assets/img/logo_tux.png engine/assets/sfx/pop.wav engine/scene_head.js engine/stage.html transcribe.py projeto.json; do
+  engine/assets/img/logo_tux.png engine/assets/sfx/pop.wav engine/scene_head.js engine/scene_data.js engine/stage.html transcribe.py projeto.json; do
   if [ ! -s "$project_dir/$file" ]; then
     echo "FALTA $file" >&2
     missing=1

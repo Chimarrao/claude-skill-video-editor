@@ -37,6 +37,8 @@ Sem áudio ainda: `anchors.py narracao.txt` confere as âncoras e `mock_gates.sh
 | `gate_draft.py` | o rascunho montado é o que foi planejado |
 | `brand_names.py` | nomes com logo na base, usados pelo `check.mjs` e pelo aviso de assunto |
 | `config.json`, `style.py` | preferências do canal copiadas da skill; o `style.py` aplica cores, fundo, avatar e fontes |
+| `frame_recording.py`, `engine/frame_recording.mjs` | gravação de sistema real na moldura do canal, com a versão embaixo |
+| `engine/scene_data.js` | kit de dados e siglas, juntado entre o `scene_head.js` e o `scene_body.js` |
 | `gate_real_resolution.py` | 1080p só no nome: vídeo ampliado de 720p ou 480p |
 
 ### Kdenlive (desligado por padrão)
@@ -115,6 +117,32 @@ Na cena, cite o apelido (`'debian'`), a pasta (`'microsoft/windows/10'`, e a mel
 - **Mecanismo** (como algo funciona por dentro): dois nós com `bub`, um fio `wire`, pílulas que vão e voltam com `fly` (pedido, resposta, erro), painel que troca
   de texto com `swap` (senha legível no aparelho, embaralhada no servidor) e `beats` (faixa de batimentos que fica vermelha na queda). Exemplo completo:
   `scene_body_exemplo_mecanismos.js`.
+- **Siglas** `acronym(t0,t1,estilo,partes,[frase,instante])`: toda sigla ou comando abreviado que a fala explica (cd, sudo, grep, SSH, VPN). Partes: `['nc','NCurses',2,'telas no terminal',t('a_x')]`
+  = letras, palavra em inglês, letras acesas (quantas do começo, ou lista de posições), português e o instante da fala. Estilos aprovados, escolher pelo caso: `'open'` (a palavra se abre; até 4 grupos),
+  `'rows'` (uma linha por grupo; até 3, bom para palavras longas), `'prompt'` (digitado no terminal; bom para comando). Variar ao longo do vídeo. Confira a origem da sigla numa fonte antes de escrever.
+- **Dados** (`engine/scene_data.js`): 13 cenas prontas que mostram o dado andando. Todas são `(t0,t1,opções)`; `at:{passo:t('a_x')}` prende um passo à fala e os outros seguem no ritmo padrão.
+  Copie a chamada de `scene_body_exemplo_dados.js` (mostruário, com todas as opções) e troque textos, ícones e tempos. Duração: reserve de 8 a 11 s; falta de tempo vira DROP com os segundos que faltam.
+
+  | Cena | Mostra | Serve para | Passos de `at` |
+  |---|---|---|---|
+  | `roundTrip` | pergunta vai, resposta volta | SSH, site, API | `ask1` `answer1` `ask2`... `end` |
+  | `wiretap` | o mesmo segredo aberto e cifrado, com alguém escutando | Telnet x SSH, Wi-Fi público | `open` `sealed` |
+  | `tunnel` | o dado vira rabisco dentro do túnel | VPN, túnel SSH | `enter` `leave` `back` |
+  | `paintMix` | troca de chaves pela mistura de tintas | Diffie-Hellman | `base` `secret` `trade` `same` |
+  | `keyChallenge` | desafio, assinatura, chave que não sai de casa | SSH, WireGuard, login sem senha | `ask` `sign` `end` |
+  | `layerReuse` | a segunda imagem só baixa o que falta | Docker, OSTree, Flatpak | `first` `reuse` `last` `end` |
+  | `stackCompare` | duas pilhas e o tempo de ligar | VM x container | `stacks` `start` `end` |
+  | `familyTree` | quem nasceu de quem | famílias de distros, forks | `trunk` `leaf1`... `end` |
+  | `peerSync` | um arquivo chega a dois aparelhos | Syncthing, KDE Connect | `first` `second` `end` |
+  | `gatekeeper` | o que serve passa, o resto volta | firewall, AdGuard, fail2ban | `item1`... `end` |
+  | `detour` | caminho barrado e o desvio pela ponte | CGNAT com VPS, proxy | `direct` `blocked` `bridge` `through` `back` `end` |
+  | `stepsOrRamp` | saltos x subida contínua | versão fixa x rolling release | `lines` `end` |
+  | `backupRestore` | copia, perde tudo, recupera | backup, snapshot | `copy` `crash` `restore` `end` |
+
+  Uma cena de dados não repete no mesmo vídeo com os mesmos textos. Números e nomes dentro dela saem da fala.
+- **Comando em sistema real** (vídeo que ensina comando): a fala abre com o terminal desenhado (`term`, `keys`, siglas); quando detalha o comando, corta para a gravação do sistema de verdade.
+  A gravação nunca ocupa a tela toda: `python3 frame_recording.py gravação.mp4` põe na moldura (cantos arredondados, sem borda) com a chamada embaixo: programa e versão na placa, sistema ao lado.
+  Os textos vêm só do `.json` que a máquina filmada gravou junto; sem ele o script para. Tela real em 1080p, letra grande (28 ou mais na gravação, porque a moldura reduz 22%).
 - **Terminal** `term(t0,t1,opts)`: abre no tamanho máximo e rola conforme entram comandos, com a barra lateral. Passos: `{t,cm}` comentário, `{t,cmd,mk,mt}`
   comando com marca-texto no instante `mt`, `{t,out,c:'ok|warn|err|dim'}` saída.
   `term(t('a_x',-.3),t('a_y',-.5),{title:'deploy@servidor: ~',col:GRN,pages:[{lines:[{t:t('a_x'),cmd:'sudo apt update',mk:'apt update',mt:t('a_x',1)}]}]})`

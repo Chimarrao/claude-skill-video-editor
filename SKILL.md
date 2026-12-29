@@ -550,6 +550,7 @@ O usuário reprovou o Motion Canvas ("não está profissional"). O overlay agora
 
 
 ## Motor webdoc (LiberNT, 10/12/2026) — ver `template/webdoc_engine/README.md`
+**Siglas, dados e sistema real (29/12/2026):** sigla ou comando explicado na fala usa `acronym` (3 estilos aprovados, escolher com bom senso); dado indo e voltando, túnel, chaves, camadas, árvore, filtro, desvio e backup têm cena pronta em `engine/scene_data.js`; vídeo que ensina comando abre com o terminal desenhado e, ao detalhar, mostra a gravação do sistema real na moldura com a versão embaixo (`frame_recording.py`). Tabela e exemplos no README do motor.
 Regras aprendidas (gates): velocidade do B-roll conforme o que aparece (ver "Velocidade e clipes de banco"); blocos curtos alternando A (animação no A-roll Linux do kit) / F (B-roll) / P (print com marca-texto);
 fundo e avatar sempre os do kit (loop alpha separado; avatar do pacote de marca removido); whoosh raro (≤ ~12); legendas fora do overlay, em
 trilha de texto nativa do CapCut preservando as do usuário; SFX em trilha separada baixa; reler o rascunho do usuário antes de montar; rodar 1x só.

@@ -12,7 +12,7 @@ source ./env.sh
 
 python3 style.py
 python3 sync_images.py
-cat engine/scene_head.js engine/scene_body.js > engine/scene.js
+cat engine/scene_head.js engine/scene_data.js engine/scene_body.js > engine/scene.js
 node --check engine/scene.js
 
 python3 - "$narration" "$duration" <<'PYTHON'

@@ -185,7 +185,9 @@ class NettopWatch:
         self.pid, self.on_total, self.proc = pid, on_total, None
 
     def start(self):
-        """Começa a leitura."""
+        """Começa a leitura; sem o nettop (fora do macOS), o progresso fica só na estimativa."""
+        if not shutil.which("nettop"):
+            return
         self.proc = subprocess.Popen(["nettop", "-n", "-P", "-x", "-L", "0", "-s", "1", "-p", str(self.pid), "-J", "bytes_out"], stdout=subprocess.PIPE, text=True)
         threading.Thread(target=self._read, daemon=True).start()
 

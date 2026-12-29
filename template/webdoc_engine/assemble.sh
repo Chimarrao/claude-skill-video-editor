@@ -44,7 +44,7 @@ case $? in 0) ;; 2) stop "transcrição incompleta" 2 ;; *) stop "transcrição"
 
 # 2. Visual do config.json; cena = motor + corpo do vídeo; só regrava se mudou, para não invalidar o resto
 python3 style.py || stop "visual do config.json"
-cat engine/scene_head.js engine/scene_body.js > engine/scene.next.js
+cat engine/scene_head.js engine/scene_data.js engine/scene_body.js > engine/scene.next.js
 if ! cmp -s engine/scene.next.js engine/scene.js; then cp engine/scene.next.js engine/scene.js; fi
 rm -f engine/scene.next.js
 node --check engine/scene.js || stop "erro de sintaxe na cena"
