@@ -20,5 +20,6 @@ fi
 range=()
 if [ $# -ge 4 ]; then range=("in=$3" "out=$4"); fi
 # ${range[@]+...}: o bash 3.2 do macOS falha com lista vazia no modo estrito
-"$melt" "$project" ${range[@]+"${range[@]}"} -consumer "avformat:$output" vcodec=libx264 crf=20 preset=veryfast acodec=aac
+# Com o prefixo xml: o melt lê os quadros por segundo do projeto; sem ele, usa 25
+"$melt" "xml:$project" ${range[@]+"${range[@]}"} -consumer "avformat:$output" vcodec=libx264 crf=20 preset=veryfast acodec=aac
 echo "pronto: $output"

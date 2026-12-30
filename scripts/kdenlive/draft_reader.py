@@ -6,7 +6,7 @@ dentro vira um clipe comum na trilha, no instante certo.
 
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 # Marcador que o CapCut usa para a pasta do próprio rascunho
@@ -39,6 +39,7 @@ class Clip:
     fade_in: int = 0
     fade_out: int = 0
     zoom: list = field(default_factory=list)  # keyframes de escala: pares (instante desde o começo do clipe, escala)
+    keyed: bool = False  # fundo verde recortado no CapCut
 
 
 @dataclass
@@ -159,6 +160,7 @@ def segment_clip(segment, material, extras, draft_dir):
         fade_in=int(fade.get("fade_in_duration") or 0),
         fade_out=int(fade.get("fade_out_duration") or 0),
         zoom=scale_keyframes(segment),
+        keyed="chromas" in extras,
     )
 
 
@@ -195,12 +197,13 @@ def flatten_compound(segment, inner_draft, draft_dir):
     return flattened
 
 
-def read_tracks(draft, draft_dir):
+def read_tracks(draft, draft_dir, ready=None):
     """Trilhas de vídeo e áudio de um rascunho, com as composições já achatadas.
 
     Args:
         draft (dict): JSON do rascunho.
         draft_dir (Path): Pasta do rascunho.
+        ready (Optional[dict]): Nome da trilha -> arquivo pronto que entra no lugar das composições dela.
 
     Returns:
         list: As trilhas.
@@ -215,6 +218,9 @@ def read_tracks(draft, draft_dir):
         for segment in raw["segments"]:
             _, material = materials[segment["material_id"]]
             extras = segment_extras(segment, materials)
+            if "drafts" in extras and name in (ready or {}):
+                main.clips.append(replace(segment_clip(segment, material, {}, draft_dir), path=str(ready[name])))
+                continue
             if "drafts" not in extras:
                 main.clips.append(segment_clip(segment, material, extras, draft_dir))
                 continue
@@ -256,11 +262,12 @@ def read_captions(draft):
     return sorted(captions, key=lambda caption: caption.start), style
 
 
-def read_draft(draft_dir):
+def read_draft(draft_dir, ready=None):
     """Lê a pasta de um rascunho do CapCut e devolve a Timeline.
 
     Args:
         draft_dir (Path): Pasta do rascunho.
+        ready (Optional[dict]): Nome da trilha -> arquivo pronto que entra no lugar das composições dela.
 
     Returns:
         Timeline: A linha do tempo.
@@ -273,7 +280,7 @@ def read_draft(draft_dir):
     draft = json.loads(content.read_text(encoding="utf8"))
     canvas = draft["canvas_config"]
     captions, style = read_captions(draft)
-    return Timeline(canvas["width"], canvas["height"], draft.get("fps") or 30.0, draft["duration"], read_tracks(draft, draft_dir), captions, style)
+    return Timeline(canvas["width"], canvas["height"], draft.get("fps") or 30.0, draft["duration"], read_tracks(draft, draft_dir, ready), captions, style)
 
 
 def missing_files(timeline):

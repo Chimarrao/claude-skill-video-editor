@@ -5,16 +5,23 @@ DESLIGADO POR PADRÃO no fluxo da skill. Para ligar: EXPORT_KDENLIVE=1 bash asse
 
 Uso:
     export_kdenlive.py <pasta do rascunho> [--output arquivo.kdenlive] [--replace pasta_antiga=pasta_nova] [--allow-missing]
+                       [--compound trilha=arquivo] [--collect pasta] [--markers arquivo.txt] [--davinci]
 
     --replace        troca o começo dos caminhos, para abrir o projeto em outro computador (pode repetir)
     --allow-missing  gera mesmo com arquivos ausentes (o Kdenlive vai pedir para localizar)
+    --compound       usa um arquivo pronto no lugar da composição de uma trilha (ex.: a vinheta com fundo verde recortado)
+    --collect        copia toda a mídia usada para uma pasta: o projeto deixa de depender do CapCut e do rascunho
+    --markers        marcadores na régua: uma linha por marcador, `segundos=texto`
+    --davinci        grava também um .fcpxml ao lado, para o DaVinci Resolve
 """
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
 import draft_reader
+import fcpxml_writer
 import project_writer
 
 
@@ -35,6 +42,46 @@ def replace_prefix(path, replacements):
     return path
 
 
+def collect_media(timeline, folder):
+    """Copia para uma pasta só a mídia usada e aponta os clipes para as cópias.
+
+    Args:
+        timeline (Timeline): Linha do tempo lida do rascunho.
+        folder (Path): Pasta de destino.
+
+    Returns:
+        int: Quantos arquivos o projeto usa.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    copies = {}
+    for clip in (clip for track in timeline.tracks for clip in track.clips):
+        source = Path(clip.path)
+        if source not in copies:
+            target, number = folder / source.name, 2
+            while target in copies.values():
+                # Dois arquivos diferentes com o mesmo nome
+                target, number = folder / f"{source.stem} {number}{source.suffix}", number + 1
+            copies[source] = target
+            if source.exists() and not (target.exists() and target.stat().st_size == source.stat().st_size):
+                shutil.copyfile(source, target)
+        clip.path = str(copies[source])
+    return len(copies)
+
+
+def read_markers(path):
+    """Lê o arquivo de marcadores.
+
+    Args:
+        path (Optional[Path]): Arquivo com uma linha `segundos=texto` por marcador.
+
+    Returns:
+        list: Pares (segundos, texto).
+    """
+    lines = path.read_text(encoding="utf8").splitlines() if path else []
+    pairs = (line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
+    return [(float(moment), text.strip()) for moment, text in pairs]
+
+
 def main(arguments=None):
     """Lê o rascunho, confere a mídia e grava o projeto. Devolve o código de saída.
 
@@ -49,17 +96,29 @@ def main(arguments=None):
     parser.add_argument("--output", type=Path)
     parser.add_argument("--replace", action="append", default=[], metavar="ANTIGO=NOVO")
     parser.add_argument("--allow-missing", action="store_true")
+    parser.add_argument("--compound", action="append", default=[], metavar="TRILHA=ARQUIVO")
+    parser.add_argument("--collect", type=Path, metavar="PASTA")
+    parser.add_argument("--markers", type=Path, metavar="ARQUIVO")
+    parser.add_argument("--davinci", action="store_true")
     options = parser.parse_args(arguments)
     try:
-        timeline = draft_reader.read_draft(options.draft)
+        timeline = draft_reader.read_draft(options.draft, dict(item.split("=", 1) for item in options.compound))
     except draft_reader.DraftError as error:
         print(f"!! {error}")
         return 1
+    keyed = sorted({clip.path for track in timeline.tracks for clip in track.clips if clip.keyed})
+    if keyed:
+        print("!! fundo verde recortado não é exportado; passe a composição pronta com --compound:\n" + "\n".join(f"  {path}" for path in keyed))
+        return 1
     # Confere antes de trocar os caminhos: os novos podem ser de outro computador
-    missing = draft_reader.missing_files(timeline)
     for track in timeline.tracks:
         for clip in track.clips:
-            clip.path = replace_prefix(clip.path, options.replace)
+            # Uma troca que leva a um arquivo daqui (ex.: a música copiada do CapCut) já vale na conferência
+            moved = replace_prefix(clip.path, options.replace)
+            clip.path = moved if not Path(clip.path).exists() and Path(moved).exists() else clip.path
+    missing = draft_reader.missing_files(timeline)
+    if options.collect and (options.allow_missing or not missing):
+        print(f"mídia copiada: {collect_media(timeline, options.collect.absolute())} arquivos em {options.collect}")
     if missing:
         print(f"arquivos que não existem neste computador ({len(missing)}):")
         print("\n".join(f"  {path}" for path in missing))
@@ -67,7 +126,13 @@ def main(arguments=None):
             print("!! nada foi gravado (use --allow-missing para gerar assim mesmo)")
             return 1
     output = options.output or options.draft / f"{options.draft.name}.kdenlive"
-    created = project_writer.write_project(timeline, options.draft.name, output.absolute(), lambda path: replace_prefix(path, options.replace))
+    markers = read_markers(options.markers)
+    if options.davinci and not missing:
+        print(f"DaVinci Resolve: {fcpxml_writer.write_fcpxml(timeline, options.draft.name, output.with_suffix('.fcpxml').absolute(), lambda path: replace_prefix(path, options.replace), markers)}")
+    for track in timeline.tracks:
+        for clip in track.clips:
+            clip.path = replace_prefix(clip.path, options.replace)
+    created = project_writer.write_project(timeline, options.draft.name, output.absolute(), lambda path: replace_prefix(path, options.replace), markers)
     print(f"Kdenlive: {len(timeline.tracks)} trilhas, {len(timeline.captions)} legendas -> {created[0]}")
     return 0
 

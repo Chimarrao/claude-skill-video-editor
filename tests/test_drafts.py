@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import xml.etree.ElementTree as ElementTree
+from fractions import Fraction
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -18,6 +19,7 @@ from helpers import ROOT, ffmpeg, load, make_tone, make_video, needs_ffmpeg, rea
 from PIL import Image
 
 import draft_reader
+import fcpxml_writer
 import project_writer
 
 captions = load("scripts/capcut/native_captions.py")
@@ -252,12 +254,67 @@ def test_kdenlive_document(tmp_path):
     assert [(item.get("in"), item.get("out")) for item in video.findall("entry")] == [("30", "59"), ("0", "29")]
     names = [item.text for item in root.iter("property") if item.get("name") == "kdenlive:track_name"]
     assert names == ["clips (som)", "clips"]
+    # O perfil certo, uma pasta por trilha no painel e os marcadores na régua
+    settings = {item.get("name"): item.text for item in root.iter("property")}
+    assert settings["kdenlive:docproperties.profile"] == "atsc_1080p_30" and settings["kdenlive:folder.-1.3"] == "clips"
+    marked = project_writer.ProjectWriter(sample_timeline(tmp_path), "V", [(1.5, "Início")]).build()
+    guides = next(item.text for item in marked.iter("property") if item.get("name") == "kdenlive:sequenceproperties.guides")
+    assert json.loads(guides) == [{"comment": "Início", "pos": 45, "type": 0}]
     resources = [item.text for item in root.iter("property") if item.get("name") == "resource"]
     assert f"2:{tmp_path}/a.mp4" in resources
     assert len(playlists["main_bin"].findall("entry")) == 2
     # Toda referência do documento existe
     known = {item.get("id") for item in root.iter() if item.get("id")}
     assert all(item.get("producer") in known for item in root.iter() if item.tag in ("entry", "track"))
+
+
+def test_fcpxml_document(tmp_path):
+    """DaVinci Resolve: tempo em fração, velocidade no tempo já acelerado, uma trilha por nível, volume, zoom e marcador."""
+    timeline = sample_timeline(tmp_path)
+    timeline.tracks[0].clips[0].zoom = [(0, 1.0), (MICRO, 1.05)]
+    timeline.tracks.append(draft_reader.Track("voz", "audio", [draft_reader.Clip(str(tmp_path / "voz ção.wav"), 0, 2 * MICRO, 0, volume=0.5)]))
+
+    def probe(path):
+        """Dados inventados: vídeo de 25 quadros sem som ou áudio puro.
+
+        Args:
+            path (str): Caminho.
+
+        Returns:
+            dict: Os dados.
+        """
+        sound = path.endswith(".wav")
+        return {"duration": Fraction(10), "rate": None if sound else Fraction(25), "width": 1920, "height": 1080, "channels": 2 if sound else 0, "sample_rate": "48000"}
+
+    output = fcpxml_writer.write_fcpxml(timeline, "V", tmp_path / "v.fcpxml", lambda path: path.replace(str(tmp_path), "/Mac"), [(1.5, "Início")], probe)
+    root = ElementTree.parse(output).getroot()
+    base = root.find(".//gap")
+    fast, normal, voice = base.findall("asset-clip")
+    assert base.get("duration") == "5s" and root.find(".//sequence").get("duration") == "5s"
+    assert (fast.get("offset"), fast.get("start"), fast.get("duration"), fast.get("lane")) == ("1s", "1s", "1s", "1")
+    assert [(point.get("time"), point.get("value")) for point in fast.find("timeMap")] == [("0s", "0s"), ("5s", "10s")]
+    assert [frame.get("time") for frame in fast.iter("keyframe")] == ["1s", "2s"]
+    assert fast.find("conform-rate") is not None and normal.find("timeMap") is None
+    # B-roll sem som não ganha volume; a narração, sim
+    assert normal.find("adjust-volume") is None and voice.find("adjust-volume").get("amount") == "-6.02dB" and voice.get("lane") == "-1"
+    assert base.find("marker").get("start") == "3/2s"
+    sources = [asset.get("src") for asset in root.iter("asset")]
+    assert sources == ["file:///Mac/a.mp4", "file:///Mac/voz%20%C3%A7%C3%A3o.wav"]
+
+
+def test_collect_and_ready_compound(tmp_path):
+    """A mídia vai para uma pasta só, sem trocar arquivos de mesmo nome, e os marcadores vêm do arquivo de texto."""
+    exporter = load("scripts/kdenlive/export_kdenlive.py")
+    clips = []
+    for folder, content in (("um", "a"), ("dois", "bb")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "x.mp4").write_text(content)
+        clips.append(draft_reader.Clip(str(tmp_path / folder / "x.mp4"), 0, MICRO, 0))
+    timeline = draft_reader.Timeline(1920, 1080, 30, MICRO, [draft_reader.Track("clips", "video", clips)], [], {})
+    assert exporter.collect_media(timeline, tmp_path / "midia") == 2
+    assert [Path(clip.path).name for clip in clips] == ["x.mp4", "x 2.mp4"] and Path(clips[1].path).read_text() == "bb"
+    (tmp_path / "m.txt").write_text("# notas\n1.5=Início\n", encoding="utf8")
+    assert exporter.read_markers(tmp_path / "m.txt") == [(1.5, "Início")] and exporter.read_markers(None) == []
 
 
 @needs_ffmpeg

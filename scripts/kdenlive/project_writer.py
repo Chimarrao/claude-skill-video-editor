@@ -4,6 +4,7 @@ Cada trilha do CapCut vira uma trilha com o mesmo nome, na mesma ordem. Som de c
 própria, como o Kdenlive faz.
 """
 
+import json
 import math
 import uuid
 import xml.etree.ElementTree as ElementTree
@@ -22,6 +23,8 @@ SILENT = 0.001
 ALPHA_SUFFIXES = (".mov",)
 # Código de "rgba" no MLT
 MLT_RGBA = 2
+# Perfis prontos do MLT, por quadros por segundo, para um quadro de 1920x1080
+PROFILES = {24: "atsc_1080p_24", 25: "atsc_1080p_25", 30: "atsc_1080p_30", 50: "atsc_1080p_50", 60: "atsc_1080p_60"}
 # Altura de referência do libass para arquivos .srt
 SUBTITLE_REFERENCE_HEIGHT = 288
 
@@ -166,14 +169,18 @@ def subtitle_style(style):
 class ProjectWriter:
     """Monta o documento do Kdenlive peça por peça."""
 
-    def __init__(self, timeline, name):
+    def __init__(self, timeline, name, markers=()):
         """`timeline` é a linha do tempo neutra; `name` é o nome da sequência.
 
         Args:
             timeline (Timeline): Linha do tempo lida do rascunho.
             name (str): Nome da sequência.
+            markers (list): Pares (segundos, texto) dos marcadores da régua.
         """
         self.timeline = timeline
+        self.markers = markers
+        # Caminho do arquivo -> pasta dele no painel do projeto
+        self.folders = {}
         self.name = name
         self.fps = timeline.fps
         # Duração total em quadros
@@ -346,6 +353,9 @@ class ProjectWriter:
         """
         audio, video = [], []
         for track in self.timeline.tracks:
+            for clip in track.clips:
+                self.folders.setdefault(clip.path, track.name)
+        for track in self.timeline.tracks:
             if track.kind == "audio":
                 audio.append((track.name, track.clips))
                 continue
@@ -353,7 +363,8 @@ class ProjectWriter:
             audible = [clip for clip in track.clips if clip.volume > SILENT and not clip.is_image]
             if audible:
                 audio.append((f"{track.name} (som)", audible))
-        return audio, video
+        # No arquivo a primeira trilha de som é a de baixo: invertida, a narração fica colada na imagem
+        return audio[::-1], video
 
     def add_black(self):
         """Trilha preta do fundo, obrigatória no Kdenlive."""
@@ -374,6 +385,7 @@ class ProjectWriter:
             ("kdenlive:uuid", self.sequence_id), ("kdenlive:clipname", self.name), ("kdenlive:sequenceproperties.hasAudio", 1), ("kdenlive:sequenceproperties.hasVideo", 1),
             ("kdenlive:sequenceproperties.activeTrack", len(audio_ids)), ("kdenlive:sequenceproperties.tracksCount", len(audio_ids) + len(video_ids)),
             ("kdenlive:sequenceproperties.documentuuid", self.sequence_id), ("kdenlive:duration", self.length), ("kdenlive:maxduration", self.length),
+            ("kdenlive:sequenceproperties.guides", json.dumps([{"comment": text, "pos": round(moment * self.fps), "type": 0} for moment, text in self.markers], ensure_ascii=False)),
             ("kdenlive:producer_type", 17), ("kdenlive:id", 3), ("kdenlive:clip_type", 0), ("kdenlive:folderid", 2),
         ):
             set_property(sequence, name, value)
@@ -403,6 +415,9 @@ class ProjectWriter:
     def add_bin(self):
         """Lista de clipes do projeto (painel "Project Bin") e as propriedades do documento."""
         entries = []
+        names = list(dict.fromkeys(self.folders.values()))
+        # 2 é a pasta das sequências
+        numbers = {name: index for index, name in enumerate(names, start=3)}
         for path, number in self.bin_ids.items():
             identifier = f"bin{number}"
             producer = ElementTree.SubElement(self.root, "producer", id=identifier)
@@ -413,7 +428,7 @@ class ProjectWriter:
                 set_property(producer, "length", self.length)
             declare_alpha(producer, path)
             set_property(producer, "kdenlive:id", number)
-            set_property(producer, "kdenlive:folderid", -1)
+            set_property(producer, "kdenlive:folderid", numbers.get(self.folders.get(path), -1))
             entries.append(identifier)
         project_bin = ElementTree.SubElement(self.root, "playlist", id="main_bin")
         for name, value in (
@@ -422,6 +437,11 @@ class ProjectWriter:
             ("kdenlive:docproperties.documentid", str(uuid.uuid4().int)[:13]), ("xml_retain", 1),
         ):
             set_property(project_bin, name, value)
+        profile = PROFILES.get(self.fps) if (self.timeline.width, self.timeline.height) == (1920, 1080) else None
+        if profile:
+            set_property(project_bin, "kdenlive:docproperties.profile", profile)
+        for name, number in numbers.items():
+            set_property(project_bin, f"kdenlive:folder.-1.{number}", name)
         for identifier in (self.sequence_id, *entries):
             ElementTree.SubElement(project_bin, "entry", producer=identifier)
 
@@ -447,7 +467,7 @@ class ProjectWriter:
         return self.root
 
 
-def write_project(timeline, name, output, translate_path=str):
+def write_project(timeline, name, output, translate_path=str, markers=()):
     """Grava o projeto e, ao lado, as legendas com o nome que o Kdenlive espera. Devolve os arquivos criados.
 
     `translate_path` converte o caminho das legendas para o do computador onde o projeto vai abrir.
@@ -457,6 +477,7 @@ def write_project(timeline, name, output, translate_path=str):
         name (str): Nome da sequência.
         output (Path): Onde gravar.
         translate_path (Callable): Converte um caminho para o do computador de destino.
+        markers (list): Pares (segundos, texto) dos marcadores da régua.
 
     Returns:
         list: Os arquivos criados.
@@ -468,7 +489,7 @@ def write_project(timeline, name, output, translate_path=str):
         subtitle_path = output.with_name(output.name + ".srt")
         subtitle_path.write_text(srt_text(timeline.captions), encoding="utf8")
         created.append(subtitle_path)
-    root = ProjectWriter(timeline, name).build(translate_path(str(subtitle_path)) if subtitle_path else None)
+    root = ProjectWriter(timeline, name, markers).build(translate_path(str(subtitle_path)) if subtitle_path else None)
     ElementTree.indent(root, " ")
     ElementTree.ElementTree(root).write(output, encoding="utf-8", xml_declaration=True)
     return created
