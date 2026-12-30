@@ -309,6 +309,13 @@ def test_stock_clips_in_sequence():
     assert [clip["t"] for clip, _ in stock_use.in_sequence(pairs)] == [104]
 
 
+def test_stock_clips_need_a_reason():
+    """Clipe sem motivo reprova e mostra a fala do trecho; motivo vazio não vale."""
+    clips, words = [{"t": 10, "dur": 4, "src": "A"}, {"t": 30, "dur": 4, "src": "B"}], [{"w": "agiliza", "s": 31, "e": 32}, {"w": "fora", "s": 40, "e": 41}]
+    problems = stock_use.without_reason(clips, [(10.4, "fala de cansaço"), (30, " ")], words)
+    assert [clip["src"] for clip, _ in problems] == ["B"] and "«agiliza»" in problems[0][1]
+
+
 def test_speed_follows_what_is_on_screen():
     """Banco e gente mais devagar; a velocidade escrita na dica manda."""
     rules = timeline.FootageRules({"T": "abcdefghijk", "B": "banco_de_luzes", "P": "lmnopqrstuv"}, [(0, "T", 5), (10, "B", 0), (20, "P", 0), (30, "T", 50, 1.2)], people={"P"})

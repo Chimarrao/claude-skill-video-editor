@@ -27,7 +27,7 @@ Sem áudio ainda: `anchors.py narracao.txt` confere as âncoras e `mock_gates.sh
 | `build.py`, `make_spec.py`, `postprocess_draft.py` | plano; receita do CapCut; trilhas, avatar, efeitos e legendas |
 | `sync_images.py` | copia do catálogo as imagens citadas na cena e mede cada uma |
 | `page_camera.py` | aproximação do print de página, sem cortar texto |
-| `gate_stock_use.py` | clipe de banco repetido ou em sequência |
+| `gate_stock_use.py` | clipe de banco repetido, em sequência ou sem motivo ligado à fala |
 | `gate_broll_quality.py`, `gate_burned_text.py` | resolução; texto, selo e rabisco de terceiros |
 | `gate_static_clips.py`, `gate_edge_strips.py` | clipe parado; barra de máquina virtual sobrando na borda |
 | `transitions.py`, `engine/transitions.js`, `engine/rtrans.mjs` | transições do vídeo, numa trilha própria: onde entram, o desenho e a gravação |

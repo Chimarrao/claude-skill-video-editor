@@ -1,0 +1,31 @@
+<!doctype html><meta charset=utf8><style>
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;overflow:hidden;background:#000 url(fundo.png);font-family:Inter,"Liberation Sans",sans-serif}
+#win{position:absolute;left:212px;top:38px;width:1497px;height:842px;border-radius:20px;overflow:hidden;box-shadow:0 24px 70px #000b}
+.t{position:absolute;inset:0;font:38px/64px "DejaVu Sans Mono";padding:68px 34px 0;white-space:pre}
+.bar{position:absolute;left:0;top:0;width:100%;height:42px;display:flex;align-items:center;justify-content:center;font:600 18px Inter,"Liberation Sans"}
+.bar i{position:absolute;right:20px;width:16px;height:16px;border-radius:50%}
+.cur{display:inline-block;width:22px;height:45px;vertical-align:-9px}
+b{font-weight:700}#edge{position:absolute;top:0;width:5px;height:100%;background:#fff;box-shadow:0 0 26px 7px #fff9}
+.seg{display:inline-block;height:52px;line-height:52px;padding:0 28px 0 20px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)}
+.seg+.seg{margin-left:-13px;padding-left:28px}
+#lab{position:absolute;left:212px;top:918px;height:126px;display:flex;align-items:center}
+#chip{background:#ffae00;color:#111;font:54px "DejaVu Sans Mono";height:126px;border-radius:12px;padding:0 38px;display:flex;align-items:center;overflow:hidden}
+#sw{display:flex;gap:16px;margin-left:36px}#sw i{width:52px;height:52px;border-radius:50%;border:3px solid #fff3}
+</style><div id=win></div><div id=lab><div id=chip></div><div id=sw></div></div><script>
+const T=[
+{n:'Padrão',bg:'#2b2b2f',bar:'#da2a2a',bf:'#fff',fg:'#f2f2f2',dir:'#729fcf',k:'#f2f2f2',s:'#c4a000',c:'#f2f2f2',p:'<b style="color:#8ae234">lucas@mint</b>:<b style="color:#729fcf">~</b>$ ',sw:['#2b2b2f','#8ae234','#729fcf','#c4a000','#f2f2f2']},
+{n:'Dracula',bg:'#282a36',bar:'#44475a',bf:'#f8f8f2',fg:'#f8f8f2',dir:'#bd93f9',k:'#ff79c6',s:'#f1fa8c',c:'#50fa7b',p:'<b style="color:#50fa7b">➜</b>  <b style="color:#8be9fd">~</b> ',sw:['#282a36','#bd93f9','#ff79c6','#50fa7b','#8be9fd']},
+{n:'Solarized',bg:'#fdf6e3',bar:'#eee8d5',bf:'#586e75',fg:'#586e75',dir:'#268bd2',k:'#859900',s:'#2aa198',c:'#cb4b16',p:'<b style="color:#268bd2">lucas</b> <b style="color:#b58900">~</b> <b style="color:#d33682">❯</b> ',sw:['#fdf6e3','#268bd2','#859900','#cb4b16','#d33682']},
+{n:'Gruvbox',bg:'#282828',bar:'#3c3836',bf:'#ebdbb2',fg:'#ebdbb2',dir:'#83a598',k:'#fb4934',s:'#b8bb26',c:'#fabd2f',p:'<span class=seg style="background:#d79921;color:#282828"><b>lucas</b></span><span class=seg style="background:#458588;color:#ebdbb2"><b>~</b></span> ',sw:['#282828','#fabd2f','#83a598','#fb4934','#b8bb26']}];
+const S=[0,2,3.75,5.5],D=.75,win=document.getElementById('win');
+T.forEach((t,i)=>{const e=document.createElement('div');e.className='t';e.id='t'+i;e.style.background=t.bg;e.style.color=t.fg;const d=x=>`<b style="color:${t.dir}">${x}</b>`,al=(a,v)=>`<span style="color:${t.k}">alias</span> ${a}=<span style="color:${t.s}">'${v}'</span>`;
+e.innerHTML=`<div class=bar style="background:${t.bar};color:${t.bf}">lucas@mint: ~<i style="background:${t.c}"></i></div>${t.p}ls\n${d('Documentos')}  ${d('Downloads')}  ${d('Imagens')}  ${d('Músicas')}  ${d('Vídeos')}\n\n${t.p}alias\n${al('atualizar','sudo apt update &amp;&amp; sudo apt upgrade')}\n${al('ll','ls -alF')}\n${al('la','ls -A')}\n${al('..','cd ..')}\n\n${t.p}<span class=ty></span><span class=cur style="background:${t.c}"></span>`;win.append(e)});
+const ed=document.createElement('div');ed.id='edge';win.append(ed);
+const ez=x=>x<0?0:x>1?1:x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;let shown=-1;
+function seek(t){ed.style.display='none';let cur=0;
+ T.forEach((_,i)=>{const p=i?ez((t-S[i])/D):1,e=document.getElementById('t'+i);e.style.clipPath=`inset(0 ${100-p*100}% 0 0)`;if(p>0&&p<1){ed.style.display='block';ed.style.left=p*1497-2+'px'}if(p>=.5)cur=i});
+ if(cur!==shown){shown=cur;chip.innerHTML=T[cur].n;sw.innerHTML=T[cur].sw.map(c=>`<i style="background:${c}"></i>`).join('')}
+ const c=cur?S[cur]+D/2:-1,u=c<0?1:Math.min(1,Math.max(0,(t-c)/.3));chip.style.color=`rgba(17,17,17,${u})`;[...sw.children].forEach((x,i)=>{const v=c<0?1:Math.min(1,Math.max(0,(t-c-i*.05)/.22));x.style.transform=`scale(${ez(v)})`});
+ const txt='atualizar',n=Math.max(0,Math.min(txt.length,Math.floor((t-6.45)/.085)));document.querySelectorAll('.ty').forEach(x=>x.textContent=txt.slice(0,n));
+ document.querySelectorAll('.cur').forEach(x=>x.style.opacity=(n>0&&n<txt.length)||Math.floor(t/.53)%2==0?1:0)}
+</script>

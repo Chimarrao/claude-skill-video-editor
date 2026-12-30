@@ -1,0 +1,30 @@
+<!doctype html><meta charset=utf8><style>
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;overflow:hidden;background:#000 url(fundo.png);font-family:Inter,"Liberation Sans",sans-serif;color:#fff}
+#ti{position:absolute;top:110px;width:100%;text-align:center;font:800 60px/1.2 Inter}
+#r{position:absolute;top:262px;left:0;width:1920px;display:flex;justify-content:center}
+.g{display:flex}.c{display:flex;flex-direction:column;align-items:center}
+.k{height:118px;border-radius:16px;padding:0 22px;font:700 36px/118px "DejaVu Sans Mono";white-space:pre;color:#0d1512;box-shadow:0 14px 34px #0009}
+.d{margin-top:20px;font:600 28px/36px Inter;color:#dfe7e3;white-space:nowrap}
+.p{width:62px;height:118px;display:flex;align-items:center;justify-content:center;font:700 58px "DejaVu Sans Mono";color:#ffae00}
+#ar{position:absolute;left:942px;top:476px}
+#w{position:absolute;left:480px;top:590px;width:960px;height:360px;border-radius:20px;background:#2b2b2f;box-shadow:0 24px 70px #000b;overflow:hidden}
+.bar{height:46px;background:#3a3a40;font:600 21px/46px Inter;text-align:center;color:#ddd}
+.o{position:absolute;left:34px;display:flex;align-items:center;font:700 42px "DejaVu Sans Mono";height:60px}.o span{width:110px;text-align:right;color:#cfd6d3;font-weight:400}.o b{width:170px;padding-left:34px}.o i{display:block;height:40px;border-radius:8px}
+</style><div id=ti>Qual comando você mais usa?</div><div id=r></div>
+<svg id=ar width=36 height=100 viewBox="0 0 36 100"><path id=al d="M18 2V76" stroke="#8ae234" stroke-width=7 stroke-linecap=round fill=none /><path id=ah d="M2 70L18 98L34 70Z" fill="#8ae234"/></svg>
+<div id=w><div class=bar>Resultado</div></div><script>
+const $=i=>document.getElementById(i),cl=x=>Math.min(1,Math.max(0,x)),ez=x=>1-Math.pow(1-cl(x),3);
+const B=[['history','o histórico','#8ae234',.1],["awk '{print $2}'",'só o nome','#6fb7ff',.85],['sort','em ordem','#ffb454',1.3],['uniq -c','conta cada um','#ff8fa3',1.75],['sort -rn','maior primeiro','#ffb454',2.2],['head -3','os 3 primeiros','#c9a6ff',2.65]];
+B.forEach((b,i)=>$('r').innerHTML+=`<div class=g>${i?'<div class=p>|</div>':''}<div class=c><div class=k style="background:${b[2]}">${b[0]}</div><div class=d>${b[1]}</div></div></div>`);
+const R=[['214','ls','#8ae234',214],['158','cd','#6fb7ff',158],['97','sudo','#ffb454',97]];
+R.forEach((x,i)=>$('w').innerHTML+=`<div class=o style="top:${76+i*88}px"><span>${x[0]}</span><b style="color:${x[2]}">${x[1]}</b><i style="background:${x[2]}"></i></div>`);
+const gs=[...document.querySelectorAll('.g')],os=[...document.querySelectorAll('.o')],S=3.25,O=3.7;
+function seek(t){
+ const e=ez(t/.4);$('ti').style.opacity=e;$('ti').style.transform=`translateY(${(1-e)*-24}px)`;
+ gs.forEach((g,i)=>{const s=B[i][3],u=(t-s)/.38,m=ez(u);g.style.opacity=cl(u*2.5);g.style.transform=`translateX(${(1-m)*150}px)`;
+  const k=g.querySelector('.k'),h=cl((t-s-.3)/.12)*(1-cl((t-s-.42)/.3)),f=S+(-.15+i*.06),z=cl((t-f)/.1)*(1-cl((t-f-.1)/.3)),q=Math.max(h,z);k.style.filter=`brightness(${1+.35*q})`;k.style.transform=`scale(${1+.05*q})`;
+  const p=g.querySelector('.p');if(p)p.style.transform=`scale(${1+.3*q})`});
+ const a=cl((t-S-.15)/.3);$('al').setAttribute('stroke-dasharray',`${a*74} 200`);$('al').style.opacity=a>0?1:0;$('ah').style.opacity=cl((a-.7)*4);
+ const w=ez((t-O+.15)/.4);$('w').style.opacity=w;$('w').style.transform=`translateY(${(1-w)*40}px)`;
+ os.forEach((o,i)=>{const v=ez((t-O-.1-i*.14)/.45);o.style.opacity=cl(v*2);o.querySelector('i').style.width=v*R[i][3]/214*560+'px'})}
+</script>

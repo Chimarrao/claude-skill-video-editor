@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Gate do uso de clipes prontos de banco (Shutterstock, Pixabay): repetição no mesmo vídeo e clipes de banco em sequência.
+"""Gate do uso de clipes prontos de banco (Shutterstock, Pixabay): repetição, clipes em sequência e clipe que não diz nada.
 
 Regras do usuário (29/12/2026):
 - o mesmo clipe não volta; só em vídeo de mais de 10 min, e só um do começo que reaparece no fim;
-- dois seguidos é para caso pontual, três quase nunca: entre eles vai tela gravada, trecho de vídeo ou animação.
+- dois seguidos é para caso pontual, três quase nunca: entre eles vai tela gravada, trecho de vídeo ou animação;
+- (30/12/2026) clipe genérico não tapa buraco: cada um precisa de um motivo ligado à fala. Sem motivo, vai animação ou tela
+  que mostre o que está sendo dito. O gate mostra a fala do trecho para ajudar a decidir.
 
 Uso: gate_stock_use.py
 Saída: 0 = ok · 1 = há problema. Escolha de propósito: STOCK_OK = {'a_ancora'} no blocks.py, com a âncora do clipe.
+Motivo de cada clipe: STOCK_WHY = {'a_ancora': 'fala de cansaço, homem cansado'}.
 """
 
 import anchors
@@ -68,6 +71,34 @@ def in_sequence(clips):
     return problems + [(run[1], f"dupla de clipes de banco número {number} (máximo {MAX_PAIRS})") for number, run in enumerate(pairs, start=1) if number > MAX_PAIRS]
 
 
+def spoken_text(words, clip):
+    """O que é dito enquanto o clipe está na tela.
+
+    Args:
+        words (list): Palavras da transcrição.
+        clip (dict): Clipe do plano.
+
+    Returns:
+        str: O texto.
+    """
+    return " ".join(word["w"].strip() for word in words if clip["t"] - 0.3 <= word["s"] < clip["t"] + clip["dur"])
+
+
+def without_reason(clips, reasons, words):
+    """Clipes de banco sem motivo escrito.
+
+    Args:
+        clips (list): Clipes de banco do plano, em ordem.
+        reasons (list): Pares (instante, motivo).
+        words (list): Palavras da transcrição.
+
+    Returns:
+        list: Pares (clipe, problema), com a fala do trecho.
+    """
+    explained = [moment for moment, reason in reasons if reason.strip()]
+    return [(clip, f"sem motivo (STOCK_WHY). Mostrar a fala: «{spoken_text(words, clip)}»") for clip in clips if not any(abs(clip["t"] - moment) <= ANCHOR_REACH for moment in explained)]
+
+
 def main():
     """Confere o plano.
 
@@ -78,9 +109,12 @@ def main():
 
     plan = project.read_json(project.ANIMATION_DIR / "plan.json")
     clips = [clip for clip in plan["clips"] if timeline.is_stock(blocks.SRC[clip["src"]])]
-    times, _ = anchors.resolve_times(anchors.load_anchors(), anchors.load_words())
+    words = anchors.load_words()
+    times, _ = anchors.resolve_times(anchors.load_anchors(), words)
     accepted = [anchors.parse_time(anchor, times) for anchor in getattr(blocks, "STOCK_OK", ())]
     problems = [(clip, reason) for clip, reason in repeated(clips, plan["end"]) + in_sequence(clips) if not any(abs(clip["t"] - moment) <= ANCHOR_REACH for moment in accepted)]
+    reasons = [(anchors.parse_time(anchor, times), reason) for anchor, reason in getattr(blocks, "STOCK_WHY", {}).items()]
+    problems += without_reason(clips, reasons, words)
     for clip, reason in sorted(problems, key=lambda item: item[0]["t"]):
         print(f"  !! {clip['t']:.1f}s, fonte {clip['src']} ({blocks.SRC[clip['src']]}): {reason}")
     total, stock = sum(clip["dur"] for clip in plan["clips"]), sum(clip["dur"] for clip in clips)

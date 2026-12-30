@@ -54,7 +54,7 @@ if outdated .plan_ok engine/scene.js engine/estilo.js blocks.py anchors.txt tran
   need_time 30
   rm -f .plan_ok
   python3 build.py || stop "build.py"
-  python3 gate_stock_use.py || stop "clipe de banco repetido ou em sequência: trocar por tela, trecho de vídeo ou animação (ou STOCK_OK no blocks.py)"
+  python3 gate_stock_use.py || stop "clipe de banco repetido, em sequência ou sem motivo: mostrar o que a fala diz, com animação ou tela (ou STOCK_OK/STOCK_WHY no blocks.py)"
   touch .plan_ok
 fi
 
