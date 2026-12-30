@@ -113,7 +113,7 @@ class FcpxmlWriter:
         if key not in self.formats:
             self.formats[key] = f"r{len(self.formats) + 1}" if self.formats else SEQUENCE_FORMAT
             details = {"id": self.formats[key], "frameDuration": seconds(1 / rate), "width": str(width), "height": str(height), "colorSpace": "1-1-1 (Rec. 709)"}
-            if (width, height, rate) in ((1920, 1080, 30), (1920, 1080, 25)):
+            if (width, height, rate) in ((1920, 1080, 25), (1920, 1080, 30), (1920, 1080, 60)):
                 details["name"] = f"FFVideoFormat1080p{rate}"
             ElementTree.SubElement(self.resources, "format", details)
         return self.formats[key]

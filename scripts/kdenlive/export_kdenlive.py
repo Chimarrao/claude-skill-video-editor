@@ -5,7 +5,7 @@ DESLIGADO POR PADRÃO no fluxo da skill. Para ligar: EXPORT_KDENLIVE=1 bash asse
 
 Uso:
     export_kdenlive.py <pasta do rascunho> [--output arquivo.kdenlive] [--replace pasta_antiga=pasta_nova] [--allow-missing]
-                       [--compound trilha=arquivo] [--collect pasta] [--markers arquivo.txt] [--davinci]
+                       [--compound trilha=arquivo] [--collect pasta] [--markers arquivo.txt] [--davinci] [--fps 60]
 
     --replace        troca o começo dos caminhos, para abrir o projeto em outro computador (pode repetir)
     --allow-missing  gera mesmo com arquivos ausentes (o Kdenlive vai pedir para localizar)
@@ -13,6 +13,7 @@ Uso:
     --collect        copia toda a mídia usada para uma pasta: o projeto deixa de depender do CapCut e do rascunho
     --markers        marcadores na régua: uma linha por marcador, `segundos=texto`
     --davinci        grava também um .fcpxml ao lado, para o DaVinci Resolve
+    --fps            quadros por segundo do projeto; sem ele, os do rascunho
 """
 
 import argparse
@@ -68,6 +69,20 @@ def collect_media(timeline, folder):
     return len(copies)
 
 
+def change_rate(timeline, fps):
+    """Troca os quadros por segundo sem mexer nos cortes: antes, prende cada corte no quadro do rascunho.
+
+    Args:
+        timeline (Timeline): Linha do tempo lida do rascunho.
+        fps (float): Quadros por segundo novos.
+    """
+    frame = draft_reader.MICROSECONDS / timeline.fps
+    for clip in (clip for track in timeline.tracks for clip in track.clips):
+        start, end = round(clip.start / frame) * frame, round((clip.start + clip.duration) / frame) * frame
+        clip.start, clip.duration = start, end - start
+    timeline.fps = fps
+
+
 def read_markers(path):
     """Lê o arquivo de marcadores.
 
@@ -100,12 +115,15 @@ def main(arguments=None):
     parser.add_argument("--collect", type=Path, metavar="PASTA")
     parser.add_argument("--markers", type=Path, metavar="ARQUIVO")
     parser.add_argument("--davinci", action="store_true")
+    parser.add_argument("--fps", type=float, metavar="N")
     options = parser.parse_args(arguments)
     try:
         timeline = draft_reader.read_draft(options.draft, dict(item.split("=", 1) for item in options.compound))
     except draft_reader.DraftError as error:
         print(f"!! {error}")
         return 1
+    if options.fps:
+        change_rate(timeline, options.fps)
     keyed = sorted({clip.path for track in timeline.tracks for clip in track.clips if clip.keyed})
     if keyed:
         print("!! fundo verde recortado não é exportado; passe a composição pronta com --compound:\n" + "\n".join(f"  {path}" for path in keyed))

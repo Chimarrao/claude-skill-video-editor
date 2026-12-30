@@ -298,8 +298,22 @@ def test_fcpxml_document(tmp_path):
     # B-roll sem som não ganha volume; a narração, sim
     assert normal.find("adjust-volume") is None and voice.find("adjust-volume").get("amount") == "-6.02dB" and voice.get("lane") == "-1"
     assert base.find("marker").get("start") == "3/2s"
+    # Em 60 quadros os instantes são os mesmos; muda só a grade
+    timeline.fps = 60
+    faster = ElementTree.parse(fcpxml_writer.write_fcpxml(timeline, "V", tmp_path / "v60.fcpxml", probe=probe)).getroot()
+    assert faster.find(".//format").get("frameDuration") == "1/60s"
+    assert [clip.get("offset") for clip in faster.iter("asset-clip")] == [clip.get("offset") for clip in root.iter("asset-clip")]
     sources = [asset.get("src") for asset in root.iter("asset")]
     assert sources == ["file:///Mac/a.mp4", "file:///Mac/voz%20%C3%A7%C3%A3o.wav"]
+
+
+def test_change_rate_keeps_the_cuts():
+    """De 30 para 60 quadros, um corte um pouco fora do quadro não vira fresta entre dois clipes."""
+    exporter = load("scripts/kdenlive/export_kdenlive.py")
+    clips = [draft_reader.Clip("a", 0, 1_010_000, 0), draft_reader.Clip("b", 990_000, MICRO, 0)]
+    timeline = draft_reader.Timeline(1920, 1080, 30, 2 * MICRO, [draft_reader.Track("clips", "video", clips)], [], {})
+    exporter.change_rate(timeline, 60)
+    assert timeline.fps == 60 and clips[0].start + clips[0].duration == pytest.approx(MICRO) == clips[1].start
 
 
 def test_collect_and_ready_compound(tmp_path):
