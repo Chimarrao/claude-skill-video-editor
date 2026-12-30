@@ -612,5 +612,6 @@ O usuário não informa o tipo de edição: a skill lê o roteiro e escolhe/mist
   - Incluir: `stock-add ARQUIVO --subject TEMA --title TÍTULO --description ... --tags ... --source BANCO`. Abaixo de Full HD, só com `--exception MOTIVO`. **Assista antes de descrever** (folha de contato).
   - Entram **só vídeos de stock**; cortes de B-roll do YouTube ainda não.
   - Quanto usar: num webdoc, de 1 a 3 no máximo; em documentário e trecho conceitual, à vontade.
+  - **Reprovados pelo usuário** (não usar, nem copiando de novo do HD de stock): Shutterstock 3404701167, o homem de camisa branca andando de costas num corredor de servidores (30/12/2026).
   - **Nunca apague vídeos** nem use `free` ou `stock-remove`: liberar espaço é decisão do usuário, no painel.
 - **Nuvem**: imagens vão para o Backblaze (`scripts/backup/backup_assets.py`); vídeos, só para o Telegram, por botão no painel (`scripts/backup/sync_videos.py`). A API do Telegram Drive falha bastante: os scripts já tentam de novo, continuam downloads pela metade e conferem o conteúdo. Não faça chamadas diretas a ela.
