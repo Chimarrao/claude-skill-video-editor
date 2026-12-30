@@ -3,12 +3,13 @@ import {Link} from 'react-router-dom';
 import {api} from '../api.js';
 import {Badge, Box, Empty, Spinner, fmtBytes, fmtNum, fmtTime, useAsync, useConfirm} from '../components/ui.jsx';
 import {UploadProgress} from '../components/upload-progress.jsx';
-import {confirmGitPush, useStartJob} from './Jobs.jsx';
+import {useStartJob} from '../components/job-log.jsx';
+import {confirmGitPush} from './Jobs.jsx';
 
 function GitBox({user}) {
-  const start = useStartJob();
   const confirm = useConfirm();
   const git = useAsync(() => api('/api/git/status'), []);
+  const start = useStartJob(git.reload);
   if (!git.data) return null;
   const data = git.data;
   const push = async () => {
@@ -31,9 +32,9 @@ function GitBox({user}) {
 }
 
 export default function Backups({user}) {
-  const start = useStartJob();
   const canEdit = user.role !== 'viewer';
   const {data, error, reload} = useAsync(() => api('/api/backups'), []);
+  const start = useStartJob(reload);
   if (error) return <Empty>{error.message}</Empty>;
   if (!data) return <Spinner />;
   const {backblaze, telegram} = data;

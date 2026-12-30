@@ -38,11 +38,12 @@ MIN_CLIPS = 3
 MIN_VOLUME, MIN_SPEED, MIN_SECONDS, MIN_SCALE = 0.1, 0.08, 0.5, 0.05
 
 
-def summarize(draft):
+def summarize(draft, gain=1.0):
     """Números de um rascunho que mostram o gosto de quem editou.
 
     Args:
         draft (dict): JSON do rascunho.
+        gain (float): Quanto o nivelamento do áudio subiu os sons; os volumes voltam à escala do config.json.
 
     Returns:
         dict: Medidas por assunto.
@@ -56,7 +57,7 @@ def summarize(draft):
             path = (material.get("path") or "").replace("\\", "/")
             piece = {
                 "file": path.rsplit("/", 1)[-1], "start": segment["target_timerange"]["start"] / MICROSECONDS, "duration": segment["target_timerange"]["duration"] / MICROSECONDS,
-                "speed": segment.get("speed") or 1.0, "volume": segment.get("volume", 1.0), "scale": ((segment.get("clip") or {}).get("scale") or {}).get("x", 1.0),
+                "speed": segment.get("speed") or 1.0, "volume": segment.get("volume", 1.0) / gain, "scale": ((segment.get("clip") or {}).get("scale") or {}).get("x", 1.0),
                 "zoom": bool(segment.get("common_keyframes")), "transitions": [extra.get("name") for group, extra in extras if group == "transitions"],
             }
             groups[group_of(track, piece, any(group == "drafts" for group, _ in extras))].append(piece)
@@ -317,7 +318,9 @@ def main(arguments=None):
             if not original.exists() or not edited.exists():
                 print(f"!! falta {original if not original.exists() else edited}")
                 return 1
-            before, after = (summarize(json.loads(path.read_text(encoding="utf8"))) for path in (original, edited))
+            drafts = [json.loads(path.read_text(encoding="utf8")) for path in (original, edited)]
+            # O CapCut descarta o campo ao gravar: vale o do rascunho como saiu daqui
+            before, after = (summarize(draft, drafts[0].get("ganho_audio", 1.0)) for draft in drafts)
             history[options.name or options.draft.name] = suggestions(before, after)
             options.history.parent.mkdir(parents=True, exist_ok=True)
             options.history.write_text(json.dumps(history, ensure_ascii=False, indent=1), encoding="utf8")

@@ -217,3 +217,4 @@ html[data-theme='dark'] .hljs-variable, html[data-theme='dark'] .hljs-meta { col
 .drop.over { border-color: var(--primary); background: rgba(60, 141, 188, 0.08); }
 .fade-in { animation: fi 0.15s ease-out; } @keyframes fi { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--primary); border-radius: 50%; animation: sp 0.7s linear infinite; } @keyframes sp { to { transform: rotate(360deg); } }
+.job-pill { position: fixed; right: 18px; bottom: 18px; z-index: 90; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: inherit; box-shadow: 0 4px 16px rgba(0,0,0,.25); cursor: pointer; }

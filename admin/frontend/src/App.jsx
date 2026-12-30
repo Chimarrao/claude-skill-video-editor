@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {NavLink, Navigate, Route, Routes, useLocation, useNavigate} from 'react-router-dom';
 import {api, getToken, setToken} from './api.js';
+import {JobProvider} from './components/job-log.jsx';
 import {useToast} from './components/ui.jsx';
 import Login from './pages/Login.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -57,7 +58,7 @@ export default function App() {
         <Route path="*" element={<Login onLogin={(u) => { setUser(u); nav('/'); }} />} />
       </Routes>
     );
-  return <Shell user={user} reload={load} onLogout={() => { setToken(''); setUser(null); nav('/login'); }} />;
+  return <JobProvider canEdit={user.role !== 'viewer'}><Shell user={user} reload={load} onLogout={() => { setToken(''); setUser(null); nav('/login'); }} /></JobProvider>;
 }
 
 function Shell({user, onLogout, reload}) {

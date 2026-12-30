@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {api, authUrl} from '../api.js';
 import {Badge, Box, Empty, Modal, Spinner, Tabs, fmtBytes, fmtNum, useAsync, useConfirm, useToast} from '../components/ui.jsx';
-import {useStartJob} from './Jobs.jsx';
+import {useStartJob} from '../components/job-log.jsx';
 
 export default function Database({user}) {
   const [tab, setTab] = useState('over');
@@ -19,7 +19,7 @@ export default function Database({user}) {
 
 function Overview({user}) {
   const d = useAsync(() => api('/api/db/overview'), []);
-  const start = useStartJob();
+  const start = useStartJob(d.reload);
   const confirm = useConfirm();
   const canEdit = user.role !== 'viewer';
   if (d.loading && !d.data) return <Spinner />;
@@ -53,7 +53,7 @@ function Overview({user}) {
             <button className="btn ghost" onClick={() => start('curate')}>🧹 Curadoria automática</button>
             {user.role === 'admin' && <button className="btn ghost" onClick={async () => { if (await confirm({title: 'Externalizar banco', message: 'Converte imagens em base64 para arquivos e compacta o banco. Só faz sentido em banco antigo. Continuar?', danger: true})) start('externalize'); }}>📤 Externalizar (banco antigo)</button>}
           </div>
-          <div className="muted small" style={{marginTop: 8}}>Todas rodam como tarefas com log ao vivo (menu Tarefas).</div>
+          <div className="muted small" style={{marginTop: 8}}>Todas rodam como tarefas com log ao vivo nesta mesma página (histórico no menu Tarefas).</div>
         </Box>
       )}
     </>

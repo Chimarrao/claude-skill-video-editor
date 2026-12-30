@@ -1,11 +1,10 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {useNavigate, useSearchParams} from 'react-router-dom';
+import React, {useEffect, useState} from 'react';
 import {api} from '../api.js';
-import {Badge, Box, Empty, Modal, Spinner, fmtTime, useAsync, useConfirm, useToast} from '../components/ui.jsx';
+import {JOB_STATUS as ST, useOpenJob, useStartJob} from '../components/job-log.jsx';
+import {Badge, Box, Empty, Modal, Spinner, fmtTime, useAsync, useConfirm} from '../components/ui.jsx';
 
-const ST = {running: ['rodando', 'blue'], done: ['concluída', 'ok'], error: ['erro', 'bad'], cancelled: ['cancelada', 'gray'], interrupted: ['interrompida', 'warn']};
 
-// Inicia uma tarefa e leva para a tela de acompanhamento
+// Mostra o que vai para o GitHub e pede a confirmação
 export async function confirmGitPush(confirm) {
   const status = await api('/api/git/status');
   if (!status.ahead) return false;
@@ -14,29 +13,13 @@ export async function confirmGitPush(confirm) {
   return confirm({title: 'Enviar ao GitHub', message: `Estes commits vão para o GitHub, no branch ${status.branch}:\n\n${list}${dirty}`, ok: 'Enviar ao GitHub'});
 }
 
-export function useStartJob() {
-  const nav = useNavigate();
-  const toast = useToast();
-  return async (preset, params = {}) => {
-    try {
-      const j = await api('/api/jobs/run', {method: 'POST', body: {preset, params}});
-      toast.ok(`Tarefa iniciada: ${j.title}`);
-      nav(`/tarefas?job=${j.id}`);
-      return j;
-    } catch (e) {
-      toast.err(e);
-    }
-  };
-}
-
 export default function Jobs({user}) {
-  const [sp, setSp] = useSearchParams();
   const presets = useAsync(() => api('/api/jobs/presets'), []);
   const jobs = useAsync(() => api('/api/jobs'), []);
   const [form, setForm] = useState(null);
-  const start = useStartJob();
+  const openJob = useOpenJob();
+  const start = useStartJob(jobs.reload);
   const confirm = useConfirm();
-  const selected = sp.get('job');
   useEffect(() => {
     const t = setInterval(jobs.reload, 3000);
     return () => clearInterval(t);
@@ -71,21 +54,20 @@ export default function Jobs({user}) {
             <thead><tr><th>Quando</th><th>Tarefa</th><th>Parâmetros</th><th>Status</th><th>Duração</th><th>Por</th><th /></tr></thead>
             <tbody>
               {jobs.data.map((j) => (
-                <tr key={j.id} className={selected === j.id ? 'sel' : ''}>
+                <tr key={j.id}>
                   <td className="small">{fmtTime(j.started)}</td>
                   <td><b>{j.title}</b></td>
                   <td className="small mono" style={{maxWidth: 300, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'}}>{JSON.stringify(j.params)}</td>
                   <td><Badge kind={ST[j.status]?.[1]}>{ST[j.status]?.[0] || j.status}</Badge></td>
                   <td className="small">{j.ended ? `${Math.round(j.ended - j.started)} s` : j.status === 'running' ? `${Math.round(Date.now() / 1000 - j.started)} s` : '—'}</td>
                   <td className="small">{j.user}</td>
-                  <td><button className="btn ghost sm" onClick={() => setSp({job: j.id})}>Log</button></td>
+                  <td><button className="btn ghost sm" onClick={() => openJob(j.id, jobs.reload)}>Log</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </Box>
-      {selected && <LogModal id={selected} canEdit={canEdit} onClose={() => setSp({})} onChanged={jobs.reload} />}
       {form && (
         <Modal title={form.p.title} size="md" onClose={() => setForm(null)} foot={<><button className="btn ghost" onClick={() => setForm(null)}>Cancelar</button><button className="btn" disabled={form.p.params.some((x) => x.required && !form.values[x.name])} onClick={() => launch(form.key, form.values)}>▶ Executar</button></>}>
           <div className="col">
@@ -103,44 +85,5 @@ export default function Jobs({user}) {
         </Modal>
       )}
     </div>
-  );
-}
-
-function LogModal({id, onClose, canEdit, onChanged}) {
-  const toast = useToast();
-  const [job, setJob] = useState(null);
-  const [text, setText] = useState('');
-  const off = useRef(0);
-  const box = useRef();
-  const [follow, setFollow] = useState(true);
-  useEffect(() => {
-    let alive = true;
-    off.current = 0;
-    setText('');
-    const tick = async () => {
-      try {
-        const r = await api(`/api/jobs/${id}?offset=${off.current}`);
-        if (!alive) return;
-        setJob(r.job);
-        if (r.text) { off.current = r.offset; setText((t) => t + r.text); }
-        if (r.job.status === 'running') timer = setTimeout(tick, 1200);
-        else onChanged?.();
-      } catch (e) { toast.err(e); }
-    };
-    let timer = setTimeout(tick, 0);
-    return () => { alive = false; clearTimeout(timer); };
-  }, [id]); // eslint-disable-line
-  useEffect(() => { if (follow && box.current) box.current.scrollTop = box.current.scrollHeight; }, [text, follow]);
-  const cancel = async () => { try { await api(`/api/jobs/${id}/cancel`, {method: 'POST'}); toast.ok('Cancelamento pedido'); } catch (e) { toast.err(e); } };
-  return (
-    <Modal title={job ? `${job.title} · ${job.id}` : 'Tarefa'} size="xl" onClose={onClose}
-      foot={<>
-        <label className="check" style={{marginRight: 'auto'}}><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> acompanhar o fim</label>
-        {job?.status === 'running' && canEdit && <button className="btn bad" onClick={cancel}>⏹ Cancelar tarefa</button>}
-        <button className="btn ghost" onClick={onClose}>Fechar</button>
-      </>}>
-      {job && <div className="row small" style={{marginBottom: 8}}><Badge kind={ST[job.status]?.[1]}>{ST[job.status]?.[0]}</Badge><code>{job.cmd}</code>{job.code !== null && <span className="muted">código {job.code}</span>}</div>}
-      <div className="logbox" ref={box}>{text || (job?.status === 'running' ? 'Aguardando saída…' : '(sem saída)')}</div>
-    </Modal>
   );
 }

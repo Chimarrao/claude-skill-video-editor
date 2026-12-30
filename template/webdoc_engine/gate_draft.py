@@ -7,6 +7,7 @@
     AVATAR      presente do começo até a vinheta final, inclusive durante a propaganda (conforme o config.json)
     TRANSIÇÃO   as planejadas estão lá, cada uma com o corte no meio, e nenhuma a mais
     LEGENDA     toda palavra dita tem legenda
+    ZOOM        nenhuma gravação se aproxima sozinha: só foto pode
 
 Roda logo depois da montagem. Não serve para rascunho que o usuário já editou: ali a diferença é de propósito.
 
@@ -191,6 +192,24 @@ def planned_transitions(cut):
     return transitions.plan_transitions(project.read_json(project.ANIMATION_DIR / "plan.json"), getattr(blocks, "TRANSITIONS", []), times, cut, options)[0]
 
 
+def zoom_problems(draft):
+    """Gravações com aproximação lenta: o usuário só aceita isso em foto.
+
+    Args:
+        draft (dict): JSON do rascunho.
+
+    Returns:
+        list: Problemas em texto.
+    """
+    videos = {item["id"]: item for item in draft["materials"].get("videos", [])}
+    return [
+        f"ZOOM: {Path(videos[segment['material_id']].get('path') or '').name[:40]} em {segment['target_timerange']['start'] / MICROSECONDS:.2f}s"
+        for track in draft["tracks"]
+        for segment in track["segments"]
+        if segment.get("common_keyframes") and segment["material_id"] in videos and videos[segment["material_id"]].get("type") != "photo"
+    ]
+
+
 def caption_problems(tracks, words, cut):
     """Palavras ditas sem legenda na tela.
 
@@ -224,7 +243,7 @@ def check_draft(draft, spec, words, cut):
         list: Problemas em texto.
     """
     tracks = read_tracks(draft)
-    problems = overlap_problems(tracks) + clip_problems(tracks, spec, cut) + avatar_problems(tracks, project.channel_config(), cut, project.ending_seconds() > 0)
+    problems = overlap_problems(tracks) + clip_problems(tracks, spec, cut) + avatar_problems(tracks, project.channel_config(), cut, project.ending_seconds() > 0) + zoom_problems(draft)
     return problems + (caption_problems(tracks, words, cut) if words else [])
 
 

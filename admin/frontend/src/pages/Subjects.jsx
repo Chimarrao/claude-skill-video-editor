@@ -2,18 +2,18 @@ import React, {useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {api, qs} from '../api.js';
 import {Badge, Box, Empty, Modal, Spinner, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
-import {useStartJob} from './Jobs.jsx';
+import {useStartJob} from '../components/job-log.jsx';
 
 export default function Subjects({user}) {
   const toast = useToast();
   const confirm = useConfirm();
-  const start = useStartJob();
   const canEdit = user.role !== 'viewer';
   const [q, setQ] = useState('');
   const dq = useDebounced(q);
   const [status, setStatus] = useState('');
   const [group, setGroup] = useState('');
   const d = useAsync(() => api('/api/subjects?' + qs({q: dq, status})), [dq, status]);
+  const start = useStartJob(d.reload);
   const [sel, setSel] = useState(new Set());
   const [modal, setModal] = useState(null);
   const groups = useMemo(() => [...new Set((d.data?.items || []).map((i) => i.group))], [d.data]);

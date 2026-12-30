@@ -6,14 +6,17 @@ DESLIGADO POR PADRÃO no fluxo da skill. Para ligar: EXPORT_KDENLIVE=1 bash asse
 Uso:
     export_kdenlive.py <pasta do rascunho> [--output arquivo.kdenlive] [--replace pasta_antiga=pasta_nova] [--allow-missing]
                        [--compound trilha=arquivo] [--collect pasta] [--markers arquivo.txt] [--davinci] [--rates 30,60]
+                       [--keep-audio]
 
     --replace        troca o começo dos caminhos, para abrir o projeto em outro computador (pode repetir)
     --allow-missing  gera mesmo com arquivos ausentes (o Kdenlive vai pedir para localizar)
     --compound       usa um arquivo pronto no lugar da composição de uma trilha (ex.: a vinheta com fundo verde recortado)
-    --collect        copia toda a mídia usada para uma pasta: o projeto deixa de depender do CapCut e do rascunho
+    --collect        copia toda a mídia usada para uma pasta: o projeto deixa de depender do CapCut e do rascunho; com --rates,
+                     uma subpasta por taxa (30fps, 60fps), com tudo já convertido
     --markers        marcadores na régua: uma linha por marcador, `segundos=texto`
     --davinci        grava também um .fcpxml ao lado, para o DaVinci Resolve
     --rates          uma versão de cada arquivo por taxa de quadros, com _30, _60... no nome; sem ele, uma só, na taxa do rascunho
+    --keep-audio     não mexe no volume; sem ele, o som inteiro é nivelado para o YouTube e conferido (audio/mix_level.py)
 """
 
 import argparse
@@ -25,6 +28,10 @@ from pathlib import Path
 import draft_reader
 import fcpxml_writer
 import project_writer
+import standard_media
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "audio"))
+import mix_level  # noqa: E402  (mora na pasta vizinha)
 
 
 def replace_prefix(path, replacements):
@@ -162,6 +169,7 @@ def main(arguments=None):
     parser.add_argument("--markers", type=Path, metavar="ARQUIVO")
     parser.add_argument("--davinci", action="store_true")
     parser.add_argument("--rates", default="", metavar="30,60")
+    parser.add_argument("--keep-audio", action="store_true")
     options = parser.parse_args(arguments)
     try:
         timeline = draft_reader.read_draft(options.draft, dict(item.split("=", 1) for item in options.compound))
@@ -180,7 +188,8 @@ def main(arguments=None):
             moved = replace_prefix(clip.path, options.replace)
             clip.path = moved if not Path(clip.path).exists() and Path(moved).exists() else clip.path
     missing = draft_reader.missing_files(timeline)
-    if options.collect and (options.allow_missing or not missing):
+    rates = [int(rate) for rate in options.rates.split(",") if rate]
+    if options.collect and not rates and (options.allow_missing or not missing):
         print(f"mídia copiada: {collect_media(timeline, options.collect.absolute())} arquivos em {options.collect}")
     if missing:
         print(f"arquivos que não existem neste computador ({len(missing)}):")
@@ -188,15 +197,24 @@ def main(arguments=None):
         if not options.allow_missing:
             print("!! nada foi gravado (use --allow-missing para gerar assim mesmo)")
             return 1
+    if not options.keep_audio and not missing:
+        folder = (options.collect or options.draft).absolute() / "audio_nivelado"
+        try:
+            print("GATE ÁUDIO: ok\n" + mix_level.describe(mix_level.level_timeline(timeline, folder)))
+        except mix_level.AudioLevelError as error:
+            print(f"!! GATE ÁUDIO: {error}")
+            return 1
     output = options.output or options.draft / f"{options.draft.name}.kdenlive"
     markers = read_markers(options.markers)
-    rates = [int(rate) for rate in options.rates.split(",") if rate]
     for rate in rates or [None]:
         version = copy.deepcopy(timeline)
         target = output.absolute()
         if rate:
             change_rate(version, rate)
             target = target.with_name(f"{target.stem}_{rate}{target.suffix}")
+            if options.collect:
+                count = standard_media.standardize(version, options.collect.absolute() / f"{rate}fps", rate)
+                print(f"mídia em {rate} quadros: {count} arquivos")
         write_versions(version, options, target, markers, davinci=options.davinci and not missing)
     return 0
 

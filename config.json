@@ -147,7 +147,7 @@
       }
     },
     "zoom_suave": {
-      "_ajuda": "Aproximação lenta em foto e clipe parado, para a tela nunca congelar (print de página já se aproxima sozinho do marca-texto). Entra no CapCut como keyframe de escala, que dá para mudar ou apagar lá. intensidade: 0.05 é 5% do começo ao fim.",
+      "_ajuda": "Aproximação lenta só em foto (gravação de tela ou vídeo nunca leva zoom; print de página já se aproxima sozinho do marca-texto). Entra no CapCut como keyframe de escala, que dá para mudar ou apagar lá. intensidade: 0.05 é 5% do começo ao fim.",
       "usar": true,
       "intensidade": 0.05
     },

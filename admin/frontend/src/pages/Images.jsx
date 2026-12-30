@@ -4,7 +4,7 @@ import {api, authUrl, fileUrl, qs, thumbUrl} from '../api.js';
 import {Badge, Box, Empty, Modal, Spinner, Tabs, copy, fmtBytes, fmtNum, useAsync, useConfirm, useDebounced, useToast} from '../components/ui.jsx';
 import {ImageGroups, UndoBar} from '../components/image-groups.jsx';
 import {LoadMore, ViewOptions, gridStyle, rowThumb, usePages, useView} from '../components/browse.jsx';
-import {useStartJob} from './Jobs.jsx';
+import {useStartJob} from '../components/job-log.jsx';
 
 const KIND = {logo: ['Logo', 'blue'], tela: ['Tela', 'purple'], foto: ['Foto', 'teal'], obj: ['Objeto', 'warn']};
 // imagens pedidas de cada vez
@@ -372,12 +372,12 @@ function Duplicates({user}) {
 }
 
 function Similars({user}) {
-  const start = useStartJob();
   const [rigor, setRigor] = useState('rigoroso');
   const [subject, setSubject] = useState('');
   const [kind, setKind] = useState('');
   const subjectQuery = useDebounced(subject);
   const d = useAsync(() => api('/api/images/similar?' + qs({rigor, subject: subjectQuery, kind})), [rigor, subjectQuery, kind]);
+  const start = useStartJob(d.reload);
   const canEdit = user.role !== 'viewer';
   const tools = (
     <div className="row">

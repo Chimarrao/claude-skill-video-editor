@@ -5,7 +5,9 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import time
+from pathlib import Path
 
 import cv2
 import draft_reader
@@ -22,6 +24,7 @@ import gate_watermark as watermark
 import keyframes
 import learn_from_edits as learn
 import make_short
+import mix_level
 import narration_clock
 import postprocess_draft
 import project
@@ -29,6 +32,7 @@ import project_writer
 import render_draft
 import replace_piece
 import search_broll
+import standard_media
 import suggest_shorts
 import transitions
 
@@ -170,8 +174,8 @@ def test_zoom_goes_through_every_tool():
     assert draft_reader.scale_keyframes({"common_keyframes": [{"property_type": "KFTypePositionX", "keyframe_list": []}]}) == []
 
 
-def test_zoom_only_on_still_images():
-    """Foto e clipe marcado como parado ganham zoom; vídeo comum e print, que já se move na cena, não."""
+def test_zoom_only_on_photos():
+    """Só foto ganha zoom: gravação, nem parada, e print, que já se move na cena, não."""
     materials = {"p": ("videos", {"path": "/w001.mov"}), "f": ("videos", {"path": "/a.png", "type": "photo"}), "v": ("videos", {"path": "/a.mp4"})}
 
     def segment(material, start):
@@ -187,7 +191,7 @@ def test_zoom_only_on_still_images():
         return {"id": f"{material}{start}", "material_id": material, "source_timerange": {"start": start * MICRO, "duration": MICRO}}
 
     tracks = [{"name": "prints", "segments": [segment("p", 0)]}, {"name": "clips", "segments": [segment("f", 0), segment("v", 3), segment("v", 9)]}, {"name": "animacao", "segments": [segment("p", 5)]}]
-    assert [item["id"] for item in postprocess_draft.still_segments(tracks, materials, [("a.mp4", 9.0)])] == ["f0", "v9"]
+    assert [item["id"] for item in postprocess_draft.photo_segments(tracks, materials)] == ["f0"]
 
 
 # ---------- transições ----------
@@ -809,3 +813,118 @@ def test_cleaning_is_never_called_by_the_pipeline():
     """O usuário roda a limpeza antes e edita o áudio: nenhum outro script pode chamá-la."""
     callers = [path for folder in ("scripts", "template") for suffix in ("*.py", "*.sh", "*.mjs") for path in (ROOT / folder).rglob(suffix) if "node_modules" not in str(path) and "clean_narration" in path.read_text(encoding="utf8", errors="ignore")]
     assert [path.name for path in callers] == ["clean_narration.py"]
+
+
+# ---------- nível do áudio ----------
+def speech_like(path, peak=0.75, seconds=12):
+    """Voz de mentira, em mono: tom modulado, com um pico alto e curto a cada seis segundos.
+
+    Args:
+        path (Path): Arquivo de saída.
+        peak (float): Altura dos picos.
+        seconds (int): Duração.
+
+    Returns:
+        numpy.ndarray: As amostras.
+    """
+    clock = np.arange(44100 * seconds) / 44100
+    level = np.where(clock % 6 < 0.004, peak, 0.12 * (1 + np.sin(2 * np.pi * 3 * clock)) / 2)
+    samples = (level * np.sin(2 * np.pi * 440 * clock)).astype("f4")[:, None]
+    mix_level.encode(samples, 44100, path)
+    return samples
+
+
+@needs_ffmpeg
+def test_voice_gets_louder_and_nothing_else(tmp_path):
+    """Sai mais alta, em estéreo, com os picos contidos e o resto idêntico; já nivelada, não passa de novo."""
+    speech_like(tmp_path / "voz.wav")
+    renamed, gain, report = mix_level.level_sources([tmp_path / "voz.wav"], tmp_path / "n")
+    result, target = report["voz.wav"], renamed[str(tmp_path / "voz.wav")]
+    assert gain > 3 and result["peak"] <= mix_level.VOICE_CEILING + 0.2 and 0 < result["limited"] < 0.1
+    assert mix_level.audio_format(target) == (44100, 2) and Path(target).name == "voz_nivelada.wav"
+    before, after = mix_level.decode(tmp_path / "voz.wav", 44100, 2), mix_level.decode(target, 44100, 2)
+    assert np.abs(after[3 * 44100:5 * 44100] - before[3 * 44100:5 * 44100] * 10 ** (gain / 20)).max() < mix_level.SAME_SAMPLE
+    assert mix_level.level_sources([Path(target)], tmp_path / "n")[:2] == ({}, 0.0)
+
+
+def test_audio_gate_catches_damage():
+    """Voz forçada para antes do volume desejado; amostra trocada, duração diferente e som estourado reprovam."""
+    assert mix_level.safe_gain(np.full(1000, -3.0), 8) <= 1.5 and mix_level.safe_gain(np.full(1000, -20.0), 8) == 8
+    assert mix_level.safe_gain(np.full(1000, -3.0), -2) == -2
+    curve = mix_level.reduction_curve(np.where(np.arange(1000) == 500, -1.0, -30.0), 6)
+    assert curve[500] >= 6.5 - 1e-9 and curve[:480].max() == 0 and np.abs(np.diff(curve)).max() < 1.2
+    voice = np.full((100, 2), 0.1, "f4")
+    assert mix_level.voice_problems(voice, voice, 0, np.zeros(100)) == []
+    assert len(mix_level.voice_problems(voice, voice * 1.001, 0, np.zeros(100))) == 1
+    assert "duração" in mix_level.voice_problems(voice, voice[1:], 0, np.zeros(100))[0]
+    assert "estourado" in mix_level.voice_problems(voice, voice * 11, 0, np.ones(100))[0]
+
+
+@needs_ffmpeg
+def test_whole_mix_is_leveled(tmp_path):
+    """Música sobe junto com a voz, som de peça de vídeo vira trilha e a soma é conferida."""
+    speech_like(tmp_path / "voz.wav")
+    speech_like(tmp_path / "fim.wav", 0.2, 2)
+    mix_level.encode(np.full((44100 * 12, 2), 0.01, "f4"), 44100, tmp_path / "musica.wav")
+    clip = lambda name, start, length, volume=1.0: draft_reader.Clip(str(tmp_path / name), start * MICRO, length * MICRO, 0, volume=volume)
+    ending = draft_reader.Track("final", "video", [clip("fim.wav", 10, 2)])
+    tracks = [ending, draft_reader.Track("narration", "audio", [clip("voz.wav", 0, 10)]), draft_reader.Track("music 1", "audio", [clip("musica.wav", 0, 12, 0.5)])]
+    timeline = draft_reader.Timeline(1920, 1080, 30, 12 * MICRO, tracks, [], {})
+    report = mix_level.level_timeline(timeline, tmp_path / "n")
+    assert timeline.tracks[2].clips[0].volume == pytest.approx(0.5 * 10 ** (report["voz.wav"]["gain"] / 20))
+    assert ending.clips[0].volume == 0 and timeline.tracks[3].name == "som das peças" and "fim_som.wav" in report
+    assert report["mistura"]["peak"] <= mix_level.MIX_CEILING and "mistura" in mix_level.describe(report)
+    timeline.tracks[2].clips[0].volume = 90
+    with pytest.raises(mix_level.AudioLevelError):
+        mix_level.check_mix(timeline, tmp_path / "x.wav")
+
+
+@needs_ffmpeg
+def test_draft_audio_is_leveled(tmp_path):
+    """No CapCut a voz é trocada pela nivelada e os outros sons sobem na mesma medida."""
+    speech_like(tmp_path / "voice_narration.wav")
+    draft = {"materials": {"audios": [{"id": "n", "path": "##p##/media/voice_narration.wav"}, {"id": "p", "path": "m/sfx_pop.wav"}]},
+             "tracks": [{"type": "audio", "segments": [{"material_id": "n", "volume": 1.0}, {"material_id": "p", "volume": 0.1}]}, {"type": "video", "segments": [{"material_id": "v", "volume": 0.0}]}]}
+    mix_level.level_draft(draft, {"voz": tmp_path / "voice_narration.wav"}, tmp_path)
+    voice, effect = draft["tracks"][0]["segments"]
+    assert draft["materials"]["audios"][0]["path"] == "##p##/media/voice_narration_nivelada.wav"
+    assert voice["volume"] == 1 and effect["volume"] == pytest.approx(0.1 * draft["ganho_audio"]) and draft["ganho_audio"] > 1.3
+
+
+# ---------- mídia padronizada ----------
+@needs_ffmpeg
+def test_media_goes_to_the_project_rate(tmp_path):
+    """30 vira 60 repetindo quadros, animação sem recodificar, 25 vira 30, som vira WAV estéreo; pronto não é refeito."""
+    make = lambda name, rate, *codec: subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=64x64:r={rate}:d=1", *codec, str(tmp_path / name)], check=True)
+    make("tela.mp4", 30, "-pix_fmt", "yuv420p")
+    make("banco.mp4", 25, "-pix_fmt", "yuv420p")
+    make("anim.mov", 30, "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le")
+    speech_like(tmp_path / "voz.wav", seconds=1)
+    (tmp_path / "foto.png").write_bytes(b"x")
+    names = ["tela.mp4", "banco.mp4", "anim.mov", "voz.wav", "foto.png"]
+
+    def standardized(fps):
+        """Padroniza as cinco mídias.
+
+        Args:
+            fps (int): Quadros por segundo.
+
+        Returns:
+            list: Caminho novo de cada uma.
+        """
+        clips = [draft_reader.Clip(str(tmp_path / name), 0, MICRO, 0) for name in names]
+        assert standard_media.standardize(draft_reader.Timeline(64, 64, fps, MICRO, [draft_reader.Track("t", "video", clips)], [], {}), tmp_path / f"{fps}fps", fps) == 5
+        return [Path(clip.path) for clip in clips]
+
+    for fps in (30, 60):
+        made = standardized(fps)
+        assert [path.name for path in made] == [f"tela_{fps}.mp4", f"banco_{fps}.mp4", f"anim_{fps}.mov", f"voz_{fps}.wav", f"foto_{fps}.png"]
+        for path in made[:3]:
+            info = standard_media.describe(path)
+            assert info["rate"] == info["average"] == info["frames"] == fps
+        assert mix_level.audio_format(made[3]) == (48000, 2) and mix_level.measure(made[3])[0] == pytest.approx(mix_level.measure(tmp_path / "voz.wav")[0], abs=0.15)
+    digest = lambda path: subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "framemd5", "-"], capture_output=True, text=True, check=True).stdout.split("\n")
+    hashes = lambda path: [line.split()[-1] for line in digest(path) if line and not line.startswith("#")]
+    assert hashes(made[2]) == [value for value in hashes(tmp_path / "anim.mov") for _ in range(2)]
+    stamp = made[0].stat().st_mtime_ns
+    assert standardized(60)[0].stat().st_mtime_ns == stamp
