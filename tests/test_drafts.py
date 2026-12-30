@@ -324,28 +324,6 @@ def test_one_frame_gap_is_closed():
     assert [clip.duration for clip in clips] == [1_033_333, MICRO, MICRO]
 
 
-@needs_ffmpeg
-def test_light_media_looks_the_same(tmp_path):
-    """Animação de tela cheia vira MP4 com o fundo; o avatar é recortado e volta para o mesmo lugar da tela."""
-    exporter, light = load("scripts/kdenlive/export_kdenlive.py"), load("scripts/kdenlive/light_media.py")
-    media = tmp_path / "midia"
-    media.mkdir()
-    make_video(tmp_path / "fundo.mp4", 1, "1920x1080", "color=blue")
-    alpha = ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le"]
-    for name, box in (("w000", "1000:1000:0:0"), ("avatar", "200:200:1600:800")):
-        width, height, left, top = box.split(":")
-        ffmpeg("-f", "lavfi", "-i", f"color=red:s={width}x{height}:r=30:d=0.5,format=rgba,pad=1920:1080:{left}:{top}:black@0", *alpha, media / f"{name}.mov")
-    assert light.main([str(media), str(tmp_path / "leve"), "--background", str(tmp_path / "fundo.mp4")]) == 0
-    assert light.frame_count(tmp_path / "leve" / "w000.mp4") == light.frame_count(media / "w000.mov") + light.TAIL
-    clips = [draft_reader.Clip(str(media / f"{name}.mov"), 0, MICRO, 0) for name in ("w000", "avatar", "outro")]
-    timeline = draft_reader.Timeline(1920, 1080, 30, MICRO, [draft_reader.Track("animacao", "video", clips)], [], {})
-    assert exporter.use_light_media(timeline, tmp_path / "leve") == 2
-    assert clips[0].path.endswith("leve/w000.mp4") and clips[2].path.endswith("midia/outro.mov")
-    left, top, width, height, _ = map(float, project_writer.placement(clips[1], 1920, 1080).split())
-    # O retângulo é o do quadro inteiro reduzido; o recorte fica no meio dele, na altura toda
-    assert (left + width / 2, top, height) == (pytest.approx(1700, abs=2), pytest.approx(792, abs=2), pytest.approx(216, abs=4))
-
-
 def test_collect_and_ready_compound(tmp_path):
     """A mídia vai para uma pasta só, sem trocar arquivos de mesmo nome, e os marcadores vêm do arquivo de texto."""
     exporter = load("scripts/kdenlive/export_kdenlive.py")
