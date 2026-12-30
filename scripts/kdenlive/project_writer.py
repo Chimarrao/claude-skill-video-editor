@@ -81,12 +81,11 @@ def decibels(volume):
     return 20 * math.log10(max(volume, SILENT))
 
 
-def zoom_rectangles(clip, first, width, height, fps):
-    """Keyframes do efeito de transformação para um clipe com zoom.
+def zoom_rectangles(clip, width, height, fps):
+    """Keyframes do efeito de transformação para um clipe com zoom, contados desde o começo do efeito, e não do arquivo.
 
     Args:
         clip (Clip): O clipe.
-        first (int): Primeiro quadro do trecho usado.
         width (int): Largura, em pixels.
         height (int): Altura, em pixels.
         fps (float): Quadros por segundo.
@@ -94,7 +93,7 @@ def zoom_rectangles(clip, first, width, height, fps):
     Returns:
         str: Um retângulo por keyframe.
     """
-    points = [(first + to_frames(moment, fps), replace(clip, scale=scale, zoom=[])) for moment, scale in clip.zoom]
+    points = [(to_frames(moment, fps), replace(clip, scale=scale, zoom=[])) for moment, scale in clip.zoom]
     return ";".join(f"{frame}={placement(still, width, height) or f'0 0 {width} {height} 1'}" for frame, still in points)
 
 
@@ -277,12 +276,12 @@ class ProjectWriter:
                 self.add_filter(entry, "volume", last - to_frames(clip.fade_out, self.fps), last, gain=1, end=0, kdenlive_id="fadeout")
             return
         if clip.zoom:
-            rectangles = zoom_rectangles(clip, first, self.timeline.width, self.timeline.height, self.fps)
-            self.add_filter(entry, "qtblend", first, last, rect=rectangles, rotation=f"{first}=0", compositing=0, distort=0, kdenlive_id="qtblend")
+            rectangles = zoom_rectangles(clip, self.timeline.width, self.timeline.height, self.fps)
+            self.add_filter(entry, "qtblend", first, last, rect=rectangles, rotation="0=0", compositing=0, distort=0, kdenlive_id="qtblend")
             return
         rectangle = placement(clip, self.timeline.width, self.timeline.height)
         if rectangle:
-            self.add_filter(entry, "qtblend", first, last, rect=f"{first}={rectangle}", rotation=f"{first}=0", compositing=0, distort=0, kdenlive_id="qtblend")
+            self.add_filter(entry, "qtblend", first, last, rect=f"0={rectangle}", rotation="0=0", compositing=0, distort=0, kdenlive_id="qtblend")
 
     @staticmethod
     def add_filter(parent, service, first, last, **properties):

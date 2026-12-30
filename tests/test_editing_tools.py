@@ -166,7 +166,7 @@ def test_zoom_goes_through_every_tool():
     assert keyframes.add_zoom(segment, 0.1) and not keyframes.add_zoom(segment, 0.5)
     assert draft_reader.scale_keyframes(segment) == [(0, 1.0), (2 * MICRO, 1.1)]
     clip = draft_reader.segment_clip(segment, {"path": "/x.mov"}, {}, "/")
-    assert project_writer.zoom_rectangles(clip, 10, 1000, 500, 30) == "10=0 0 1000 500 1;70=-50.000 -25.000 1100.000 550.000 1.000"
+    assert project_writer.zoom_rectangles(clip, 1000, 500, 30) == "0=0 0 1000 500 1;60=-50.000 -25.000 1100.000 550.000 1.000"
     assert draft_reader.scale_keyframes({"common_keyframes": [{"property_type": "KFTypePositionX", "keyframe_list": []}]}) == []
 
 
