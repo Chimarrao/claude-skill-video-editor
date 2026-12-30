@@ -5,7 +5,7 @@ DESLIGADO POR PADRÃO no fluxo da skill. Para ligar: EXPORT_KDENLIVE=1 bash asse
 
 Uso:
     export_kdenlive.py <pasta do rascunho> [--output arquivo.kdenlive] [--replace pasta_antiga=pasta_nova] [--allow-missing]
-                       [--compound trilha=arquivo] [--collect pasta] [--markers arquivo.txt] [--davinci] [--fps 60]
+                       [--compound trilha=arquivo] [--collect pasta] [--markers arquivo.txt] [--davinci] [--rates 30,60]
 
     --replace        troca o começo dos caminhos, para abrir o projeto em outro computador (pode repetir)
     --allow-missing  gera mesmo com arquivos ausentes (o Kdenlive vai pedir para localizar)
@@ -13,10 +13,11 @@ Uso:
     --collect        copia toda a mídia usada para uma pasta: o projeto deixa de depender do CapCut e do rascunho
     --markers        marcadores na régua: uma linha por marcador, `segundos=texto`
     --davinci        grava também um .fcpxml ao lado, para o DaVinci Resolve
-    --fps            quadros por segundo do projeto; sem ele, os do rascunho
+    --rates          uma versão de cada arquivo por taxa de quadros, com _30, _60... no nome; sem ele, uma só, na taxa do rascunho
 """
 
 import argparse
+import copy
 import shutil
 import sys
 from pathlib import Path
@@ -83,6 +84,21 @@ def change_rate(timeline, fps):
     timeline.fps = fps
 
 
+def close_slivers(timeline):
+    """Fecha as frestas de um quadro entre dois clipes de imagem, em que o fundo piscaria: o de antes dura um quadro a mais.
+
+    Args:
+        timeline (Timeline): Linha do tempo lida do rascunho.
+    """
+    frame = draft_reader.MICROSECONDS / timeline.fps
+    for track in (track for track in timeline.tracks if track.kind == "video"):
+        clips = sorted(track.clips, key=lambda clip: clip.start)
+        for before, after in zip(clips, clips[1:]):
+            gap = after.start - before.start - before.duration
+            if 0 < gap < 1.5 * frame:
+                before.duration += gap
+
+
 def read_markers(path):
     """Lê o arquivo de marcadores.
 
@@ -95,6 +111,36 @@ def read_markers(path):
     lines = path.read_text(encoding="utf8").splitlines() if path else []
     pairs = (line.split("=", 1) for line in lines if "=" in line and not line.startswith("#"))
     return [(float(moment), text.strip()) for moment, text in pairs]
+
+
+def write_versions(timeline, options, output, markers, davinci):
+    """Grava o projeto do Kdenlive e, se pedirem, o do DaVinci Resolve ao lado.
+
+    Args:
+        timeline (Timeline): Linha do tempo, com os caminhos deste computador.
+        options (argparse.Namespace): Argumentos da linha de comando.
+        output (Path): Arquivo do Kdenlive.
+        markers (list): Pares (segundos, texto) dos marcadores.
+        davinci (bool): Grava também o .fcpxml.
+    """
+
+    def translate(path):
+        """Caminho no computador de destino.
+
+        Args:
+            path (str): Caminho neste computador.
+
+        Returns:
+            str: O caminho.
+        """
+        return replace_prefix(path, options.replace)
+
+    if davinci:
+        print(f"DaVinci Resolve: {fcpxml_writer.write_fcpxml(timeline, output.stem, output.with_suffix('.fcpxml'), translate, markers)}")
+    for clip in (clip for track in timeline.tracks for clip in track.clips):
+        clip.path = translate(clip.path)
+    created = project_writer.write_project(timeline, options.draft.name, output, translate, markers)
+    print(f"Kdenlive: {len(timeline.tracks)} trilhas, {len(timeline.captions)} legendas -> {created[0]}")
 
 
 def main(arguments=None):
@@ -115,15 +161,14 @@ def main(arguments=None):
     parser.add_argument("--collect", type=Path, metavar="PASTA")
     parser.add_argument("--markers", type=Path, metavar="ARQUIVO")
     parser.add_argument("--davinci", action="store_true")
-    parser.add_argument("--fps", type=float, metavar="N")
+    parser.add_argument("--rates", default="", metavar="30,60")
     options = parser.parse_args(arguments)
     try:
         timeline = draft_reader.read_draft(options.draft, dict(item.split("=", 1) for item in options.compound))
     except draft_reader.DraftError as error:
         print(f"!! {error}")
         return 1
-    if options.fps:
-        change_rate(timeline, options.fps)
+    close_slivers(timeline)
     keyed = sorted({clip.path for track in timeline.tracks for clip in track.clips if clip.keyed})
     if keyed:
         print("!! fundo verde recortado não é exportado; passe a composição pronta com --compound:\n" + "\n".join(f"  {path}" for path in keyed))
@@ -145,13 +190,14 @@ def main(arguments=None):
             return 1
     output = options.output or options.draft / f"{options.draft.name}.kdenlive"
     markers = read_markers(options.markers)
-    if options.davinci and not missing:
-        print(f"DaVinci Resolve: {fcpxml_writer.write_fcpxml(timeline, options.draft.name, output.with_suffix('.fcpxml').absolute(), lambda path: replace_prefix(path, options.replace), markers)}")
-    for track in timeline.tracks:
-        for clip in track.clips:
-            clip.path = replace_prefix(clip.path, options.replace)
-    created = project_writer.write_project(timeline, options.draft.name, output.absolute(), lambda path: replace_prefix(path, options.replace), markers)
-    print(f"Kdenlive: {len(timeline.tracks)} trilhas, {len(timeline.captions)} legendas -> {created[0]}")
+    rates = [int(rate) for rate in options.rates.split(",") if rate]
+    for rate in rates or [None]:
+        version = copy.deepcopy(timeline)
+        target = output.absolute()
+        if rate:
+            change_rate(version, rate)
+            target = target.with_name(f"{target.stem}_{rate}{target.suffix}")
+        write_versions(version, options, target, markers, davinci=options.davinci and not missing)
     return 0
 
 

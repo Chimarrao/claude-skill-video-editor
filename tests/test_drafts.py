@@ -316,6 +316,14 @@ def test_change_rate_keeps_the_cuts():
     assert timeline.fps == 60 and clips[0].start + clips[0].duration == pytest.approx(MICRO) == clips[1].start
 
 
+def test_one_frame_gap_is_closed():
+    """Fresta de um quadro some; um vão de verdade continua."""
+    exporter = load("scripts/kdenlive/export_kdenlive.py")
+    clips = [draft_reader.Clip("a", 0, MICRO, 0), draft_reader.Clip("b", 1_033_333, MICRO, 0), draft_reader.Clip("c", 3 * MICRO, MICRO, 0)]
+    exporter.close_slivers(draft_reader.Timeline(1920, 1080, 30, 4 * MICRO, [draft_reader.Track("clips", "video", clips)], [], {}))
+    assert [clip.duration for clip in clips] == [1_033_333, MICRO, MICRO]
+
+
 def test_collect_and_ready_compound(tmp_path):
     """A mídia vai para uma pasta só, sem trocar arquivos de mesmo nome, e os marcadores vêm do arquivo de texto."""
     exporter = load("scripts/kdenlive/export_kdenlive.py")
@@ -337,6 +345,8 @@ def test_export_script(draft, tmp_path):
     output = tmp_path / "v.kdenlive"
     run_script("scripts/kdenlive/export_kdenlive.py", draft, "--output", output, "--replace", f"{draft}=/outro")
     assert "/outro/media/clipe.mp4" in output.read_text(encoding="utf8") and str(draft) not in output.read_text(encoding="utf8")
+    run_script("scripts/kdenlive/export_kdenlive.py", draft, "--output", output, "--davinci", "--rates", "30,60")
+    assert {path.name for path in tmp_path.glob("v_*")} == {"v_30.kdenlive", "v_30.fcpxml", "v_60.kdenlive", "v_60.fcpxml"} | {path.name for path in tmp_path.glob("v_*.srt")}
     exporter = load("scripts/kdenlive/export_kdenlive.py")
     assert exporter.replace_prefix("/a/b.mp4", ["/x=/y", "/a=/c"]) == "/c/b.mp4"
     project_writer.write_project(sample_timeline(tmp_path), "V", tmp_path / "w.kdenlive", lambda path: path.replace(str(tmp_path), "/fora"))
