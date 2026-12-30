@@ -22,4 +22,4 @@ const rEnd=(a,b)=>Math.min(t(a,3.2),t(b,-.5));
 /* ===== cenas do vídeo: um bloco por âncora (exemplos: template/webdoc_engine/engine/scene_body_exemplo_*.js; kits no README) ===== */
 
 /* ===== rodapé obrigatório ===== */
-tl.to({},{duration:.001},Math.max(DUR,10));window.DROP=DROP;window.DUR=DUR;window.EV=EV;window.READY=true;window.__seek=async t=>{tl.time(t,false)};
+glueScenes();tl.to({},{duration:.001},Math.max(DUR,10));window.DROP=DROP;window.DUR=DUR;window.EV=EV;window.READY=true;window.__seek=async t=>{tl.time(t,false)};

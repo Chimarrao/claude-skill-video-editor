@@ -70,6 +70,15 @@ BLK.filter(b=>b.k==='P').forEach(page);
 function cstamp(txt,t0,t1,y,col,rot,fs,big){const f=fitA(t0,t1,'stamp '+txt);if(!f)return stubD();[t0,t1]=f;col=col||AMB;const w=mk('',null,null,{position:'absolute',left:0,top:y,width:1280,display:'flex',justifyContent:'center',zIndex:7});
   const s=mk('ant',txt,w,{fontSize:(fs||46)+'px',color:col,border:'4px solid '+col,padding:'0 22px',borderRadius:8,transform:`rotate(${0}deg)`,background:'rgba(5,11,22,.9)',whiteSpace:'nowrap'});
   reg(s,'stamp');w._t=[t0,t1];s._w=w;gsap.set(w,{opacity:0});gsap.set(s,{scale:1.6});tl.to(w,{opacity:1,duration:.2,immediateRender:false},t0);tl.to(s,{scale:1,duration:.25,ease:'power4.out',immediateRender:false},t0);ev(t0,'hit');if(big)ev(t0-.05,'whoosh');tl.to(w,{opacity:0,duration:.3,immediateRender:false},t1);return w}
+/* Cola uma animação na seguinte quando o vão entre elas é curto demais para um clipe (GAP_MAX, em segundos): a peça que sairia
+   fica na tela até perto da próxima. Chamada no rodapé, depois de todas as cenas. Vão com print de página no meio fica como está */
+const GAP_MAX=2.5;
+function glueScenes(){const order=[...IV].sort((a,b)=>a[0]-b[0]);let end=0;const tweens=tl.getChildren(true,true,false);
+  for(const scene of order){const gap=scene[0]-end;
+    if(end&&gap>.5&&gap<GAP_MAX&&!PZ.some(z=>z.s<scene[0]&&z.e>end)){const leave=end-.4,shift=scene[0]-.35-leave;
+      for(const w of tweens)if(w.vars.opacity===0&&w.duration()>0&&Math.abs(w.startTime()-leave)<.06)w.startTime(w.startTime()+shift);
+      for(const other of IV)if(Math.abs(other[1]-end)<.06)other[1]=+(scene[0]).toFixed(2)}
+    end=Math.max(end,scene[1])}}
 /* Correção de fala, como em conversa: *palavra certa. o.icon põe um emoji grande ao lado (um por vídeo, senão DROP); o.y muda a altura */
 let emojisUsados=0;
 function correction(t0,t1,text,o){o=o||{};const f=fitA(t0,t1,'correção '+text);if(!f)return stubD();[t0,t1]=f;const w=mk('',null,null,{position:'absolute',left:0,top:o.y||488,width:1280,display:'flex',justifyContent:'center',alignItems:'center',gap:'34px',zIndex:7});w._t=[t0,t1];

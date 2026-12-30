@@ -9637,7 +9637,7 @@
    "description": "Palavra OpenGL em azul, com um arco oval azul envolvendo o lado esquerdo, sem o R circulado."
   },
   {
-   "path": "logos/openssh/icon_black.png",
+   "path": "logos/ssh_communications/icon_black.png",
    "width": 832,
    "height": 1000,
    "layout": "icon",
@@ -9646,10 +9646,10 @@
    "source_url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/ssh/ssh-original.svg",
    "license": "MIT (marca registrada do dono)",
    "real_side": 1000,
-   "description": "Pontos pretos em arco, maiores à esquerda e menores rumo ao alto à direita, com o lado direito quase vazio."
+   "description": "Logo da SSH Communications (não é o OpenSSH): pontos pretos em arco, maiores à esquerda e menores rumo ao alto à direita, com o lado direito quase vazio."
   },
   {
-   "path": "logos/openssh/wordmark_black.png",
+   "path": "logos/ssh_communications/wordmark_black.png",
    "width": 1000,
    "height": 538,
    "layout": "wordmark",
@@ -9658,7 +9658,7 @@
    "source_url": "https://raw.githubusercontent.com/devicons/devicon/master/icons/ssh/ssh-original-wordmark.svg",
    "license": "MIT (marca registrada do dono)",
    "real_side": 1000,
-   "description": "Arco de pontos pretos à esquerda da palavra ssh, em letras pretas e arredondadas."
+   "description": "Logo da SSH Communications (não é o OpenSSH): arco de pontos pretos à esquerda da palavra ssh, em letras pretas e arredondadas."
   },
   {
    "path": "logos/openssl/wordmark_red.png",

@@ -63,6 +63,18 @@ def test_showcase_passes_every_gate(animation):
 
 
 @needs_browser
+def test_short_gaps_are_glued(animation):
+    """Vão curto entre duas animações some: a primeira peça fica até perto da próxima. Vão que cabe um clipe continua aberto."""
+    showcase = SHOWCASE.read_text(encoding="utf8")
+    footer = showcase[showcase.index(FOOTER) :]
+    scenes = "cstamp('UM',1,4,200,AMB,0,60);cstamp('DOIS',6.2,9,200,AMB,0,60);"
+    code, output = check_scene(animation, scenes + footer, 11)
+    assert code == 1 and "TELA VAZIA" in output and "4." in output
+    code, output = check_scene(animation, scenes + "glueScenes();" + footer, 11)
+    assert code == 0, output
+
+
+@needs_browser
 def test_speech_correction_allows_one_emoji(animation):
     """A correção de fala passa nos gates; o segundo emoji grande do vídeo é recusado."""
     showcase = SHOWCASE.read_text(encoding="utf8")
