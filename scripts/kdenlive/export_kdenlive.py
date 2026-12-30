@@ -5,7 +5,7 @@ DESLIGADO POR PADRÃO no fluxo da skill. Para ligar: EXPORT_KDENLIVE=1 bash asse
 
 Uso:
     export_kdenlive.py <pasta do rascunho> [--output arquivo.kdenlive] [--replace pasta_antiga=pasta_nova] [--allow-missing]
-                       [--compound trilha=arquivo] [--collect pasta] [--markers arquivo.txt] [--davinci] [--rates 30,60]
+                       [--compound trilha=arquivo] [--collect pasta] [--markers arquivo.txt] [--davinci] [--rates 30,60] [--light pasta]
 
     --replace        troca o começo dos caminhos, para abrir o projeto em outro computador (pode repetir)
     --allow-missing  gera mesmo com arquivos ausentes (o Kdenlive vai pedir para localizar)
@@ -14,16 +14,19 @@ Uso:
     --markers        marcadores na régua: uma linha por marcador, `segundos=texto`
     --davinci        grava também um .fcpxml ao lado, para o DaVinci Resolve
     --rates          uma versão de cada arquivo por taxa de quadros, com _30, _60... no nome; sem ele, uma só, na taxa do rascunho
+    --light          usa a mídia leve da pasta (light_media.py): toca sem travar em computador fraco
 """
 
 import argparse
 import copy
+import json
 import shutil
 import sys
 from pathlib import Path
 
 import draft_reader
 import fcpxml_writer
+import light_media
 import project_writer
 
 
@@ -99,6 +102,37 @@ def close_slivers(timeline):
                 before.duration += gap
 
 
+def use_light_media(timeline, folder):
+    """Troca cada vídeo com transparência pela versão leve dele.
+
+    Args:
+        timeline (Timeline): Linha do tempo lida do rascunho.
+        folder (Path): Pasta criada pelo light_media.py.
+
+    Returns:
+        int: Quantos clipes foram trocados.
+    """
+    places_file = folder / light_media.PLACES_FILE
+    places = json.loads(places_file.read_text(encoding="utf8")) if places_file.exists() else {}
+    changed = 0
+    for clip in (clip for track in timeline.tracks for clip in track.clips):
+        path = Path(clip.path)
+        merged = folder / f"{path.stem}.mp4"
+        if path.suffix == ".mov" and path.name in places:
+            left, top, width, height = places[path.name]
+            # O recorte cabe pela altura: a escala é a altura dele em relação ao quadro
+            clip.scale = height / timeline.height
+            clip.offset_x = (left + width / 2) / (timeline.width / 2) - 1
+            clip.offset_y = 1 - (top + height / 2) / (timeline.height / 2)
+            clip.path = str(folder / path.name)
+        elif merged.exists():
+            clip.path = str(merged)
+        else:
+            continue
+        changed += 1
+    return changed
+
+
 def read_markers(path):
     """Lê o arquivo de marcadores.
 
@@ -161,6 +195,7 @@ def main(arguments=None):
     parser.add_argument("--collect", type=Path, metavar="PASTA")
     parser.add_argument("--markers", type=Path, metavar="ARQUIVO")
     parser.add_argument("--davinci", action="store_true")
+    parser.add_argument("--light", type=Path, metavar="PASTA")
     parser.add_argument("--rates", default="", metavar="30,60")
     options = parser.parse_args(arguments)
     try:
@@ -188,6 +223,8 @@ def main(arguments=None):
         if not options.allow_missing:
             print("!! nada foi gravado (use --allow-missing para gerar assim mesmo)")
             return 1
+    if options.light:
+        print(f"mídia leve: {use_light_media(timeline, options.light.absolute())} clipes")
     output = options.output or options.draft / f"{options.draft.name}.kdenlive"
     markers = read_markers(options.markers)
     rates = [int(rate) for rate in options.rates.split(",") if rate]
